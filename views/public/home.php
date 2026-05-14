@@ -160,7 +160,7 @@
                         Somos una empresa liderada por mujeres apasionadas por el arte de la perfumería. Creemos que
                         cada fragancia es una extensión de tu personalidad única y luminosa.
                     </p>
-                    <a href="catalogo.html"
+                    <a href="catalogo"
                         class="bg-primary-container text-on-primary-fixed-variant font-button text-button px-8 py-4 rounded-full shadow-lg shadow-rose-100/50 hover:scale-105 transition-transform inline-block text-center">
                         Ver todos nuestros productos
                     </a>
@@ -232,7 +232,7 @@
             </div>
             <!-- Action Button -->
             <div class="mt-stack-lg flex justify-center">
-                <a href="catalogo.html"
+                <a href="catalogo"
                     class="border-2 border-primary-container text-primary font-button text-button px-10 py-3 rounded-full hover:bg-primary-container hover:text-on-primary-fixed-variant transition-colors uppercase tracking-widest">
                     Explorar Colección
                 </a>
@@ -335,20 +335,20 @@
         class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-white/90 dark:bg-stone-950/90 backdrop-blur-xl border-t border-rose-50 dark:border-stone-900 shadow-[0_-4px_20px_rgba(244,194,194,0.15)] rounded-t-2xl">
         <!-- Home (Active) -->
         <a class="flex flex-col items-center justify-center text-rose-400 dark:text-rose-300 scale-110 transition-transform"
-            href="index.html">
+            href="inicio">
             <span class="material-symbols-outlined" data-icon="home"
                 style="font-variation-settings: 'FILL' 1;">home</span>
             <span class="font-serif text-[10px] uppercase tracking-tighter font-medium mt-1">Home</span>
         </a>
         <!-- Catalog -->
         <a class="flex flex-col items-center justify-center text-stone-400 dark:text-stone-600 hover:text-rose-300 transition-colors"
-            href="catalogo.html">
+            href="catalogo">
             <span class="material-symbols-outlined" data-icon="auto_stories">auto_stories</span>
             <span class="font-serif text-[10px] uppercase tracking-tighter font-medium mt-1">Catalog</span>
         </a>
         <!-- Contact -->
         <a class="flex flex-col items-center justify-center text-stone-400 dark:text-stone-600 hover:text-rose-300 transition-colors"
-            href="contactanos.html">
+            href="contacto">
             <span class="material-symbols-outlined" data-icon="contact_support">contact_support</span>
             <span class="font-serif text-[10px] uppercase tracking-tighter font-medium mt-1">Contact</span>
         </a>

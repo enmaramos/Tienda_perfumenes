@@ -15,6 +15,7 @@
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap"
         rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -257,17 +258,17 @@
     <nav
         class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-white/90 dark:bg-stone-950/90 backdrop-blur-xl border-t border-rose-50 dark:border-stone-900 shadow-[0_-4px_20px_rgba(244,194,194,0.15)] rounded-t-2xl">
         <a class="flex flex-col items-center justify-center text-stone-400 dark:text-stone-600 hover:text-rose-300"
-            href="index.html">
+            href="inicio">
             <span class="material-symbols-outlined" data-icon="home">home</span>
             <span class="font-serif text-[10px] uppercase tracking-tighter font-medium mt-1">Home</span>
         </a>
         <a class="flex flex-col items-center justify-center text-stone-400 dark:text-stone-600 hover:text-rose-300"
-            href="catalogo.html">
+            href="catalogo">
             <span class="material-symbols-outlined" data-icon="auto_stories">auto_stories</span>
             <span class="font-serif text-[10px] uppercase tracking-tighter font-medium mt-1">Catalog</span>
         </a>
         <a class="flex flex-col items-center justify-center text-rose-400 dark:text-rose-300 scale-110 transition-transform"
-            href="contactanos.html">
+            href="contacto">
             <span class="material-symbols-outlined" data-icon="contact_support"
                 style="font-variation-settings: 'FILL' 1;">contact_support</span>
             <span class="font-serif text-[10px] uppercase tracking-tighter font-medium mt-1">Contact</span>

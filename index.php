@@ -1,0 +1,64 @@
+<?php
+// Este es el archivo que se queda afuera en la raíz
+
+// Capturamos lo que el usuario escribe en la URL
+$seccion = isset($_GET['url']) ? $_GET['url'] : 'inicio';
+
+// Decidimos qué archivo de la carpeta "views" mostrar
+switch ($seccion) {
+
+    case 'inicio':
+        include 'views/public/home.php';
+        break;
+
+    case 'catalogo':
+        include 'views/public/catalogo.php';
+        break;
+    case 'contacto':
+        include 'views/public/contacto.php';
+        break;
+    case 'panel-secreto': // Este es tu link oculto para trabajadores
+        include 'views/admin/login.php';
+        break;
+
+    // Añade esto debajo de 'panel-secreto' en tu index.php
+
+    case 'admin-login':
+        include 'views/admin/login.php';
+        break;
+
+    case 'admin-dashboard':
+        include 'views/admin/dashboard.php';
+        break;
+    case 'admin-inventario':
+        include 'views/admin/inventario.php';
+        break;
+
+    case 'admin-facturacion':
+        include 'views/admin/facturacion.php';
+        break;
+
+    case 'admin-historial-facturas':
+        include 'views/admin/historial_fac.php';
+        break;
+
+    case 'admin-detalle-facturas':
+        include 'views/admin/detalle_fac.php';
+        break;
+
+    case 'admin-descuentos':
+        include 'views/admin/descuentos.php';
+        break;
+
+    case 'admin-confi_web':
+        include 'views/admin/confi_web.php';
+        break;
+
+    case 'admin-recuperar-contraseña':
+        include 'views/admin/recuperar_contrasena.php';
+        break;
+
+    default:
+        echo "Lo siento, esta página no existe.";
+        break;
+}

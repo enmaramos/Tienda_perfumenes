@@ -1,0 +1,11 @@
+RewriteEngine On
+
+# 1. Evita que la gente vea el contenido de tus carpetas si no hay un index
+Options -Indexes
+
+# 2. Si el archivo solicitado existe (como un CSS o una Imagen), cárgalo normalmente
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# 3. Redirige todo lo demás a index.php (esto es lo que crea el "Router")
+RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
