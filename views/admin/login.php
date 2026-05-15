@@ -1,3 +1,26 @@
+<?php
+session_start();
+
+// SI YA INICIÓ SESIÓN
+if (isset($_SESSION['id_usuario'])) {
+    header("Location: dashboard.php");
+    exit();
+}
+
+// EVITAR CACHE DEL NAVEGADOR
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+$bloqueado = "false";
+
+if (isset($_SESSION['bloqueado'])) {
+
+    $bloqueado = "true";
+
+    unset($_SESSION['bloqueado']);
+}
+?>
 <!DOCTYPE html>
 
 <html class="light" lang="es">
@@ -10,6 +33,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -125,6 +152,7 @@
             },
         }
     </script>
+
     <style>
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -138,6 +166,7 @@
             opacity: 0.4;
         }
     </style>
+
     <style>
         body {
             min-height: max(884px, 100dvh);
@@ -145,7 +174,25 @@
     </style>
 </head>
 
-<body class="bg-background font-body-md text-on-surface selection:bg-primary-container selection:text-on-primary-container">
+<body
+
+    data-error="<?php
+                if (isset($_SESSION['error'])) {
+                    echo $_SESSION['error'];
+                    unset($_SESSION['error']);
+                }
+                ?>"
+
+    data-success="<?php
+                    if (isset($_SESSION['success'])) {
+                        echo $_SESSION['success'];
+                        unset($_SESSION['success']);
+                    }
+                    ?>"
+
+    data-bloqueado="<?= $bloqueado ?>"
+
+    class="bg-background font-body-md text-on-surface selection:bg-primary-container">
     <!-- Top Navigation Anchor (As per Shared Components, but contextualized for Login: Shell Suppressed) -->
     <header class="fixed top-0 left-0 w-full z-50 flex justify-center items-center px-margin-mobile h-16 bg-surface/80 backdrop-blur-md border-b border-outline-variant/30">
         <div class="flex items-center gap-2">
@@ -167,7 +214,7 @@
                     <p class="font-body-md text-body-md text-on-surface-variant">Panel Administrativo de Lumina</p>
                 </div>
                 <!-- Interaction Form -->
-                <form class="space-y-gutter">
+                <form action="../../controllers/login_validar.php" method="POST" class="space-y-gutter">
                     <!-- Email Input -->
                     <div class="space-y-2">
                         <label class="font-label-caps text-label-caps text-on-surface-variant block ml-1" for="email">Email</label>
@@ -184,7 +231,11 @@
                         </div>
                         <div class="relative group">
                             <input class="w-full h-12 px-4 rounded-lg border border-outline-variant bg-surface transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary placeholder:text-outline/50 font-body-md" id="password" name="password" placeholder="••••••••" required="" type="password" />
-                            <span class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline/40 group-focus-within:text-primary transition-colors cursor-pointer" data-icon="visibility">visibility</span>
+                            <span
+                                id="togglePassword"
+                                class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline/40 group-focus-within:text-primary transition-colors cursor-pointer">
+                                visibility
+                            </span>
                         </div>
                     </div>
                     <!-- Action Button -->
@@ -212,6 +263,31 @@
             <a class="font-label-caps text-label-caps text-on-surface-variant/60 hover:text-primary transition-colors" href="#">Privacy Policy</a>
         </div>
     </footer>
+
+
+    <script>
+        const passwordInput = document.getElementById('password');
+        const togglePassword = document.getElementById('togglePassword');
+
+        togglePassword.addEventListener('click', () => {
+
+            // CAMBIAR TIPO DEL INPUT
+            const isPassword = passwordInput.type === 'password';
+
+            passwordInput.type = isPassword ? 'text' : 'password';
+
+            // CAMBIAR ICONO
+            togglePassword.textContent = isPassword ?
+                'visibility_off' :
+                'visibility';
+
+        });
+    </script>
+
+    <script src="../../assets/js/login.js?123454"></script>
+
 </body>
+
+
 
 </html>

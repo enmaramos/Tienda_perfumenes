@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+    
     <style>
         .material-symbols-outlined {
             font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
@@ -37,7 +38,8 @@
             -webkit-backdrop-filter: blur(20px);
         }
     </style>
-    <script id="tailwind-config">
+   
+   <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
@@ -211,7 +213,7 @@
                 <!-- Help Link -->
                 <div class="mt-stack-lg pt-stack-md border-t border-outline-variant/20 text-center">
                     <div class="flex flex-col gap-stack-md">
-                        <a href="#" class="w-full inline-flex items-center justify-center px-4 py-3 border border-primary text-primary font-button text-button rounded-lg hover:bg-primary/5 transition-all duration-300">
+                        <a href="../admin/login.php" class="w-full inline-flex items-center justify-center px-4 py-3 border border-primary text-primary font-button text-button rounded-lg hover:bg-primary/5 transition-all duration-300">
                             Volver al Inicio de Sesión
                         </a>
                         <p class="font-body-md text-body-md text-on-surface-variant">
