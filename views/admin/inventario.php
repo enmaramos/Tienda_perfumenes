@@ -5,231 +5,1367 @@ include 'includes/head.php';
 include 'includes/menu.php';
 ?>
 
-    <!-- Main Content -->
-    <main class="pt-24 px-6 pb-12 min-h-screen">
-        <div class="max-w-7xl mx-auto">
-            <!-- Header Section -->
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
-                <div>
-                    <h1 class="font-display-lg text-display-lg text-primary mb-2">Inventory Control</h1>
-                    <p class="font-body-md text-on-surface-variant">Manage your luxury fragrance collection and stock levels.</p>
-                </div>
-                <button class="bg-primary text-on-primary px-6 py-3 rounded-full font-button text-button flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-105 transition-transform duration-200">
-                    <span class="material-symbols-outlined text-sm">add</span>
-                    Add New Product
-                </button>
+
+
+<?php
+
+include '../../config/conexion.php';
+
+
+/*
+|--------------------------------------------------------------------------
+| CONSULTAR CATEGORÍAS (PARA FILTRO Y MODAL AGREGAR)
+|--------------------------------------------------------------------------
+*/
+
+$sql_categorias =
+    "SELECT
+id,
+nombre
+FROM categorias
+ORDER BY nombre ASC";
+
+$resultado_categorias =
+    $conn->query(
+        $sql_categorias
+    );
+
+
+/*
+|--------------------------------------------------------------------------
+| FILTROS
+|--------------------------------------------------------------------------
+*/
+
+$filtro_categoria =
+    $_GET['categoria']
+    ?? '';
+
+$buscar =
+    $_GET['buscar']
+    ?? '';
+
+
+/*
+|--------------------------------------------------------------------------
+| CONSULTA PRODUCTOS
+|--------------------------------------------------------------------------
+*/
+
+$sql =
+
+    "SELECT
+
+productos.id,
+productos.nombre,
+productos.sku,
+productos.descripcion,
+productos.precio_venta,
+productos.stock_actual,
+productos.stock_minimo,
+productos.stock_maximo,
+productos.imagen_url,
+productos.categoria_id,
+productos.activo,
+
+categorias.nombre
+AS categoria
+
+FROM productos
+
+LEFT JOIN categorias
+ON productos.categoria_id = categorias.id
+
+WHERE 1=1";
+
+
+$params = [];
+
+$types = "";
+
+
+/*
+|--------------------------------------------------------------------------
+| FILTRO CATEGORÍA
+|--------------------------------------------------------------------------
+*/
+
+if (
+
+    !empty($filtro_categoria)
+
+) {
+
+    $sql .=
+
+        " AND categorias.nombre = ?";
+
+    $params[] =
+        $filtro_categoria;
+
+    $types .=
+        "s";
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| BUSCADOR
+|--------------------------------------------------------------------------
+*/
+
+if (
+
+    !empty($buscar)
+
+) {
+
+    $sql .=
+
+        " AND (
+
+productos.nombre LIKE ?
+
+OR productos.sku LIKE ?
+
+)";
+
+    $busqueda =
+        "%{$buscar}%";
+
+    $params[] =
+        $busqueda;
+
+    $params[] =
+        $busqueda;
+
+    $types .=
+        "ss";
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| EJECUTAR
+|--------------------------------------------------------------------------
+*/
+
+$stmt =
+    $conn->prepare(
+        $sql
+    );
+
+
+if (
+
+    !empty($params)
+
+) {
+
+    $stmt
+        ->bind_param(
+
+            $types,
+
+            ...$params
+
+        );
+}
+
+
+$stmt
+    ->execute();
+
+$resultado =
+    $stmt
+    ->get_result();
+
+?>
+
+
+<!-- Main Content -->
+<main class="pt-24 px-6 pb-12 min-h-screen">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+            <div>
+                <h1 class="text-3xl font-bold text-primary mb-2 whitespace-nowrap">
+                    Control de Inventario
+                </h1>
+                <p class="font-body-md text-on-surface-variant">Gestiona tu colección de fragancias de lujo y los niveles de stock.</p>
             </div>
-            <!-- Bento Grid Layout -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-               
-                   
-                    <div class="p-6 rounded-xl bg-secondary-container/20 border border-secondary/10 shadow-sm">
-                        <div class="flex items-center justify-between mb-4">
-                            <span class="font-label-caps text-label-caps text-on-secondary-container">Categories</span>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <span class="px-3 py-1 bg-white rounded-full text-xs font-medium text-secondary">Floral</span>
-                            <span class="px-3 py-1 bg-white rounded-full text-xs font-medium text-secondary">Woody</span>
-                            <span class="px-3 py-1 bg-white rounded-full text-xs font-medium text-secondary">Oriental</span>
-                            <span class="px-3 py-1 bg-white rounded-full text-xs font-medium text-secondary">Fresh</span>
-                        </div>
-                    </div>
-                </div>
-                <!-- Product Table Container -->
-                <div class="lg:col-span-8">
-                    <div class="rounded-2xl glass-card border border-stone-200/50 overflow-hidden shadow-xl shadow-rose-100/10">
-                        <div class="p-6 border-b border-stone-100 flex justify-between items-center bg-white/40">
-                            <h3 class="font-title-sm text-title-sm text-primary">Product Catalogue</h3>
-                            <div class="relative">
-                                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">search</span>
-                                <input class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-64 border-0 shadow-inner" placeholder="Search essence..." type="text" />
-                            </div>
-                        </div>
-                        <div class="overflow-x-auto">
-                            <table class="w-full border-collapse">
-                                <thead class="bg-stone-50/50">
-                                    <tr>
-                                        <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">Product</th>
-                                        <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">Category</th>
-                                        <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">Stock</th>
-                                        <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">Price</th>
-                                        <th class="text-right py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-stone-100">
-                                    <!-- Row 1 -->
-                                    <tr class="hover:bg-rose-50/20 transition-colors">
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-12 h-12 rounded-lg overflow-hidden bg-tertiary-container/30">
-                                                    <img alt="Velvet Rose" class="w-full h-full object-cover" data-alt="A minimalist perfume bottle made of frosted glass with a gold cap, positioned on a smooth marble surface. The lighting is soft and directional, creating elegant shadows. The background is a clean, neutral cream color, evoking a sense of high-end luxury and sophisticated vitality." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAk5roq7fGWKH3YO1zhsJ4uUXVImIXnSQkm7MgI-KtvY63duTWej2Q4cDo-U_HXJejgocg7KgfMzkPqGnylZKIfJabnWRP2oRIG9na-g5FQUbEnUig3RaAsJr6FLDwO69GTj3MIg-puitPgvwBCwv1ycH9cuD59loAGHwD05g1K3Yb_u5AI_Ooomp61o7jqI5NhPOnjPWFN2JYUAmkFCxOPE0S-boWJsU4Tzmqq1q_XBsIC-m_Ra_gaVFRHHUUufSlM3yA-DvfSrQob" />
-                                                </div>
-                                                <div>
-                                                    <div class="font-medium text-primary">Velvet Rose</div>
-                                                    <div class="text-xs text-on-surface-variant">Eau de Parfum</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <span class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">Floral</span>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-2">
-                                                <div class="w-24 h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                                                    <div class="bg-primary h-full" style="width: 85%;"></div>
-                                                </div>
-                                                <span class="text-sm font-medium">85</span>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6 font-medium text-on-surface">$120.00</td>
-                                        <td class="py-4 px-6 text-right">
-                                            <button class="text-secondary hover:text-primary transition-colors">
-                                                <span class="material-symbols-outlined text-xl">edit_note</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                    <!-- Row 2: Low Stock -->
-                                    <tr class="hover:bg-rose-50/20 transition-colors bg-error-container/5">
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-12 h-12 rounded-lg overflow-hidden bg-tertiary-container/30">
-                                                    <img alt="Midnight Oud" class="w-full h-full object-cover" data-alt="A deep amber-colored fragrance bottle with intricate gold detailing, set against a dark, atmospheric background with soft blue backlighting. The scene suggests a premium, oriental scent profile. The lighting is low-key but precise, highlighting the textures of the glass and liquid inside." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAoTPqjcLH9CYNHDwq8lNM-W2kXx2RRp2tbmXSkb3Yn2vfxrJT5SjLW1QOAXOUPcirt0Sn1rl-F1iLvNJfxk08_WCnO3AaJYUkvt4Hv645fQKZvJFNeYokC__ViMLwENm5HQgjJOWEsKWDgYhKBPSfyMqZgA8p5vy-MLYdBr3Q94Pe0D5yI_Krk0B_3D6UW3QR3DRYczBAuUd3wOvqe3DGWc_9yTH7QwQ28ss1FOd-bFzS1USJohJft5I-ujQ0rhgAYx-GXGkBft0LW" />
-                                                </div>
-                                                <div>
-                                                    <div class="font-medium text-primary">Midnight Oud</div>
-                                                    <div class="text-xs text-on-surface-variant">Extrait de Parfum</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <span class="px-3 py-1 rounded-full bg-tertiary-container/40 text-tertiary text-xs">Woody</span>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-2">
-                                                <div class="w-24 h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                                                    <div class="bg-error h-full" style="width: 12%;"></div>
-                                                </div>
-                                                <span class="text-sm font-bold text-error">12</span>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6 font-medium text-on-surface">$185.00</td>
-                                        <td class="py-4 px-6 text-right">
-                                            <button class="bg-error text-white px-3 py-1 rounded-full text-xs font-button flex items-center gap-1 ml-auto hover:opacity-90">
-                                                <span class="material-symbols-outlined text-xs">add_box</span>
-                                                Restock
-                                            </button>
-                                        </td>
-                                    </tr>
-                                    <!-- Row 3 -->
-                                    <tr class="hover:bg-rose-50/20 transition-colors">
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-12 h-12 rounded-lg overflow-hidden bg-tertiary-container/30">
-                                                    <img alt="Citrus Breeze" class="w-full h-full object-cover" data-alt="A vibrant, clear glass perfume bottle with a minimalist label, surrounded by artistic slices of fresh citrus and green leaves. The lighting is bright and airy, a high-key aesthetic that feels refreshing and energetic. The overall color palette is dominated by soft whites, pale greens, and citrus yellows." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDivb5JfVZ_gpmDenQUNfPN0ZLAn2wM6vIj6qgvWHZq8zpH6FdHfNmHIHIlbxCFFHF0-jFb27LwdzQexSknabyFoDffGs6goMWlSoZ6sjpMTaeUeoKHkZznS1VKP2iYQWzoF2ajtuy17BDU7fk40MQa0pfpb8Mnvr7hiP4XUPlc1KIwzUNhSTxCPj4297IjpiBBBTHRU15-7besW6S3BmZ4psv7sfoSoN2xQCDaQB83mF--GAGBnBZrDJAa60T3k_1OlhSKzp1aduiu" />
-                                                </div>
-                                                <div>
-                                                    <div class="font-medium text-primary">Citrus Breeze</div>
-                                                    <div class="text-xs text-on-surface-variant">Cologne Splash</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <span class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">Fresh</span>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-2">
-                                                <div class="w-24 h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                                                    <div class="bg-primary h-full" style="width: 42%;"></div>
-                                                </div>
-                                                <span class="text-sm font-medium">42</span>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6 font-medium text-on-surface">$95.00</td>
-                                        <td class="py-4 px-6 text-right">
-                                            <button class="text-secondary hover:text-primary transition-colors">
-                                                <span class="material-symbols-outlined text-xl">edit_note</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                    <!-- Row 4 -->
-                                    <tr class="hover:bg-rose-50/20 transition-colors">
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-12 h-12 rounded-lg overflow-hidden bg-tertiary-container/30">
-                                                    <img alt="Amber Silk" class="w-full h-full object-cover" data-alt="An elegant perfume bottle with a soft peach-tinted liquid, placed on a silk draped background. The lighting is warm and golden, creating a shimmering effect. The mood is intimate and luxurious, emphasizing the premium quality of the Lumina fragrance collection." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA8K_RzoO9No9Q7SJhW9ENUytibwmbS3mDVQ_0swGhS3Ssyt5oKCqss2oxBdkK3C46T6AQl6UAvKQUgtC_c64o6S-p-oF95KvlxDcQfdgWpNA9gqDwqYvP4BosA-mVxy2aoBTw2Kq9JAhJL_hm9U5diLH7Y1iQa-o8X4orqkrXkYHn3Bfi9JaWrkWpwb5lOUOTo3wOw2eJ_cJPXyD5qE14svQqtWlzNTp3rZ4mgKpC4njFHT1xTRCfrlAX6yE3Xx36F3GE51lYccmWj" />
-                                                </div>
-                                                <div>
-                                                    <div class="font-medium text-primary">Amber Silk</div>
-                                                    <div class="text-xs text-on-surface-variant">Parfum de Toilette</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <span class="px-3 py-1 rounded-full bg-tertiary-container/40 text-tertiary text-xs">Oriental</span>
-                                        </td>
-                                        <td class="py-4 px-6">
-                                            <div class="flex items-center gap-2">
-                                                <div class="w-24 h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                                                    <div class="bg-primary h-full" style="width: 68%;"></div>
-                                                </div>
-                                                <span class="text-sm font-medium">68</span>
-                                            </div>
-                                        </td>
-                                        <td class="py-4 px-6 font-medium text-on-surface">$145.00</td>
-                                        <td class="py-4 px-6 text-right">
-                                            <button class="text-secondary hover:text-primary transition-colors">
-                                                <span class="material-symbols-outlined text-xl">edit_note</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="p-4 border-t border-stone-100 flex justify-between items-center text-sm text-on-surface-variant bg-stone-50/30">
-                            <div>Showing 4 of 32 essences</div>
-                            <div class="flex gap-2">
-                                <button class="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 hover:bg-white transition-colors">
-                                    <span class="material-symbols-outlined text-sm">chevron_left</span>
-                                </button>
-                                <button class="w-8 h-8 flex items-center justify-center rounded-lg bg-primary text-white">1</button>
-                                <button class="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 hover:bg-white transition-colors">2</button>
-                                <button class="w-8 h-8 flex items-center justify-center rounded-lg border border-stone-200 hover:bg-white transition-colors">
-                                    <span class="material-symbols-outlined text-sm">chevron_right</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-           
+            <button
+                onclick="abrirModalAgregar()"
+                class="bg-primary text-on-primary px-6 py-3 rounded-full font-button text-button flex items-center gap-2 shadow-lg shadow-primary/20 hover:scale-105 transition-transform duration-200">
+
+                <span class="material-symbols-outlined text-sm">
+                    add
+                </span>
+
+                Agregar Producto
+
+            </button>
         </div>
-    </main>
-   
-    <script>
-        const menuToggle = document.getElementById('menu-toggle');
-        const closeDrawer = document.getElementById('close-drawer');
-        const sideDrawer = document.getElementById('side-drawer');
-        const drawerLinks = sideDrawer.querySelectorAll('nav a');
 
-        const toggleDrawer = () => {
-            sideDrawer.classList.toggle('-translate-x-full');
-        };
+        <!-- Bento Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
-        menuToggle.addEventListener('click', toggleDrawer);
-        if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
+            <!-- CATEGORÍAS -->
+            <div class="lg:col-span-12 p-6 rounded-xl bg-secondary-container/20 border border-secondary/10 shadow-sm">
 
-        drawerLinks.forEach(link => {
-            link.addEventListener('click', () => {
-                sideDrawer.classList.add('-translate-x-full');
-            });
-        });
+                <div class="flex items-center justify-between mb-4">
 
-        // Close drawer when clicking outside on content
-        document.addEventListener('click', (e) => {
-            if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains('-translate-x-full')) {
-                sideDrawer.classList.add('-translate-x-full');
-            }
-        });
-    </script>
+                    <span class="font-label-caps text-label-caps text-on-secondary-container">
+                        Categorías
+                    </span>
+
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+
+                    <!-- BOTÓN TODO -->
+                    <a href="inventario.php"
+                        class="px-3 py-1 rounded-full text-xs font-medium transition-all
+                <?= empty($filtro_categoria)
+                    ? 'bg-primary text-white'
+                    : 'bg-white text-secondary hover:bg-primary hover:text-white'
+                ?>">
+
+                        Todo
+
+                    </a>
+
+                    <!-- CATEGORÍAS -->
+                    <?php while ($categoria = $resultado_categorias->fetch_assoc()) : ?>
+
+                        <a
+                            href="inventario.php?categoria=<?= urlencode($categoria['nombre']) ?>"
+                            class="px-3 py-1 rounded-full text-xs font-medium transition-all
+                    <?= ($filtro_categoria == $categoria['nombre'])
+                            ? 'bg-primary text-white'
+                            : 'bg-white text-secondary hover:bg-primary hover:text-white'
+                    ?>">
+
+                            <?= $categoria['nombre'] ?>
+
+                        </a>
+
+                    <?php endwhile; ?>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- Product Table Container -->
+            <div class="lg:col-span-12">
+
+                <div class="rounded-2xl glass-card border border-stone-200/50 overflow-hidden shadow-xl shadow-rose-100/10">
+
+                    <!-- HEADER -->
+                    <div class="p-6 border-b border-stone-100 flex justify-between items-center bg-white/40">
+
+                        <h3 class="font-title-sm text-title-sm text-primary">
+
+                            Productos
+
+                        </h3>
+
+                        <div class="relative ml-4 md:ml-0 w-[220px] md:w-64">
+
+                            <input
+                                type="hidden"
+                                id="categoria"
+                                value="<?= $_GET['categoria'] ?? '' ?>">
+
+                            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+                                search
+                            </span>
+
+                            <input
+                                id="buscador"
+                                class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-full border-0 shadow-inner"
+                                placeholder="Buscar producto o SKU..."
+                                type="text" />
+
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- CONTROLES PAGINACIÓN -->
+                    <div
+                        class="px-6 py-4 border-b border-stone-100 flex justify-between items-center">
+
+                        <span
+                            id="textoMostrando"
+                            class="text-sm text-on-surface-variant">
+
+                        </span>
+
+                        <div class="flex items-center gap-3">
+
+                            <span class="text-sm">
+
+                                Mostrar
+
+                            </span>
+
+                            <select
+                                id="productosPorPagina"
+                                class="px-3 py-2 rounded-lg border border-stone-200">
+
+                                <option value="5">
+
+                                    5
+
+                                </option>
+
+                                <option value="10" selected>
+
+                                    10
+
+                                </option>
+
+                                <option value="50">
+
+                                    50
+
+                                </option>
+
+                                <option value="100">
+
+                                    100
+
+                                </option>
+
+                                <option value="todos">
+
+                                    Todos
+
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- TABLA -->
+                    <div class="overflow-x-auto">
+
+                        <table class="w-full border-collapse">
+
+                            <thead class="bg-stone-50/50">
+
+                                <tr>
+
+                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                        Product
+                                    </th>
+
+                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                        SKU
+                                    </th>
+
+                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                        Category
+                                    </th>
+
+                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                        Stock
+                                    </th>
+
+                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                        Price
+                                    </th>
+
+                                    <th class="text-right py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                        Actions
+                                    </th>
+
+                                </tr>
+
+                            </thead>
+
+
+                            <tbody
+                                id="tabla-productos"
+                                class="divide-y divide-stone-100">
+
+                                <?php while ($producto = $resultado->fetch_assoc()) : ?>
+
+                                    <?php
+                                    $imagen =
+                                        !empty($producto['imagen_url'])
+                                        ? '/Tienda_perfumenes/' . $producto['imagen_url']
+                                        : 'https://via.placeholder.com/150';
+                                    ?>
+
+                                    <tr
+
+                                        class="fila-producto hover:bg-rose-50/20 transition-colors cursor-pointer"
+
+                                        onclick="abrirModalVer(this)"
+
+                                        data-imagen="<?= $imagen ?>"
+                                        data-nombre="<?= htmlspecialchars($producto['nombre']) ?>"
+                                        data-sku="<?= htmlspecialchars($producto['sku']) ?>"
+                                        data-precio="<?= number_format($producto['precio_venta'], 2) ?>"
+                                        data-categoria="<?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>"
+                                        data-stock="<?= $producto['stock_actual'] ?>"
+                                        data-estado="<?= $producto['activo'] == 1 ? 'Activo' : 'Inactivo' ?>"
+                                        data-descripcion="<?= htmlspecialchars($producto['descripcion']) ?>">
+
+                                        <!-- PRODUCTO -->
+                                        <td class="py-4 px-6">
+
+                                            <div class="flex items-center gap-3">
+
+                                                <div class="w-20 h-20 rounded-lg overflow-hidden bg-tertiary-container/30">
+
+                                                    <img
+                                                        src="<?= $imagen ?>"
+                                                        class="w-full h-full object-cover"
+                                                        alt="<?= $producto['nombre'] ?>" />
+
+                                                </div>
+
+                                                <div>
+
+                                                    <div class="font-medium text-primary">
+
+                                                        <?= $producto['nombre'] ?>
+
+                                                    </div>
+
+                                                    <div class="text-xs text-on-surface-variant">
+
+                                                        <?= $producto['descripcion'] ?>
+
+                                                    </div>
+
+                                                </div>
+
+                                            </div>
+
+                                        </td>
+
+
+                                        <!-- SKU -->
+                                        <td class="py-4 px-6">
+
+                                            <span class="text-sm font-medium text-on-surface-variant">
+
+                                                <?= $producto['sku'] ?>
+
+                                            </span>
+
+                                        </td>
+
+
+                                        <!-- CATEGORÍA -->
+                                        <td class="py-4 px-6">
+
+                                            <span class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
+
+                                                <?= $producto['categoria'] ?? 'Sin categoría' ?>
+
+                                            </span>
+
+                                        </td>
+
+
+                                        <!-- STOCK -->
+                                        <td class="py-4 px-6">
+
+                                            <div class="flex items-center gap-2">
+
+                                                <div class="w-24 h-1.5 bg-stone-100 rounded-full overflow-hidden">
+
+                                                    <div
+                                                        class="<?= ($producto['stock_actual'] <= $producto['stock_minimo']) ? 'bg-red-500' : 'bg-primary' ?> h-full"
+                                                        style="width: <?= min($producto['stock_actual'], 100) ?>%;">
+
+                                                    </div>
+
+                                                </div>
+
+                                                <span
+                                                    class="text-sm font-medium <?= ($producto['stock_actual'] <= $producto['stock_minimo']) ? 'text-red-500 font-bold' : '' ?>">
+
+                                                    <?= $producto['stock_actual'] ?>
+
+                                                </span>
+
+                                            </div>
+
+                                        </td>
+
+
+                                        <!-- PRECIO -->
+                                        <td class="py-4 px-6 font-medium text-on-surface">
+
+                                            $<?= number_format($producto['precio_venta'], 2) ?>
+
+                                        </td>
+
+
+                                        <!-- ACCIONES -->
+                                        <td class="py-4 px-6">
+
+                                            <div class="flex items-center justify-end gap-2">
+
+                                                <!-- EDITAR -->
+                                                <button
+                                                    type="button"
+
+                                                    onclick="
+                                event.stopPropagation();
+                                abrirModalEditar(<?= $producto['id'] ?>)
+                                "
+
+                                                    class="text-secondary hover:text-primary">
+
+                                                    <span class="material-symbols-outlined">
+
+                                                        edit_note
+
+                                                    </span>
+
+                                                </button>
+
+
+                                                <?php if ($producto['activo'] == 1): ?>
+
+                                                    <!-- DAR BAJA -->
+                                                    <button
+
+                                                        onclick="
+                                    event.stopPropagation();
+
+                                    cambiarEstadoProducto(
+                                    <?= $producto['id'] ?>,
+                                    '<?= addslashes($producto['nombre']) ?>',
+                                    <?= $producto['stock_actual'] ?>,
+                                    0
+                                    )
+                                    "
+
+                                                        class="text-red-400 hover:text-red-600">
+
+                                                        <span class="material-symbols-outlined">
+
+                                                            delete
+
+                                                        </span>
+
+                                                    </button>
+
+                                                <?php else: ?>
+
+                                                    <!-- ACTIVAR -->
+                                                    <button
+
+                                                        onclick="
+                                    event.stopPropagation();
+
+                                    cambiarEstadoProducto(
+                                    <?= $producto['id'] ?>,
+                                    '<?= addslashes($producto['nombre']) ?>',
+                                    <?= $producto['stock_actual'] ?>,
+                                    1
+                                    )
+                                    "
+
+                                                        class="text-green-500 hover:text-green-700">
+
+                                                        <span class="material-symbols-outlined">
+
+                                                            restore_from_trash
+
+                                                        </span>
+
+                                                    </button>
+
+                                                <?php endif; ?>
+
+                                            </div>
+
+                                        </td>
+
+                                    </tr>
+
+                                <?php endwhile; ?>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+
+
+                    <!-- PAGINACION ABAJO -->
+                    <div
+                        class="p-4 border-t border-stone-100 flex justify-center items-center text-sm text-on-surface-variant bg-stone-50/30">
+
+                        <div
+                            id="paginacion"
+                            class="flex gap-2">
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+</main>
+
+
+
+
+<!-- Modal Ver Producto -->
+<div
+    id="modalVerProducto"
+    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-4 md:p-6 transition-all duration-500">
+
+    <div
+        class="bg-surface-container-lowest w-full max-w-2xl max-h-[795px] rounded-3xl shadow-[0_20px_50px_rgba(123,84,85,0.15)] flex flex-col overflow-hidden">
+
+        <!-- HEADER -->
+        <div class="px-8 py-6 flex justify-between items-center border-b border-rose-50">
+
+            <h2 class="font-headline-md text-primary">
+
+                Detalles del Producto
+
+            </h2>
+
+            <button
+                onclick="cerrarModalVer()"
+                class="text-outline hover:text-primary p-2">
+
+                <span class="material-symbols-outlined">
+
+                    close
+
+                </span>
+
+            </button>
+
+        </div>
+
+
+        <!-- BODY -->
+        <div class="flex-1 overflow-y-auto no-scrollbar p-8 space-y-8">
+
+            <!-- IMAGEN -->
+            <div>
+
+                <div
+                    class="w-[75%] md:w-[65%]
+                    h-52 mx-auto rounded-2xl
+                    bg-tertiary-fixed overflow-hidden
+                    flex items-center justify-center">
+
+                    <img
+                        id="view_imagen"
+                        src="https://via.placeholder.com/400"
+                        class="max-w-full max-h-full object-contain p-2">
+
+                </div>
+
+            </div>
+
+
+            <!-- CAMPOS -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                <!-- NOMBRE -->
+                <div>
+
+                    <label class="text-sm text-outline">
+
+                        Nombre
+
+                    </label>
+
+                    <div
+                        id="view_nombre"
+                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
+
+                    </div>
+
+                </div>
+
+
+                <!-- SKU -->
+                <div>
+
+                    <label class="text-sm text-outline">
+
+                        SKU
+
+                    </label>
+
+                    <div
+                        id="view_sku"
+                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
+
+                    </div>
+
+                </div>
+
+
+                <!-- PRECIO -->
+                <div>
+
+                    <label class="text-sm text-outline">
+
+                        Precio
+
+                    </label>
+
+                    <div
+                        id="view_precio"
+                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
+
+                    </div>
+
+                </div>
+
+
+                <!-- CATEGORIA -->
+                <div>
+
+                    <label class="text-sm text-outline">
+
+                        Categoría
+
+                    </label>
+
+                    <div
+                        id="view_categoria"
+                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
+
+                    </div>
+
+                </div>
+
+
+                <!-- STOCK ACTUAL -->
+                <div>
+
+                    <label class="text-sm text-outline">
+
+                        Stock Actual
+
+                    </label>
+
+                    <div
+                        id="view_stock"
+                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
+
+                    </div>
+
+                </div>
+
+
+                <!-- ESTADO -->
+                <div>
+
+                    <label class="text-sm text-outline">
+
+                        Estado
+
+                    </label>
+
+                    <div
+                        id="view_estado"
+                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
+
+                    </div>
+
+                </div>
+
+
+                <!-- DESCRIPCION -->
+                <div class="md:col-span-2">
+
+                    <label class="text-sm text-outline">
+
+                        Descripción
+
+                    </label>
+
+                    <div
+                        id="view_descripcion"
+                        class="mt-2 px-4 py-4 rounded-xl bg-stone-50 min-h-[120px]">
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- FOOTER -->
+        <div class="px-8 py-6 flex justify-end border-t">
+
+            <button
+                onclick="cerrarModalVer()"
+                class="px-8 py-3 rounded-full bg-primary text-white">
+
+                Cerrar
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Modal Agregar Producto -->
+<div
+    id="modalAgregar"
+    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-4 md:p-6 transition-all duration-500">
+
+    <div
+        class="bg-surface-container-lowest w-full max-w-2xl max-h-[795px] rounded-3xl shadow-[0_20px_50px_rgba(123,84,85,0.15)] flex flex-col overflow-hidden">
+
+        <!-- Header -->
+        <div class="px-8 py-6 flex justify-between items-center border-b border-rose-50">
+
+            <h2 class="font-headline-md text-headline-md text-primary">
+                Agregar Producto
+            </h2>
+
+            <button
+                onclick="closeModalAgregar()"
+                class="text-outline hover:text-primary p-2">
+
+                <span class="material-symbols-outlined">
+                    close
+                </span>
+
+            </button>
+
+        </div>
+
+
+        <!-- Body -->
+        <div class="flex-1 overflow-y-auto no-scrollbar p-8 pt-6 space-y-8">
+
+
+            <!-- IMAGEN -->
+            <div class="relative group">
+
+                <div
+                    class="w-[75%]
+                    md:w-[65%]
+                    h-40
+                    md:h-52
+                    mx-auto
+                    rounded-2xl
+                    bg-tertiary-fixed
+                    overflow-hidden
+                    flex
+                    items-center
+                    justify-center
+                    border-2
+                    border-dashed
+                    border-outline-variant/50">
+
+                    <img
+                        id="add_imagen"
+                        src="https://via.placeholder.com/400"
+                        class="max-w-full max-h-full object-contain p-2">
+
+                    <div
+                        class="absolute inset-0
+                        bg-black/20
+                        opacity-0
+                        group-hover:opacity-100
+                        transition-opacity
+                        flex
+                        items-center
+                        justify-center">
+
+                        <label
+                            class="cursor-pointer
+                            bg-white/90
+                            px-5 py-2
+                            rounded-full
+                            flex
+                            items-center
+                            gap-2">
+
+                            <span class="material-symbols-outlined">
+                                photo_camera
+                            </span>
+
+                            Subir Imagen
+
+                            <input
+                                id="add_input_imagen"
+                                type="file"
+                                accept="image/*"
+                                class="hidden">
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- CAMPOS -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+
+                <!-- Nombre -->
+                <div>
+
+                    <label class="text-sm">
+                        Nombre del Producto
+                    </label>
+
+                    <input
+                        id="add_nombre"
+                        type="text"
+                        class="w-full px-4 py-3 rounded-xl border">
+
+                </div>
+
+
+                <!-- SKU -->
+                <div>
+
+                    <label class="text-sm">
+                        SKU
+                    </label>
+
+                    <input
+                        id="add_sku"
+                        type="text"
+                        class="w-full px-4 py-3 rounded-xl border">
+
+                </div>
+
+
+                <!-- PRECIO -->
+                <div class="space-y-2">
+
+                    <label class="text-sm">
+
+                        Precio (USD)
+
+                    </label>
+
+                    <div class="relative">
+
+                        <span
+                            class="absolute left-4 top-1/2 -translate-y-1/2 text-outline">
+
+                            $
+
+                        </span>
+
+                        <input
+                            id="add_precio"
+                            type="number"
+                            step="0.01"
+
+                            class=" w-full pl-8 pr-4 py-3 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary-container bg-white " placeholder="0.00">
+
+                    </div>
+
+                </div>
+
+
+                <!-- CATEGORIA -->
+                <div>
+
+                    <label class="text-sm">
+                        Categoría
+                    </label>
+
+                    <?php
+                    $resultado_categorias->data_seek(0);
+                    ?>
+
+                    <select
+                        id="add_categoria"
+                        class="w-full px-4 py-3 rounded-xl border">
+
+                        <option value="">
+                            Seleccione categoría
+                        </option>
+
+                        <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
+
+                            <option value="<?= $cat['id'] ?>">
+
+                                <?= htmlspecialchars($cat['nombre']) ?>
+
+                            </option>
+
+                        <?php endwhile; ?>
+
+                    </select>
+
+                </div>
+
+                <!-- STOCK MINIMO -->
+                <div>
+
+                    <label class="text-sm">
+
+                        Stock mínimo
+
+                    </label>
+
+                    <input
+                        id="add_stock_minimo"
+                        type="number"
+                        class="w-full px-4 py-3 rounded-xl border">
+
+                </div>
+
+
+                <!-- STOCK MAXIMO -->
+                <div>
+
+                    <label class="text-sm">
+
+                        Stock máximo
+
+                    </label>
+
+                    <input
+                        id="add_stock_maximo"
+                        type="number"
+                        class="w-full px-4 py-3 rounded-xl border">
+
+                </div>
+
+
+                <!-- DESCRIPCION -->
+                <div class="md:col-span-2">
+
+                    <label>
+
+                        Descripción
+
+                    </label>
+
+                    <textarea
+                        id="add_descripcion"
+                        rows="4"
+                        class="w-full px-4 py-3 rounded-xl border"></textarea>
+
+                </div>
+
+
+            </div>
+
+        </div>
+
+
+        <!-- Footer -->
+        <div class="px-8 py-6 flex justify-end gap-4">
+
+            <button
+                onclick="closeModalAgregar()"
+                class="px-8 py-3 rounded-full border">
+
+                Cancelar
+
+            </button>
+
+
+            <button
+                onclick="saveProducto()"
+                class="px-8 py-3 rounded-full bg-primary text-white">
+
+                Guardar Producto
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- Modal Editar -->
+<div
+    id="modalEditar"
+    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-4 md:p-6 transition-all duration-500">
+
+    <!-- Modal Content -->
+    <div
+        id="modalContainer"
+        class="bg-surface-container-lowest w-full max-w-2xl max-h-[795px] rounded-3xl shadow-[0_20px_50px_rgba(123,84,85,0.15)] flex flex-col overflow-hidden transform transition-transform duration-500 scale-95">
+
+        <!-- Modal Header -->
+        <div class="px-8 py-6 flex justify-between items-center border-b border-rose-50">
+            <h2 class="font-headline-md text-headline-md text-primary">Editar Producto</h2>
+            <button
+                class="text-outline hover:text-primary transition-colors p-2 rounded-full hover:bg-surface-container-high"
+                onclick="closeModal()">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <!-- Modal Body (Scrollable) -->
+        <div class="flex-1 overflow-y-auto no-scrollbar p-8 pt-6 space-y-8">
+
+            <!-- ID DEL PRODUCTO -->
+            <input
+                id="edit_id"
+                type="hidden">
+
+            <!-- Image Upload Section -->
+            <div class="relative group">
+
+                <div
+                    class="w-[75%]
+                            md:w-[65%]
+                            h-40
+                            md:h-52
+                            mx-auto
+                            rounded-2xl
+                            bg-tertiary-fixed
+                            overflow-hidden
+                            flex
+                            items-center
+                            justify-center
+                            border-2
+                            border-dashed
+                            border-outline-variant/50">
+
+                    <!-- IMAGEN -->
+                    <img
+                        id="edit_imagen"
+                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuAeCxiuYEfcBy6HktnfG5DDRmyfbfTUDlJq7hhe2UGvxnGhtc3smU_wqmt5hGDPxILQEfvqvkKpzpVs9BupKeDRXLN0q7h2_gZ3-tljIa-87i7lOkwky_dBj1O8Im9vSV23WLfeC73u-f7VHq8oFFbLvXeVKD2H7hJ4mbm6v_4SPP-r_3awMm_MVwNrypdKYOnX8FeH0M41siMOlKzkNaEdIowVCVztU1XBI81R-xhpqZt9nMj2-uMCPQfGGyHFellIZkq202RpPXj5"
+                        alt="Imagen del producto"
+                        class="max-w-full max-h-full object-contain p-2">
+
+                    <!-- BOTÓN -->
+                    <div
+                        class="absolute
+                                inset-0
+                                bg-black/20
+                                opacity-0
+                                group-hover:opacity-100
+                                transition-opacity
+                                flex
+                                items-center
+                                justify-center">
+
+                        <label
+                            class="cursor-pointer
+                                    bg-white/90
+                                    px-5 py-2
+                                    rounded-full
+                                    text-primary
+                                    flex items-center gap-2
+                                    shadow-lg">
+
+                            <span class="material-symbols-outlined">
+                                photo_camera
+                            </span>
+
+                            Cambiar Imagen
+
+                            <input
+                                id="edit_input_imagen"
+                                class="hidden"
+                                type="file"
+                                accept="image/*">
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+                <p class="mt-2 text-center text-xs text-outline">
+                    Formato sugerido: 4:3 · Máx 5MB
+                </p>
+
+            </div>
+
+            <!-- Form Fields -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                <!-- Nombre -->
+                <div class="space-y-2">
+
+                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                        Nombre del Producto
+                    </label>
+
+                    <input id="edit_nombre"
+                        type="text"
+                        value="Essence of Rose"
+                        class="w-full px-4 py-3 rounded-xl
+                        border border-outline-variant
+                        focus:border-primary focus:ring-1
+                        focus:ring-primary-container
+                        bg-white outline-none transition-all">
+
+                </div>
+
+
+                <!-- SKU -->
+                <div class="space-y-2">
+
+                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                        SKU (Codigo unico del producto)
+                    </label>
+
+                    <input id="edit_sku"
+                        type="text"
+                        value="PERF-001"
+                        class="w-full px-4 py-3 rounded-xl
+                                border border-outline-variant
+                                focus:border-primary focus:ring-1
+                                focus:ring-primary-container
+                                bg-white outline-none transition-all">
+
+                </div>
+
+
+                <!-- Precio -->
+                <div class="space-y-2">
+
+                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                        Precio (USD)
+                    </label>
+
+                    <div class="relative">
+
+                        <span class="absolute left-4 top-3 text-outline">
+                            $
+                        </span>
+
+                        <input id="edit_precio"
+                            type="number"
+                            value="145.00"
+                            class="w-full pl-8 pr-4 py-3 rounded-xl
+                                    border border-outline-variant
+                                    focus:border-primary focus:ring-1
+                                    focus:ring-primary-container
+                                    bg-white">
+
+                    </div>
+
+                </div>
+
+
+                <!-- Stock mínimo -->
+                <div class="space-y-2">
+
+                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                        Stock mínimo
+                    </label>
+
+                    <input id="edit_stock_minimo"
+                        type="number"
+                        value="10"
+                        class="w-full px-4 py-3 rounded-xl
+                                border border-outline-variant
+                                focus:border-primary focus:ring-1
+                                focus:ring-primary-container
+                                bg-white">
+
+                </div>
+
+
+                <!-- Stock máximo -->
+                <div class="space-y-2">
+
+                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                        Stock máximo
+                    </label>
+
+                    <input id="edit_stock_maximo"
+                        type="number"
+                        value="100"
+                        class="w-full px-4 py-3 rounded-xl
+                                    border border-outline-variant
+                                    focus:border-primary focus:ring-1
+                                    focus:ring-primary-container
+                                    bg-white">
+
+                </div>
+
+
+                <!-- Descripción -->
+                <div class="space-y-2 md:col-span-2">
+
+                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                        Descripción
+                    </label>
+
+                    <textarea id="edit_descripcion"
+                        rows="4"
+                        class="w-full px-4 py-3 rounded-xl
+                                    border border-outline-variant
+                                    focus:border-primary focus:ring-1
+                                    focus:ring-primary-container
+                                    bg-white resize-none">
+
+                            Una mezcla sofisticada de pétalos de rosa búlgara, pimienta rosa y ámbar blanco.
+
+                        </textarea>
+
+                </div>
+
+            </div>
+
+        </div>
+        <!-- Modal Footer -->
+        <div class="px-8 py-6 bg-surface-container-low flex flex-col-reverse md:flex-row gap-4 justify-end">
+            <button
+                class="px-8 py-3 rounded-full font-button text-button text-primary border border-primary/20 hover:bg-white transition-all"
+                onclick="closeModal()">
+                Cancelar
+            </button>
+            <button
+                class="px-8 py-3 rounded-full font-button text-button text-white bg-primary shadow-lg shadow-primary/20 hover:shadow-xl hover:bg-primary/90 transition-all active:scale-95"
+                onclick="saveChanges()">
+                Guardar Cambios
+            </button>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script src="../../assets/js/producto.js"></script>
+
 
 <?php include 'includes/footer.php'; ?>
