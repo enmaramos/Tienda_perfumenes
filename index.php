@@ -58,6 +58,19 @@ switch ($seccion) {
         include 'views/admin/recuperar_contrasena.php';
         break;
 
+    case 'admin-proveedores':
+        include 'views/admin/proveedor.php';
+        break;
+
+    case 'admin-categoria':
+        include 'views/admin/categoria.php';
+        break;
+
+     case 'admin-auditoria':
+        include 'views/admin/auditoria.php';
+        break;    
+
+
     default:
         echo "Lo siento, esta página no existe.";
         break;

@@ -105,6 +105,25 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
+        <!-- CATEGORÍAS -->
+        <a
+            href="categoria.php"
+            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
+                <?= ($pagina_actual == 'categoria')
+                    ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
+                ?>">
+
+            <span class="material-symbols-outlined">
+                category
+            </span>
+
+            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
+                Categorías
+            </span>
+
+        </a>
+
         <!-- INVENTARIO -->
         <a
             href="inventario.php"
@@ -123,6 +142,26 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
+
+        <!-- PROVEEDORES -->
+        <a
+            href="proveedor.php"
+            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
+            <?= ($pagina_actual == 'proveedor')
+                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
+            ?>">
+
+            <span class="material-symbols-outlined">
+                local_shipping
+            </span>
+
+            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
+                Proveedores
+            </span>
+
+        </a>
+
         <!-- TIENDA WEB -->
         <a
             href="confi_web.php"
@@ -139,6 +178,25 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
                 Tienda Web
             </span>
+        </a>
+
+        <!-- AUDITORÍAS -->
+        <a
+            href="auditoria.php"
+            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
+            <?= ($pagina_actual == 'auditoria')
+                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
+            ?>">
+
+            <span class="material-symbols-outlined">
+                history
+            </span>
+
+            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
+                Auditorías
+            </span>
+
         </a>
 
     </nav>
@@ -255,38 +313,68 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 </div>
 
 
-  <script>
-        // MODAL PERFIL
-        const profileModal = document.getElementById('profile-modal');
-        const openProfileModal = document.getElementById('open-profile-modal');
-        const closeProfileModal = document.getElementById('close-profile-modal');
+<script>
+    // MODAL PERFIL
+    const profileModal = document.getElementById('profile-modal');
+    const openProfileModal = document.getElementById('open-profile-modal');
+    const closeProfileModal = document.getElementById('close-profile-modal');
 
-        // Abrir modal
-        openProfileModal.addEventListener('click', () => {
-            profileModal.classList.remove('hidden');
-            profileModal.classList.add('flex');
-        });
+    // Abrir modal
+    openProfileModal.addEventListener('click', () => {
+        profileModal.classList.remove('hidden');
+        profileModal.classList.add('flex');
+    });
 
-        // Cerrar modal
-        closeProfileModal.addEventListener('click', () => {
+    // Cerrar modal
+    closeProfileModal.addEventListener('click', () => {
+        profileModal.classList.add('hidden');
+        profileModal.classList.remove('flex');
+    });
+
+    // Cerrar al hacer click afuera
+    profileModal.addEventListener('click', (e) => {
+        if (e.target === profileModal) {
             profileModal.classList.add('hidden');
             profileModal.classList.remove('flex');
+        }
+    });
+</script>
+
+<script>
+    // Bloquear botón atrás después del logout
+    window.history.pushState(null, "", window.location.href);
+
+    window.onpopstate = function() {
+        window.history.pushState(null, "", window.location.href);
+    };
+</script>
+
+
+<!-- Script para el menú lateral -->
+<script>
+        const menuToggle = document.getElementById('menu-toggle');
+        const closeDrawer = document.getElementById('close-drawer');
+        const sideDrawer = document.getElementById('side-drawer');
+        const drawerLinks = sideDrawer.querySelectorAll('nav a');
+
+        const toggleDrawer = () => {
+            sideDrawer.classList.toggle('-translate-x-full');
+        };
+
+        menuToggle.addEventListener('click', toggleDrawer);
+        if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
+
+        drawerLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                sideDrawer.classList.add('-translate-x-full');
+            });
         });
 
-        // Cerrar al hacer click afuera
-        profileModal.addEventListener('click', (e) => {
-            if (e.target === profileModal) {
-                profileModal.classList.add('hidden');
-                profileModal.classList.remove('flex');
+        // Close drawer when clicking outside on content
+        document.addEventListener('click', (e) => {
+            if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains('-translate-x-full')) {
+                sideDrawer.classList.add('-translate-x-full');
             }
         });
     </script>
 
-    <script>
-        // Bloquear botón atrás después del logout
-        window.history.pushState(null, "", window.location.href);
-
-        window.onpopstate = function() {
-            window.history.pushState(null, "", window.location.href);
-        };
-    </script>

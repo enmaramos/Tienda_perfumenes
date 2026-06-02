@@ -1,31 +1,4 @@
-   ///////////////////////////////////////////////////////////
-   ///////// Script para el menú lateral /////////////////////
-   //////////////////////////////////////////////////////////
-   
-   const menuToggle = document.getElementById('menu-toggle');
-    const closeDrawer = document.getElementById('close-drawer');
-    const sideDrawer = document.getElementById('side-drawer');
-    const drawerLinks = sideDrawer.querySelectorAll('nav a');
 
-    const toggleDrawer = () => {
-        sideDrawer.classList.toggle('-translate-x-full');
-    };
-
-    menuToggle.addEventListener('click', toggleDrawer);
-    if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
-
-    drawerLinks.forEach(link => {
-        link.addEventListener('click', () => {
-            sideDrawer.classList.add('-translate-x-full');
-        });
-    });
-
-    // Close drawer when clicking outside on content
-    document.addEventListener('click', (e) => {
-        if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains('-translate-x-full')) {
-            sideDrawer.classList.add('-translate-x-full');
-        }
-    });
 
 
     //////////////////////////////////////////////////////////////////////////////////////////
