@@ -1253,6 +1253,16 @@ document.getElementById(
 fila.dataset.stock;
 
 document.getElementById(
+'view_stock_minimo'
+).textContent =
+fila.dataset.stockMinimo;
+
+document.getElementById(
+'view_stock_maximo'
+).textContent =
+fila.dataset.stockMaximo;
+
+document.getElementById(
 'view_estado'
 ).textContent =
 fila.dataset.estado;
@@ -1267,13 +1277,13 @@ document.getElementById(
 ).src =
 fila.dataset.imagen;
 
-
 modal.classList.remove(
 'hidden'
 );
 
 modal.classList.add(
-'flex');
+'flex'
+);
 
 }
 

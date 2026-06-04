@@ -418,6 +418,8 @@ $resultado =
                                         data-precio="<?= number_format($producto['precio_venta'], 2) ?>"
                                         data-categoria="<?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>"
                                         data-stock="<?= $producto['stock_actual'] ?>"
+                                        data-stock-minimo="<?= $producto['stock_minimo'] ?>"
+                                        data-stock-maximo="<?= $producto['stock_maximo'] ?>"
                                         data-estado="<?= $producto['activo'] == 1 ? 'Activo' : 'Inactivo' ?>"
                                         data-descripcion="<?= htmlspecialchars($producto['descripcion']) ?>">
 
@@ -637,181 +639,169 @@ $resultado =
 <!-- Modal Ver Producto -->
 <div
     id="modalVerProducto"
-    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-4 md:p-6 transition-all duration-500">
+    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-3 md:p-4 transition-all duration-500">
 
     <div
-        class="bg-surface-container-lowest w-full max-w-2xl max-h-[795px] rounded-3xl shadow-[0_20px_50px_rgba(123,84,85,0.15)] flex flex-col overflow-hidden">
+        class="bg-surface-container-lowest
+        w-full max-w-xl
+        max-h-[90vh]
+        rounded-3xl
+        shadow-[0_20px_50px_rgba(123,84,85,0.15)]
+        flex flex-col
+        overflow-hidden">
 
         <!-- HEADER -->
-        <div class="px-8 py-6 flex justify-between items-center border-b border-rose-50">
+        <div class="px-5 py-4 flex justify-between items-center border-b border-rose-50">
 
-            <h2 class="font-headline-md text-primary">
-
+            <h2 class="font-headline-sm text-primary">
                 Detalles del Producto
-
             </h2>
 
             <button
                 onclick="cerrarModalVer()"
-                class="text-outline hover:text-primary p-2">
+                class="text-outline hover:text-primary p-1">
 
                 <span class="material-symbols-outlined">
-
                     close
-
                 </span>
 
             </button>
 
         </div>
 
-
         <!-- BODY -->
-        <div class="flex-1 overflow-y-auto no-scrollbar p-8 space-y-8">
+        <div class="flex-1 overflow-y-auto no-scrollbar p-5 space-y-5">
 
             <!-- IMAGEN -->
             <div>
 
                 <div
-                    class="w-[75%] md:w-[65%]
-                    h-52 mx-auto rounded-2xl
-                    bg-tertiary-fixed overflow-hidden
+                    class="w-[60%] md:w-[50%]
+                    h-36
+                    mx-auto
+                    rounded-2xl
+                    bg-tertiary-fixed
+                    overflow-hidden
                     flex items-center justify-center">
 
                     <img
                         id="view_imagen"
                         src="https://via.placeholder.com/400"
-                        class="max-w-full max-h-full object-contain p-2">
+                        class="max-w-full max-h-full object-contain p-1">
 
                 </div>
 
             </div>
 
-
             <!-- CAMPOS -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                 <!-- NOMBRE -->
                 <div>
-
                     <label class="text-sm text-outline">
-
                         Nombre
-
                     </label>
 
                     <div
                         id="view_nombre"
-                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
-
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
                     </div>
-
                 </div>
-
 
                 <!-- SKU -->
                 <div>
-
                     <label class="text-sm text-outline">
-
                         SKU
-
                     </label>
 
                     <div
                         id="view_sku"
-                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
-
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
                     </div>
-
                 </div>
-
 
                 <!-- PRECIO -->
                 <div>
-
                     <label class="text-sm text-outline">
-
                         Precio
-
                     </label>
 
                     <div
                         id="view_precio"
-                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
-
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
                     </div>
-
                 </div>
-
 
                 <!-- CATEGORIA -->
                 <div>
-
                     <label class="text-sm text-outline">
-
                         Categoría
-
                     </label>
 
                     <div
                         id="view_categoria"
-                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
-
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
                     </div>
-
                 </div>
 
-
-                <!-- STOCK ACTUAL -->
+                <!-- STOCK -->
                 <div>
-
                     <label class="text-sm text-outline">
-
                         Stock Actual
-
                     </label>
 
                     <div
                         id="view_stock"
-                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
-
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
                     </div>
-
                 </div>
 
+                <!-- STOCK MINIMO -->
+                <div>
+                    <label class="text-sm text-outline">
+                        Stock Mínimo
+                    </label>
+
+                    <div
+                        id="view_stock_minimo"
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
+                    </div>
+                </div>
+
+                <!-- STOCK MAXIMO -->
+                <div>
+                    <label class="text-sm text-outline">
+                        Stock Máximo
+                    </label>
+
+                    <div
+                        id="view_stock_maximo"
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
+                    </div>
+                </div>
 
                 <!-- ESTADO -->
                 <div>
-
                     <label class="text-sm text-outline">
-
                         Estado
-
                     </label>
 
                     <div
                         id="view_estado"
-                        class="mt-2 px-4 py-3 rounded-xl bg-stone-50">
-
+                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
                     </div>
-
                 </div>
-
 
                 <!-- DESCRIPCION -->
                 <div class="md:col-span-2">
 
                     <label class="text-sm text-outline">
-
                         Descripción
-
                     </label>
 
                     <div
                         id="view_descripcion"
-                        class="mt-2 px-4 py-4 rounded-xl bg-stone-50 min-h-[120px]">
-
+                        class="mt-1 px-3 py-3 rounded-xl bg-stone-50 min-h-[90px] break-words">
                     </div>
 
                 </div>
@@ -820,13 +810,12 @@ $resultado =
 
         </div>
 
-
         <!-- FOOTER -->
-        <div class="px-8 py-6 flex justify-end border-t">
+        <div class="px-5 py-4 flex justify-end border-t">
 
             <button
                 onclick="cerrarModalVer()"
-                class="px-8 py-3 rounded-full bg-primary text-white">
+                class="px-6 py-2 rounded-full bg-primary text-white">
 
                 Cerrar
 
@@ -841,21 +830,27 @@ $resultado =
 <!-- Modal Agregar Producto -->
 <div
     id="modalAgregar"
-    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-4 md:p-6 transition-all duration-500">
+    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-3 md:p-4 transition-all duration-500">
 
     <div
-        class="bg-surface-container-lowest w-full max-w-2xl max-h-[795px] rounded-3xl shadow-[0_20px_50px_rgba(123,84,85,0.15)] flex flex-col overflow-hidden">
+        class="bg-surface-container-lowest
+        w-full max-w-xl
+        max-h-[90vh]
+        rounded-3xl
+        shadow-[0_20px_50px_rgba(123,84,85,0.15)]
+        flex flex-col
+        overflow-hidden">
 
         <!-- Header -->
-        <div class="px-8 py-6 flex justify-between items-center border-b border-rose-50">
+        <div class="px-5 py-4 flex justify-between items-center border-b border-rose-50">
 
-            <h2 class="font-headline-md text-headline-md text-primary">
+            <h2 class="font-headline-sm text-primary">
                 Agregar Producto
             </h2>
 
             <button
                 onclick="closeModalAgregar()"
-                class="text-outline hover:text-primary p-2">
+                class="text-outline hover:text-primary p-1">
 
                 <span class="material-symbols-outlined">
                     close
@@ -865,19 +860,17 @@ $resultado =
 
         </div>
 
-
         <!-- Body -->
-        <div class="flex-1 overflow-y-auto no-scrollbar p-8 pt-6 space-y-8">
-
+        <div class="flex-1 overflow-y-auto no-scrollbar p-5 pt-4 space-y-5">
 
             <!-- IMAGEN -->
             <div class="relative group">
 
                 <div
-                    class="w-[75%]
-                    md:w-[65%]
-                    h-40
-                    md:h-52
+                    class="w-[60%]
+                    md:w-[50%]
+                    h-32
+                    md:h-40
                     mx-auto
                     rounded-2xl
                     bg-tertiary-fixed
@@ -892,7 +885,7 @@ $resultado =
                     <img
                         id="add_imagen"
                         src="https://via.placeholder.com/400"
-                        class="max-w-full max-h-full object-contain p-2">
+                        class="max-w-full max-h-full object-contain p-1">
 
                     <div
                         class="absolute inset-0
@@ -907,7 +900,7 @@ $resultado =
                         <label
                             class="cursor-pointer
                             bg-white/90
-                            px-5 py-2
+                            px-4 py-2
                             rounded-full
                             flex
                             items-center
@@ -933,10 +926,8 @@ $resultado =
 
             </div>
 
-
             <!-- CAMPOS -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                 <!-- Nombre -->
                 <div>
@@ -948,10 +939,9 @@ $resultado =
                     <input
                         id="add_nombre"
                         type="text"
-                        class="w-full px-4 py-3 rounded-xl border">
+                        class="w-full px-3 py-2 rounded-xl border">
 
                 </div>
-
 
                 <!-- SKU -->
                 <div>
@@ -963,24 +953,21 @@ $resultado =
                     <input
                         id="add_sku"
                         type="text"
-                        class="w-full px-4 py-3 rounded-xl border">
+                        class="w-full px-3 py-2 rounded-xl border">
 
                 </div>
 
-
                 <!-- PRECIO -->
-                <div class="space-y-2">
+                <div>
 
                     <label class="text-sm">
-
                         Precio (USD)
-
                     </label>
 
-                    <div class="relative">
+                    <div class="relative mt-1">
 
                         <span
-                            class="absolute left-4 top-1/2 -translate-y-1/2 text-outline">
+                            class="absolute left-3 top-1/2 -translate-y-1/2 text-outline">
 
                             $
 
@@ -990,13 +977,12 @@ $resultado =
                             id="add_precio"
                             type="number"
                             step="0.01"
-
-                            class=" w-full pl-8 pr-4 py-3 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary-container bg-white " placeholder="0.00">
+                            placeholder="0.00"
+                            class="w-full pl-7 pr-3 py-2 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary-container bg-white">
 
                     </div>
 
                 </div>
-
 
                 <!-- CATEGORIA -->
                 <div>
@@ -1011,7 +997,7 @@ $resultado =
 
                     <select
                         id="add_categoria"
-                        class="w-full px-4 py-3 rounded-xl border">
+                        class="w-full px-3 py-2 rounded-xl border">
 
                         <option value="">
                             Seleccione categoría
@@ -1020,9 +1006,7 @@ $resultado =
                         <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
 
                             <option value="<?= $cat['id'] ?>">
-
                                 <?= htmlspecialchars($cat['nombre']) ?>
-
                             </option>
 
                         <?php endwhile; ?>
@@ -1035,73 +1019,62 @@ $resultado =
                 <div>
 
                     <label class="text-sm">
-
                         Stock mínimo
-
                     </label>
 
                     <input
                         id="add_stock_minimo"
                         type="number"
-                        class="w-full px-4 py-3 rounded-xl border">
+                        class="w-full px-3 py-2 rounded-xl border">
 
                 </div>
-
 
                 <!-- STOCK MAXIMO -->
                 <div>
 
                     <label class="text-sm">
-
                         Stock máximo
-
                     </label>
 
                     <input
                         id="add_stock_maximo"
                         type="number"
-                        class="w-full px-4 py-3 rounded-xl border">
+                        class="w-full px-3 py-2 rounded-xl border">
 
                 </div>
-
 
                 <!-- DESCRIPCION -->
                 <div class="md:col-span-2">
 
-                    <label>
-
+                    <label class="text-sm">
                         Descripción
-
                     </label>
 
                     <textarea
                         id="add_descripcion"
-                        rows="4"
-                        class="w-full px-4 py-3 rounded-xl border"></textarea>
+                        rows="3"
+                        class="w-full px-3 py-2 rounded-xl border resize-none"></textarea>
 
                 </div>
-
 
             </div>
 
         </div>
 
-
         <!-- Footer -->
-        <div class="px-8 py-6 flex justify-end gap-4">
+        <div class="px-5 py-4 flex justify-end gap-3 border-t border-rose-50">
 
             <button
                 onclick="closeModalAgregar()"
-                class="px-8 py-3 rounded-full border">
+                class="px-6 py-2 rounded-full border">
 
                 Cancelar
 
             </button>
 
-
             <button
                 onclick="saveProducto()"
-                class="px-8 py-3 rounded-full bg-primary text-white">
+                class="px-6 py-2 rounded-full bg-primary text-white">
 
                 Guardar Producto
 
