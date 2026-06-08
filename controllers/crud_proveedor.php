@@ -1,168 +1,669 @@
 <?php
 
+session_start();
+
 header("Content-Type: application/json");
 
-// NO mostrar errores en pantalla
 error_reporting(E_ALL);
 ini_set("display_errors", 0);
 
 include("../config/conexion.php");
 
-// Recibir datos
-$nombre = $_POST["nombre_empresa"] ?? "";
-$contacto = $_POST["contacto_nombre"] ?? "";
-$telefono = $_POST["telefono"] ?? "";
-$email = $_POST["email"] ?? "";
-$direccion = $_POST["direccion"] ?? "";
-$notas = $_POST["notas"] ?? "";
-
-$activo = 1;
-
-if (empty($nombre)) {
-
-    echo json_encode([
-        "ok" => false,
-        "mensaje" => "Ingrese el nombre de la empresa"
-    ]);
-
-    exit;
-}
+$accion = $_POST["accion"] ?? "guardar";
 
 
-// -------------------
-// SUBIR IMAGEN
-// -------------------
+// ======================================================================
+// GUARDAR PROVEEDOR
+// ======================================================================
+if ($accion === "guardar") {
 
-$imagen_url = null;
+    $usuario_id = $_SESSION['id_usuario'] ?? null;
 
-if (
-    isset($_FILES["imagen"]) &&
-    $_FILES["imagen"]["error"] === 0
-) {
+    $nombre = trim($_POST["nombre_empresa"] ?? "");
+    $contacto = trim($_POST["contacto_nombre"] ?? "");
+    $telefono = trim($_POST["telefono"] ?? "");
+    $email = trim($_POST["email"] ?? "");
+    $direccion = trim($_POST["direccion"] ?? "");
+    $notas = trim($_POST["notas"] ?? "");
 
-    $carpeta =
-        $_SERVER["DOCUMENT_ROOT"] .
-        "/Tienda_perfumenes/uploads/proveedores/";
+    if (empty($nombre)) {
 
-    if (!file_exists($carpeta)) {
-        mkdir($carpeta, 0777, true);
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => "Ingrese el nombre de la empresa"
+        ]);
+
+        exit;
     }
 
-    $extension =
-        pathinfo(
-            $_FILES["imagen"]["name"],
-            PATHINFO_EXTENSION
-        );
+    $activo = 1;
 
-    $nombreArchivo =
-        uniqid("prov_") .
-        "." .
-        $extension;
+    // ======================================================
+    // SUBIR IMAGEN
+    // ======================================================
 
-    $rutaCompleta =
-        $carpeta .
-        $nombreArchivo;
+    $imagen_url = null;
 
     if (
-        move_uploaded_file(
-            $_FILES["imagen"]["tmp_name"],
-            $rutaCompleta
-        )
+        isset($_FILES["imagen"]) &&
+        $_FILES["imagen"]["error"] === 0
     ) {
 
-        // Ruta que se guarda en BD
-        $imagen_url =
-            "uploads/proveedores/" .
+        $carpeta =
+            $_SERVER["DOCUMENT_ROOT"] .
+            "/Tienda_perfumenes/uploads/proveedores/";
+
+        if (!file_exists($carpeta)) {
+            mkdir($carpeta, 0777, true);
+        }
+
+        $extension = strtolower(
+            pathinfo(
+                $_FILES["imagen"]["name"],
+                PATHINFO_EXTENSION
+            )
+        );
+
+        $nombreArchivo =
+            uniqid("prov_") .
+            "." .
+            $extension;
+
+        $rutaCompleta =
+            $carpeta .
             $nombreArchivo;
+
+        if (
+            move_uploaded_file(
+                $_FILES["imagen"]["tmp_name"],
+                $rutaCompleta
+            )
+        ) {
+
+            $imagen_url =
+                "uploads/proveedores/" .
+                $nombreArchivo;
+        }
     }
+
+    // ======================================================
+    // INSERTAR
+    // ======================================================
+
+    $sql = "
+        INSERT INTO proveedores
+        (
+            nombre,
+            contacto_nombre,
+            telefono,
+            email,
+            direccion,
+            notas,
+            imagen_url,
+            activo
+        )
+        VALUES
+        (
+            ?, ?, ?, ?, ?, ?, ?, ?
+        )
+    ";
+
+    $stmt = $conn->prepare($sql);
+
+    $stmt->bind_param(
+        "sssssssi",
+        $nombre,
+        $contacto,
+        $telefono,
+        $email,
+        $direccion,
+        $notas,
+        $imagen_url,
+        $activo
+    );
+
+    if (!$stmt->execute()) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => $stmt->error
+        ]);
+
+        exit;
+    }
+
+    $idProveedor = $conn->insert_id;
+
+    $stmt->close();
+
+    // ======================================================
+    // AUDITORÍA
+    // ======================================================
+
+    $sqlAuditoria = "
+        INSERT INTO auditoria_cambios
+        (
+            tabla_afectada,
+            registro_id,
+            campo_modificado,
+            valor_anterior,
+            valor_nuevo,
+            usuario_id
+        )
+        VALUES
+        (
+            ?, ?, ?, ?, ?, ?
+        )
+    ";
+
+    $stmtAuditoria =
+        $conn->prepare($sqlAuditoria);
+
+    $tabla = "proveedores";
+    $campo = "ingreso de nuevo proveedor";
+
+    $valorNuevo =
+        "Nombre: {$nombre} | Contacto: {$contacto}";
+
+    $valorAnterior = null;
+
+    $stmtAuditoria->bind_param(
+        "sisssi",
+        $tabla,
+        $idProveedor,
+        $campo,
+        $valorAnterior,
+        $valorNuevo,
+        $usuario_id
+    );
+
+    $stmtAuditoria->execute();
+    $stmtAuditoria->close();
+
+    echo json_encode([
+        "ok" => true,
+        "mensaje" => "Proveedor guardado correctamente"
+    ]);
+
+    $conn->close();
+    exit;
 }
 
 
+// ======================================================================
+// ACTUALIZAR PROVEEDOR 
+// ======================================================================
 
-// -------------------
-// INSERTAR
-// -------------------
+if ($accion === "editar") {
 
-$sql =
-    "INSERT INTO proveedores
-(
-nombre,
-contacto_nombre,
-telefono,
-email,
-direccion,
-notas,
-imagen_url,
-activo
-)
-VALUES
-(
-?,
-?,
-?,
-?,
-?,
-?,
-?,
-?
-)";
+    $id = (int)($_POST["id"] ?? 0);
 
-$stmt =
-    $conn->prepare($sql);
+    if ($id <= 0) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => "Proveedor inválido"
+        ]);
+
+        exit;
+    }
+
+    $usuario_id =
+        $_SESSION['id_usuario'] ?? null;
+
+    $nombre =
+        trim($_POST["nombre_empresa"] ?? "");
+
+    $contacto =
+        trim($_POST["contacto_nombre"] ?? "");
+
+    $telefono =
+        trim($_POST["telefono"] ?? "");
+
+    $email =
+        trim($_POST["email"] ?? "");
+
+    $direccion =
+        trim($_POST["direccion"] ?? "");
+
+    $notas =
+        trim($_POST["notas"] ?? "");
 
 
-// validar prepare
-if (!$stmt) {
+    $stmtActual =
+        $conn->prepare(
+            "SELECT * FROM proveedores WHERE id = ?"
+        );
+
+    $stmtActual->bind_param(
+        "i",
+        $id
+    );
+
+    $stmtActual->execute();
+
+    $proveedorActual =
+        $stmtActual
+        ->get_result()
+        ->fetch_assoc();
+
+    if (!$proveedorActual) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => "Proveedor no encontrado"
+        ]);
+
+        exit;
+    }
+
+    $stmtActual->close();
+
+
+    $imagen_url =
+        $proveedorActual["imagen_url"];
+
+
+    if (
+        isset($_FILES["imagen"]) &&
+        $_FILES["imagen"]["error"] === 0
+    ) {
+
+        $carpeta =
+            $_SERVER["DOCUMENT_ROOT"] .
+            "/Tienda_perfumenes/uploads/proveedores/";
+
+        if (!file_exists($carpeta)) {
+
+            mkdir($carpeta, 0777, true);
+        }
+
+        $extension =
+            strtolower(
+                pathinfo(
+                    $_FILES["imagen"]["name"],
+                    PATHINFO_EXTENSION
+                )
+            );
+
+        $nombreArchivo =
+            uniqid("prov_") .
+            "." .
+            $extension;
+
+        $rutaCompleta =
+            $carpeta .
+            $nombreArchivo;
+
+        if (
+            move_uploaded_file(
+                $_FILES["imagen"]["tmp_name"],
+                $rutaCompleta
+            )
+        ) {
+
+            $imagen_url =
+                "uploads/proveedores/" .
+                $nombreArchivo;
+        }
+    }
+
+
+    $stmt =
+        $conn->prepare(
+            "UPDATE proveedores
+             SET nombre=?,
+                 contacto_nombre=?,
+                 telefono=?,
+                 email=?,
+                 direccion=?,
+                 notas=?,
+                 imagen_url=?
+             WHERE id=?"
+        );
+
+    $stmt->bind_param(
+        "sssssssi",
+        $nombre,
+        $contacto,
+        $telefono,
+        $email,
+        $direccion,
+        $notas,
+        $imagen_url,
+        $id
+    );
+
+    if (!$stmt->execute()) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => $stmt->error
+        ]);
+
+        exit;
+    }
+
+    $stmt->close();
+
+
+    $campos = [
+
+        "nombre" => $nombre,
+        "contacto_nombre" => $contacto,
+        "telefono" => $telefono,
+        "email" => $email,
+        "direccion" => $direccion,
+        "notas" => $notas,
+        "imagen_url" => $imagen_url
+
+    ];
+
+    $camposModificados = [];
+    $valoresAnteriores = [];
+    $valoresNuevos = [];
+
+    foreach ($campos as $campo => $valorNuevo) {
+
+        $valorAnterior =
+            $proveedorActual[$campo] ?? "";
+
+        if ($valorAnterior != $valorNuevo) {
+
+            $camposModificados[] = $campo;
+            $valoresAnteriores[] = $valorAnterior;
+            $valoresNuevos[] = $valorNuevo;
+        }
+    }
+
+    if (!empty($camposModificados)) {
+
+        $tabla = "proveedores";
+
+        $campoModificado =
+            implode(", ", $camposModificados);
+
+        $valorAnterior =
+            implode(" | ", $valoresAnteriores);
+
+        $valorNuevo =
+            implode(" | ", $valoresNuevos);
+
+        $stmtAuditoria =
+            $conn->prepare(
+                "INSERT INTO auditoria_cambios
+            (
+                tabla_afectada,
+                registro_id,
+                campo_modificado,
+                valor_anterior,
+                valor_nuevo,
+                usuario_id
+            )
+            VALUES
+            (?, ?, ?, ?, ?, ?)"
+            );
+
+        $stmtAuditoria->bind_param(
+            "sisssi",
+            $tabla,
+            $id,
+            $campoModificado,
+            $valorAnterior,
+            $valorNuevo,
+            $usuario_id
+        );
+
+        $stmtAuditoria->execute();
+        $stmtAuditoria->close();
+    }
 
     echo json_encode([
-        "ok" => false,
-        "mensaje" =>
-        "Error SQL: "
-            . $conn->error
+        "ok" => true,
+        "mensaje" => "Proveedor actualizado correctamente"
     ]);
+
+    $conn->close();
 
     exit;
 }
 
 
-$stmt->bind_param(
-    "sssssssi",
-    $nombre,
-    $contacto,
-    $telefono,
-    $email,
-    $direccion,
-    $notas,
-    $imagen_url,
-    $activo
-);
+
+// ======================================================================
+// DAR DE BAJA PROVEEDOR
+// ======================================================================
+
+if ($accion === "dar_baja") {
+
+    $id = (int)($_POST["id"] ?? 0);
+
+    if ($id <= 0) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => "Proveedor inválido"
+        ]);
+
+        exit;
+    }
+
+    $usuario_id =
+        $_SESSION['id_usuario'] ?? null;
+
+    // Obtener datos actuales
+    $stmt =
+        $conn->prepare(
+            "SELECT nombre, activo
+             FROM proveedores
+             WHERE id = ?"
+        );
+
+    $stmt->bind_param(
+        "i",
+        $id
+    );
+
+    $stmt->execute();
+
+    $proveedor =
+        $stmt->get_result()
+        ->fetch_assoc();
+
+    $stmt->close();
+
+    if (!$proveedor) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => "Proveedor no encontrado"
+        ]);
+
+        exit;
+    }
+
+    // Actualizar estado
+    $stmt =
+        $conn->prepare(
+            "UPDATE proveedores
+             SET activo = 0
+             WHERE id = ?"
+        );
+
+    $stmt->bind_param(
+        "i",
+        $id
+    );
+
+    $stmt->execute();
+
+    $stmt->close();
 
 
-if (!$stmt->execute()) {
+    // AUDITORIA
+    $tabla = "proveedores";
+
+    $campo = "activo";
+
+    $valorAnterior = "1";
+
+    $valorNuevo = "0";
+
+    $stmtAuditoria =
+        $conn->prepare(
+            "INSERT INTO auditoria_cambios
+            (
+                tabla_afectada,
+                registro_id,
+                campo_modificado,
+                valor_anterior,
+                valor_nuevo,
+                usuario_id
+            )
+            VALUES
+            (?, ?, ?, ?, ?, ?)"
+        );
+
+    $stmtAuditoria->bind_param(
+        "sisssi",
+        $tabla,
+        $id,
+        $campo,
+        $valorAnterior,
+        $valorNuevo,
+        $usuario_id
+    );
+
+    $stmtAuditoria->execute();
+
+    $stmtAuditoria->close();
+
 
     echo json_encode([
-
-        "ok" => false,
-
-        "mensaje" =>
-        $stmt->error
-
+        "ok" => true,
+        "mensaje" => "Proveedor dado de baja correctamente"
     ]);
 
     exit;
 }
 
+// ======================================================================
+// CAMBIAR ESTADO A ACTIVO AL PROVEEDOR
+// ======================================================================
 
-echo json_encode([
+if ($accion === "cambiar_estado") {
 
-    "ok" => true,
+    $id = (int)($_POST["id"] ?? 0);
 
-    "mensaje" =>
-    "Proveedor guardado correctamente"
+    $usuario_id =
+        $_SESSION['id_usuario'] ?? null;
 
-]);
+    $stmt =
+        $conn->prepare(
+            "SELECT activo
+             FROM proveedores
+             WHERE id = ?"
+        );
+
+    $stmt->bind_param("i", $id);
+
+    $stmt->execute();
+
+    $proveedor =
+        $stmt->get_result()->fetch_assoc();
+
+    $stmt->close();
+
+    if (!$proveedor) {
+
+        echo json_encode([
+            "ok" => false,
+            "mensaje" => "Proveedor no encontrado"
+        ]);
+
+        exit;
+    }
+
+    $estadoAnterior =
+        (int)$proveedor["activo"];
+
+    $estadoNuevo =
+        $estadoAnterior == 1 ? 0 : 1;
+
+    $stmt =
+        $conn->prepare(
+            "UPDATE proveedores
+             SET activo = ?
+             WHERE id = ?"
+        );
+
+    $stmt->bind_param(
+        "ii",
+        $estadoNuevo,
+        $id
+    );
+
+    $stmt->execute();
+
+    $stmt->close();
 
 
-$stmt->close();
+    // AUDITORÍA
 
-$conn->close();
+    $tabla = "proveedores";
+
+    $campo = "activo";
+
+    $stmtAuditoria =
+        $conn->prepare(
+            "INSERT INTO auditoria_cambios
+            (
+                tabla_afectada,
+                registro_id,
+                campo_modificado,
+                valor_anterior,
+                valor_nuevo,
+                usuario_id
+            )
+            VALUES
+            (?, ?, ?, ?, ?, ?)"
+        );
+
+    $valorAnterior =
+        (string)$estadoAnterior;
+
+    $valorNuevo =
+        (string)$estadoNuevo;
+
+    $stmtAuditoria->bind_param(
+        "sisssi",
+        $tabla,
+        $id,
+        $campo,
+        $valorAnterior,
+        $valorNuevo,
+        $usuario_id
+    );
+
+    $stmtAuditoria->execute();
+
+    $stmtAuditoria->close();
+
+
+    echo json_encode([
+
+        "ok" => true,
+
+        "titulo" =>
+            $estadoNuevo == 1
+                ? "Proveedor reactivado"
+                : "Proveedor dado de baja",
+
+        "mensaje" =>
+            $estadoNuevo == 1
+                ? "El proveedor fue reactivado correctamente"
+                : "El proveedor fue dado de baja correctamente"
+    ]);
+
+    exit;
+}

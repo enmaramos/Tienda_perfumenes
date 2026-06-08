@@ -32,21 +32,15 @@ $proveedores =
 
 
 
-
-
-
-
-
 <!-- Main Content -->
 <main class="pt-24 pb-20 md:pb-10 min-h-screen px-5 md:px-10 w-full">
+
 
     <!-- Header Section -->
     <section class="mb-stack-lg">
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
             <div class="space-y-2">
-                <h2 class="font-display-lg text-display-lg text-primary">Proveedores de Esencia</h2>
-                <p class="font-body-md text-on-surface-variant max-w-lg">Gestiona tus alianzas estratégicas y
-                    asegura la calidad de cada nota olfativa en nuestra cadena de suministro.</p>
+                <h2 class="font-display-lg text-display-lg text-primary">Proveedores</h2>
             </div>
             <button id="abrir-modal-proveedor" class="flex items-center justify-center gap-2 bg-primary text-on-primary font-button text-button px-6 py-3 rounded-xl shadow-lg hover:opacity-90 active:scale-95 transition-all">
 
@@ -64,15 +58,55 @@ $proveedores =
                 <span
                     class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span>
                 <input
+                    id="buscar-proveedor"
                     class="w-full pl-12 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/50 rounded-xl focus:ring-2 focus:ring-primary-container focus:border-primary transition-all font-body-md"
                     placeholder="Buscar por nombre ..." type="text" />
             </div>
-            <div class="flex gap-2">
+            <div class="relative">
+
                 <button
+                    id="btn-filtros-proveedores"
                     class="flex items-center gap-2 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-xl font-button text-button">
-                    <span class="material-symbols-outlined">filter_list</span>
+
+                    <span class="material-symbols-outlined">
+                        filter_list
+                    </span>
+
                     Filtros
+
                 </button>
+
+                <!-- MENÚ -->
+                <div
+                    id="menu-filtros-proveedores"
+                    class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border z-50">
+
+                    <button
+                        class="filtro-proveedor w-full text-left px-4 py-3 hover:bg-gray-100"
+                        data-filtro="todos">
+
+                        Todos
+
+                    </button>
+
+                    <button
+                        class="filtro-proveedor w-full text-left px-4 py-3 hover:bg-gray-100"
+                        data-filtro="activos">
+
+                        Activos
+
+                    </button>
+
+                    <button
+                        class="filtro-proveedor w-full text-left px-4 py-3 hover:bg-gray-100"
+                        data-filtro="inactivos">
+
+                        Inactivos
+
+                    </button>
+
+                </div>
+
             </div>
         </div>
     </section>
@@ -275,7 +309,10 @@ $proveedores =
                 <?php foreach ($proveedoresPagina as $proveedor): ?>
 
                     <div
-                        class="
+                        data-estado="<?= $proveedor['activo'] ?>"
+                        data-nombre="<?= strtolower(htmlspecialchars($proveedor['nombre'])) ?>"
+                        class=" card-proveedor
+
                 relative
 
                 mt-16
@@ -522,21 +559,16 @@ $proveedores =
                                 mt-8">
 
                             <button
-                                data-id="<?= $proveedor["id"] ?>"
+                                data-id="<?= $proveedor['id'] ?>"
+                                data-nombre="<?= htmlspecialchars($proveedor['nombre']) ?>"
+                                data-contacto="<?= htmlspecialchars($proveedor['contacto_nombre']) ?>"
+                                data-telefono="<?= htmlspecialchars($proveedor['telefono']) ?>"
+                                data-email="<?= htmlspecialchars($proveedor['email']) ?>"
+                                data-direccion="<?= htmlspecialchars($proveedor['direccion']) ?>"
+                                data-notas="<?= htmlspecialchars($proveedor['notas']) ?>"
+                                data-imagen="<?= htmlspecialchars($proveedor['imagen_url']) ?>"
 
-                                class="
-                                        editar-proveedor
-
-                                        w-12
-                                        h-12
-
-                                        rounded-full
-
-                                        bg-secondary-container/20
-
-                                        hover:scale-110
-
-                                        transition">
+                                class=" editar-proveedor w-12 h-12 rounded-full bg-secondary-container/20 hover:scale-110 transition">
 
                                 <span class="material-symbols-outlined">
 
@@ -550,26 +582,18 @@ $proveedores =
 
                             <button
                                 data-id="<?= $proveedor["id"] ?>"
-
-                                class="
-                                    eliminar-proveedor
-
-                                    w-12
-                                    h-12
-
-                                    rounded-full
-
-                                    bg-error-container/20
-
-                                    text-error
-
-                                    hover:scale-110
-
-                                    transition">
+                                data-estado="<?= $proveedor["activo"] ?>"
+                                class="eliminar-proveedor
+                            w-12 h-12 rounded-full
+                            <?= $proveedor["activo"]
+                        ? "bg-error-container/20 text-error"
+                        : "bg-green-100 text-green-700" ?>">
 
                                 <span class="material-symbols-outlined">
 
-                                    delete
+                                    <?= $proveedor["activo"]
+                                        ? "delete"
+                                        : "restart_alt" ?>
 
                                 </span>
 
@@ -641,1064 +665,604 @@ $proveedores =
 
     </div>
 
+</main>
 
 
-    <!-- MODAL AGREGAR PROVEEDOR -->
-    <div id="modal-proveedor" class="fixed inset-0 z-[999] hidden items-center justify-center">
+<!-- MODAL AGREGAR PROVEEDOR -->
+<div id="modal-proveedor" class="fixed inset-0 z-[999] hidden items-center justify-center">
 
-        <!-- Modal Backdrop -->
-        <div
-            id="cerrar-modal-fondo"
-            class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
-        </div>
-
-        <main class="relative z-20 w-[92%] max-w-[580px] max-h-[90vh] bg-surface-bright rounded-[28px] shadow-[0_30px_60px_rgba(123,84,85,0.12)] overflow-hidden animate-slide-up flex flex-col">
-            <!-- Header Image & Overlay -->
-            <div class="relative h-48 w-full shrink-0">
-                <img class="w-full h-full object-cover"
-                    data-alt="A soft-focus lifestyle photography shot of a high-end apothecary shelf featuring elegant glass perfume bottles and raw botanical ingredients. The lighting is warm and luminous, characteristic of a bright midday sun filtering through linen curtains. The palette is dominated by soft creams, muted roses, and delicate wood tones, perfectly embodying the Aura and Essence luxury fragrance brand identity. The mood is serene, professional, and deeply aesthetic."
-                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuCf7kZ4K8G9XaMlp90BWo9ybXgEcaZv-MOW4Y9wokzoywazNtzSp_PscRin0S5cvsBiKlZ95Jjapnia-8ELSWozDnkBuOAtTgjRls_CrAgxPmPnCNdap4RmNnjoKxCAF1Y3m_oZ935G4HPf0fVtVsyJna7TX4SJmvHjHrEa38hHfPOJOlnvnrCSKGslVf4_cTr4pYtwQb9oPhXxZAindcJckv0JxkvNJKYKnInMq3G1iZaZld_wPzLkLJJio3oLa38AcTOQWTYM_24n" />
-                <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
-
-                <!-- Photo Upload -->
-                <div class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
-
-                    <div id="abrir-selector-foto"
-                        class="relative group cursor-pointer">
-
-                        <!-- Input oculto -->
-                        <input
-                            id="imagen-proveedor"
-                            name="imagen"
-                            type="file"
-                            accept="image/*"
-                            class="hidden">
-
-                        <!-- Vista previa -->
-                        <div
-                            id="preview-container"
-                            class="w-24 h-24 rounded-full border-4 border-surface-bright bg-surface-container-high overflow-hidden shadow-lg flex items-center justify-center group-hover:scale-105 transition">
-
-                            <!-- Imagen -->
-                            <img
-                                id="preview-imagen"
-                                class="hidden w-full h-full object-cover">
-
-                            <!-- Icono inicial -->
-                            <span
-                                id="icono-camara"
-                                class="material-symbols-outlined text-outline text-3xl">
-                                add_a_photo
-                            </span>
-
-                        </div>
-
-                        <!-- Botón editar -->
-                        <button
-                            type="button"
-                            class="absolute bottom-0 right-0 bg-primary text-on-primary w-8 h-8 rounded-full flex items-center justify-center shadow-md">
-
-                            <span class="material-symbols-outlined text-[18px]">
-                                edit
-                            </span>
-
-                        </button>
-
-                    </div>
-
-                </div>
-
-                <!-- Close Button (Mobile Dismissal) -->
-                <button id="cerrar-modal-proveedor"
-                    class="absolute top-4 right-4 w-10 h-10 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface-variant transition-all hover:bg-surface-bright active:scale-90">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-            <!-- Content Area -->
-            <div class="px-margin-mobile pt-16 pb-margin-mobile flex-1 overflow-y-auto">
-
-                <!-- Form -->
-                <form id="form-proveedor" class="space-y-5">
-
-                    <!-- EMPRESA -->
-                    <div class="space-y-2">
-                        <label class="text-sm text-on-surface-variant font-medium">
-                            Nombre Empresa
-                        </label>
-
-                        <input
-                            name="nombre_empresa"
-                            type="text"
-                            placeholder="Ej. Lumina Essence Supply"
-                            class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-            focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
-                    </div>
-
-                    <!-- CONTACTO -->
-                    <div class="space-y-2">
-                        <label class="text-sm text-on-surface-variant font-medium">
-                            Nombre del Contacto
-                        </label>
-
-                        <input
-                            name="contacto_nombre"
-                            type="text"
-                            placeholder="Ej. María González"
-                            class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-            focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
-                    </div>
-
-                    <!-- TELÉFONO + EMAIL -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                        <div class="space-y-2">
-                            <label class="text-sm text-on-surface-variant font-medium">
-                                Teléfono
-                            </label>
-
-                            <input
-                                name="telefono"
-                                type="tel"
-                                placeholder="+505 8888 8888"
-                                class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-                focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
-                        </div>
-
-                        <div class="space-y-2">
-                            <label class="text-sm text-on-surface-variant font-medium">
-                                Email
-                            </label>
-
-                            <input
-                                name="email"
-                                type="email"
-                                placeholder="empresa@email.com"
-                                class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-                focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
-                        </div>
-
-                    </div>
-
-                    <!-- DIRECCIÓN -->
-                    <div class="space-y-2">
-
-                        <label class="text-sm text-on-surface-variant font-medium">
-                            Dirección
-                        </label>
-
-                        <textarea
-                            name="direccion"
-                            rows="3"
-                            placeholder="Ciudad, calle, referencia..."
-                            class="w-full min-h-[110px] px-4 py-3 rounded-xl resize-none bg-surface-container-low border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"></textarea>
-
-                    </div>
-
-                    <!-- NOTAS -->
-                    <div class="space-y-2">
-
-                        <label class="text-sm text-on-surface-variant font-medium">
-                            Notas
-                        </label>
-
-                        <textarea name="notas" rows="3" placeholder="Observaciones del proveedor..." class="w-full px-4 py-3 rounded-xl resize-none bg-surface-container-low border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"></textarea>
-
-                    </div>
-
-
-
-                </form>
-
-            </div>
-            <!-- Sticky Action Buttons -->
-            <div class="px-margin-mobile py-stack-md bg-surface-bright/90 backdrop-blur-xl border-t border-outline-variant/20 flex flex-col gap-3 shrink-0">
-                <button
-                    id="guardar-proveedor"
-                    type="submit"
-                    form="form-proveedor"
-                    class="w-full py-4 bg-primary text-on-primary rounded-xl">
-
-                    Guardar Proveedor
-
-                </button>
-                <button class="cerrar-modal"
-                    class="w-full py-4 bg-surface-container-high text-on-surface-variant rounded-xl font-button text-button active:scale-[0.98] transition-all hover:bg-surface-variant">
-                    Cancelar
-                </button>
-            </div>
-
-        </main>
-
+    <!-- Modal Backdrop -->
+    <div
+        id="cerrar-modal-fondo"
+        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
     </div>
 
+    <main class="relative z-20 w-[92%] max-w-[580px] max-h-[90vh] bg-surface-bright rounded-[28px] shadow-[0_30px_60px_rgba(123,84,85,0.12)] overflow-hidden animate-slide-up flex flex-col">
+        <!-- Header Image & Overlay -->
+        <div class="relative h-48 w-full shrink-0">
+            <img class="w-full h-full object-cover"
+                data-alt="A soft-focus lifestyle photography shot of a high-end apothecary shelf featuring elegant glass perfume bottles and raw botanical ingredients. The lighting is warm and luminous, characteristic of a bright midday sun filtering through linen curtains. The palette is dominated by soft creams, muted roses, and delicate wood tones, perfectly embodying the Aura and Essence luxury fragrance brand identity. The mood is serene, professional, and deeply aesthetic."
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCf7kZ4K8G9XaMlp90BWo9ybXgEcaZv-MOW4Y9wokzoywazNtzSp_PscRin0S5cvsBiKlZ95Jjapnia-8ELSWozDnkBuOAtTgjRls_CrAgxPmPnCNdap4RmNnjoKxCAF1Y3m_oZ935G4HPf0fVtVsyJna7TX4SJmvHjHrEa38hHfPOJOlnvnrCSKGslVf4_cTr4pYtwQb9oPhXxZAindcJckv0JxkvNJKYKnInMq3G1iZaZld_wPzLkLJJio3oLa38AcTOQWTYM_24n" />
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
 
-    <!-- MODAL EDITAR PROVEEDOR -->
-    <div id="modal-editar-proveedor"
-        class="fixed inset-0 z-[999] hidden items-center justify-center">
+            <!-- Photo Upload -->
+            <div class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
 
-        <!-- Fondo -->
-        <div
-            id="cerrar-modal-editar-fondo"
-            class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
-        </div>
+                <div id="abrir-selector-foto"
+                    class="relative group cursor-pointer">
 
-        <main
-            class="relative z-20 w-[92%] max-w-[580px] max-h-[90vh]
-        bg-surface-bright rounded-[28px]
-        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
-        overflow-hidden animate-slide-up flex flex-col">
-
-            <!-- CABECERA -->
-            <div class="relative h-48">
-
-                <img
-                    src="https://lh3.googleusercontent.com/aida-public/AB6AXuCf7kZ4K8G9XaMlp90BWo9ybXgEcaZv-MOW4Y9wokzoywazNtzSp_PscRin0S5cvsBiKlZ95Jjapnia-8ELSWozDnkBuOAtTgjRls_CrAgxPmPnCNdap4RmNnjoKxCAF1Y3m_oZ935G4HPf0fVtVsyJna7TX4SJmvHjHrEa38hHfPOJOlnvnrCSKGslVf4_cTr4pYtwQb9oPhXxZAindcJckv0JxkvNJKYKnInMq3G1iZaZld_wPzLkLJJio3oLa38AcTOQWTYM_24n"
-                    class="w-full h-full object-cover">
-
-                <div
-                    class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright">
-                </div>
-
-
-                <!-- FOTO -->
-                <div
-                    class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
-
-                    <div class="relative cursor-pointer">
-
-                        <input
-                            id="editar-imagen"
-                            name="imagen"
-                            type="file"
-                            accept="image/*"
-                            class="hidden">
-
-                        <div
-                            id="editar-preview-container"
-                            class="w-24 h-24 rounded-full overflow-hidden
-                        border-4 border-white bg-surface-container-high
-                        shadow-lg">
-
-                            <img
-                                id="editar-preview"
-                                class="w-full h-full object-cover hidden">
-
-                            <div
-                                id="editar-icono"
-                                class="w-full h-full flex items-center justify-center">
-
-                                <span
-                                    class="material-symbols-outlined text-3xl">
-
-                                    add_a_photo
-
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                        <button
-                            type="button"
-
-                            onclick="document.getElementById('editar-imagen').click()"
-
-                            class="absolute bottom-0 right-0
-                        w-8 h-8 rounded-full
-                        bg-primary text-white">
-
-                            <span class="material-symbols-outlined text-[18px]">
-
-                                edit
-
-                            </span>
-
-                        </button>
-
-                    </div>
-
-                </div>
-
-
-                <!-- CERRAR -->
-                <button
-                    id="cerrar-modal-editar"
-
-                    class="absolute top-4 right-4
-                w-10 h-10 rounded-full
-                bg-white/80">
-
-                    <span class="material-symbols-outlined">
-
-                        close
-
-                    </span>
-
-                </button>
-
-            </div>
-
-
-
-            <!-- FORM -->
-            <div class="px-margin-mobile pt-16 pb-margin-mobile flex-1 overflow-y-auto">
-
-                <form
-                    id="form-editar-proveedor"
-                    class="space-y-5">
-
-                    <!-- ID -->
+                    <!-- Input oculto -->
                     <input
-                        type="hidden"
-                        name="id"
-                        id="editar-id">
+                        id="imagen-proveedor"
+                        name="imagen"
+                        type="file"
+                        accept="image/*"
+                        class="hidden">
 
+                    <!-- Vista previa -->
+                    <div
+                        id="preview-container"
+                        class="w-24 h-24 rounded-full border-4 border-surface-bright bg-surface-container-high overflow-hidden shadow-lg flex items-center justify-center group-hover:scale-105 transition">
 
-                    <!-- EMPRESA -->
-                    <div class="space-y-2">
+                        <!-- Imagen -->
+                        <img
+                            id="preview-imagen"
+                            class="hidden w-full h-full object-cover">
 
-                        <label class="text-sm text-on-surface-variant font-medium">
-
-                            Nombre Empresa
-
-                        </label>
-
-                        <input
-                            id="editar-nombre"
-                            name="nombre_empresa"
-
-                            type="text"
-
-                            class="
-                w-full
-                h-12
-                px-4
-
-                rounded-xl
-
-                bg-surface-container-low
-
-                border
-                border-outline-variant/30
-
-                focus:border-primary
-                focus:ring-2
-                focus:ring-primary/20
-
-                outline-none
-                transition-all">
+                        <!-- Icono inicial -->
+                        <span
+                            id="icono-camara"
+                            class="material-symbols-outlined text-outline text-3xl">
+                            add_a_photo
+                        </span>
 
                     </div>
 
+                    <!-- Botón editar -->
+                    <button
+                        type="button"
+                        class="absolute bottom-0 right-0 bg-primary text-on-primary w-8 h-8 rounded-full flex items-center justify-center shadow-md">
 
-                    <!-- CONTACTO -->
-                    <div class="space-y-2">
+                        <span class="material-symbols-outlined text-[18px]">
+                            edit
+                        </span>
 
-                        <label class="text-sm text-on-surface-variant font-medium">
+                    </button>
 
-                            Nombre del Contacto
-
-                        </label>
-
-                        <input
-                            id="editar-contacto"
-                            name="contacto_nombre"
-
-                            type="text"
-
-                            class="
-                w-full
-                h-12
-                px-4
-
-                rounded-xl
-
-                bg-surface-container-low
-
-                border
-                border-outline-variant/30
-
-                focus:border-primary
-                focus:ring-2
-                focus:ring-primary/20
-
-                outline-none
-                transition-all">
-
-                    </div>
-
-
-                    <!-- TELEFONO + EMAIL -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                        <div class="space-y-2">
-
-                            <label class="text-sm text-on-surface-variant font-medium">
-
-                                Teléfono
-
-                            </label>
-
-                            <input
-                                id="editar-telefono"
-                                name="telefono"
-
-                                type="tel"
-
-                                class="
-                    w-full
-                    h-12
-                    px-4
-
-                    rounded-xl
-
-                    bg-surface-container-low
-
-                    border
-                    border-outline-variant/30
-
-                    focus:border-primary
-                    focus:ring-2
-                    focus:ring-primary/20
-
-                    outline-none
-                    transition-all">
-
-                        </div>
-
-
-                        <div class="space-y-2">
-
-                            <label class="text-sm text-on-surface-variant font-medium">
-
-                                Email
-
-                            </label>
-
-                            <input
-                                id="editar-email"
-                                name="email"
-
-                                type="email"
-
-                                class="
-                    w-full
-                    h-12
-                    px-4
-
-                    rounded-xl
-
-                    bg-surface-container-low
-
-                    border
-                    border-outline-variant/30
-
-                    focus:border-primary
-                    focus:ring-2
-                    focus:ring-primary/20
-
-                    outline-none
-                    transition-all">
-
-                        </div>
-
-                    </div>
-
-
-                    <!-- DIRECCIÓN -->
-                    <div class="space-y-2">
-
-                        <label class="text-sm text-on-surface-variant font-medium">
-
-                            Dirección
-
-                        </label>
-
-                        <textarea
-                            id="editar-direccion"
-                            name="direccion"
-
-                            rows="3"
-
-                            class="
-                w-full
-
-                min-h-[110px]
-
-                px-4
-                py-3
-
-                rounded-xl
-
-                resize-none
-
-                bg-surface-container-low
-
-                border
-                border-outline-variant/30
-
-                focus:border-primary
-                focus:ring-2
-                focus:ring-primary/20
-
-                outline-none
-                transition-all">
-            </textarea>
-
-                    </div>
-
-
-                    <!-- NOTAS -->
-                    <div class="space-y-2">
-
-                        <label class="text-sm text-on-surface-variant font-medium">
-
-                            Notas
-
-                        </label>
-
-                        <textarea
-                            id="editar-notas"
-                            name="notas"
-
-                            rows="3"
-
-                            class="
-                w-full
-
-                px-4
-                py-3
-
-                rounded-xl
-
-                resize-none
-
-                bg-surface-container-low
-
-                border
-                border-outline-variant/30
-
-                focus:border-primary
-                focus:ring-2
-                focus:ring-primary/20
-
-                outline-none
-                transition-all">
-            </textarea>
-
-                    </div>
-
-                </form>
+                </div>
 
             </div>
 
-            <!-- BOTONES -->
-            <div
-                class="p-6 border-t flex flex-col gap-3">
+            <!-- Close Button (Mobile Dismissal) -->
+            <button id="cerrar-modal-proveedor"
+                class="absolute top-4 right-4 w-10 h-10 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface-variant transition-all hover:bg-surface-bright active:scale-90">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <!-- Content Area -->
+        <div class="px-margin-mobile pt-16 pb-margin-mobile flex-1 overflow-y-auto">
 
-                <button
-                    id="actualizar-proveedor"
+            <!-- Form -->
+            <form id="form-proveedor" class="space-y-5">
 
-                    form="form-editar-proveedor"
+                <input
+                    type="hidden"
+                    name="accion"
+                    value="guardar">
 
-                    class="w-full py-4 rounded-xl
-                bg-primary text-white">
+                <!-- EMPRESA -->
+                <div class="space-y-2">
+                    <label class="text-sm text-on-surface-variant font-medium">
+                        Nombre Empresa
+                    </label>
 
-                    Actualizar Proveedor
+                    <input
+                        name="nombre_empresa"
+                        type="text"
+                        placeholder="Ej. Lumina Essence Supply"
+                        class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
+        focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                </div>
 
-                </button>
+                <!-- CONTACTO -->
+                <div class="space-y-2">
+                    <label class="text-sm text-on-surface-variant font-medium">
+                        Nombre del Contacto
+                    </label>
+
+                    <input
+                        name="contacto_nombre"
+                        type="text"
+                        placeholder="Ej. María González"
+                        class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
+        focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                </div>
+
+                <!-- TELÉFONO + EMAIL -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                    <div class="space-y-2">
+                        <label class="text-sm text-on-surface-variant font-medium">
+                            Teléfono
+                        </label>
+
+                        <input
+                            name="telefono"
+                            type="tel"
+                            placeholder="+505 8888 8888"
+                            class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
+            focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-sm text-on-surface-variant font-medium">
+                            Email
+                        </label>
+
+                        <input
+                            name="email"
+                            type="email"
+                            placeholder="empresa@email.com"
+                            class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
+            focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                    </div>
+
+                </div>
+
+                <!-- DIRECCIÓN -->
+                <div class="space-y-2">
+
+                    <label class="text-sm text-on-surface-variant font-medium">
+                        Dirección
+                    </label>
+
+                    <textarea
+                        name="direccion"
+                        rows="3"
+                        placeholder="Ciudad, calle, referencia..."
+                        class="w-full min-h-[110px] px-4 py-3 rounded-xl resize-none bg-surface-container-low border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"></textarea>
+
+                </div>
+
+                <!-- NOTAS -->
+                <div class="space-y-2">
+
+                    <label class="text-sm text-on-surface-variant font-medium">
+                        Notas
+                    </label>
+
+                    <textarea name="notas" rows="3" placeholder="Observaciones del proveedor..." class="w-full px-4 py-3 rounded-xl resize-none bg-surface-container-low border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"></textarea>
+
+                </div>
 
 
-                <button
-                    class="cerrar-modal w-full py-4 rounded-xl">
 
-                    Cancelar
+            </form>
 
-                </button>
+        </div>
+        <!-- Sticky Action Buttons -->
+        <div class="px-margin-mobile py-stack-md bg-surface-bright/90 backdrop-blur-xl border-t border-outline-variant/20 flex flex-col gap-3 shrink-0">
+            <button
+                id="guardar-proveedor"
+                type="submit"
+                form="form-proveedor"
+                class="w-full py-4 bg-primary text-on-primary rounded-xl">
 
-            </div>
+                Guardar Proveedor
 
-        </main>
+            </button>
+            <button class="cerrar-modal"
+                class="w-full py-4 bg-surface-container-high text-on-surface-variant rounded-xl font-button text-button active:scale-[0.98] transition-all hover:bg-surface-variant">
+                Cancelar
+            </button>
+        </div>
 
+    </main>
+
+</div>
+
+
+<!-- MODAL EDITAR PROVEEDOR -->
+<div id="modal-editar-proveedor"
+    class="fixed inset-0 z-[999] hidden items-center justify-center">
+
+    <!-- Fondo -->
+    <div
+        id="cerrar-modal-editar-fondo"
+        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
     </div>
 
+    <main
+        class="relative z-20 w-[92%] max-w-[580px] max-h-[90vh]
+    bg-surface-bright rounded-[28px]
+    shadow-[0_30px_60px_rgba(123,84,85,0.12)]
+    overflow-hidden animate-slide-up flex flex-col">
 
-    <!-- Scripts para el modal -->
-    <script>
-        const modalProveedor =
-            document.getElementById("modal-proveedor");
+        <!-- CABECERA -->
+        <div class="relative h-48">
 
-        const abrirModal =
-            document.getElementById("abrir-modal-proveedor");
+            <img
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCf7kZ4K8G9XaMlp90BWo9ybXgEcaZv-MOW4Y9wokzoywazNtzSp_PscRin0S5cvsBiKlZ95Jjapnia-8ELSWozDnkBuOAtTgjRls_CrAgxPmPnCNdap4RmNnjoKxCAF1Y3m_oZ935G4HPf0fVtVsyJna7TX4SJmvHjHrEa38hHfPOJOlnvnrCSKGslVf4_cTr4pYtwQb9oPhXxZAindcJckv0JxkvNJKYKnInMq3G1iZaZld_wPzLkLJJio3oLa38AcTOQWTYM_24n"
+                class="w-full h-full object-cover">
 
-        const cerrarModal =
-            document.getElementById("cerrar-modal-proveedor");
+            <div
+                class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright">
+            </div>
 
-        const fondo =
-            document.getElementById("cerrar-modal-fondo");
 
-        const modalContenido =
-            modalProveedor.querySelector("main");
+            <!-- FOTO -->
+            <div
+                class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
 
-        const formulario =
-            modalProveedor.querySelector("form");
+                <div class="relative cursor-pointer">
 
 
 
-        // ---------- IMAGEN ----------
+                    <div
+                        id="editar-preview-container"
+                        class="w-24 h-24 rounded-full overflow-hidden
+                    border-4 border-white bg-surface-container-high
+                    shadow-lg">
 
-        const selectorFoto =
-            document.getElementById("abrir-selector-foto");
+                        <img
+                            id="editar-preview"
+                            class="w-full h-full object-cover hidden">
 
-        const inputImagen =
-            document.getElementById("imagen-proveedor");
+                        <div
+                            id="editar-icono"
+                            class="w-full h-full flex items-center justify-center">
 
-        const preview =
-            document.getElementById("preview-imagen");
+                            <span
+                                class="material-symbols-outlined text-3xl">
 
-        const icono =
-            document.getElementById("icono-camara");
+                                add_a_photo
 
+                            </span>
 
-        // Abrir explorador
-        selectorFoto?.addEventListener("click", () => {
+                        </div>
 
-            inputImagen?.click();
+                    </div>
 
-        });
+                    <button
+                        type="button"
 
+                        onclick="document.getElementById('editar-imagen').click()"
 
-        // Mostrar preview
-        inputImagen?.addEventListener("change", (e) => {
+                        class="absolute bottom-0 right-0
+                    w-8 h-8 rounded-full
+                    bg-primary text-white">
 
-            const archivo =
-                e.target.files[0];
+                        <span class="material-symbols-outlined text-[18px]">
 
-            if (!archivo)
-                return;
+                            edit
 
-            const lector =
-                new FileReader();
+                        </span>
 
-            lector.onload =
-                (ev) => {
+                    </button>
 
-                    preview.src =
-                        ev.target.result;
+                </div>
 
-                    preview.classList.remove(
-                        "hidden"
-                    );
+            </div>
 
-                    icono.classList.add(
-                        "hidden"
-                    );
 
-                };
+            <!-- CERRAR -->
+            <button
+                id="cerrar-modal-editar"
 
-            lector.readAsDataURL(
-                archivo
-            );
+                class="absolute top-4 right-4
+            w-10 h-10 rounded-full
+            bg-white/80">
 
-        });
+                <span class="material-symbols-outlined">
 
+                    close
 
+                </span>
 
+            </button>
 
-        // ---------- ABRIR MODAL ----------
+        </div>
 
-        abrirModal?.addEventListener(
-            "click",
-            () => {
 
-                modalProveedor.classList.remove(
-                    "hidden"
-                );
 
-                modalProveedor.classList.add(
-                    "flex"
-                );
+        <!-- FORM -->
+        <div class="px-margin-mobile pt-16 pb-margin-mobile flex-1 overflow-y-auto">
 
-                modalProveedor.style.opacity =
-                    "";
+            <form
+                id="form-editar-proveedor"
+                class="space-y-5">
 
-                modalContenido.style.transform =
-                    "";
+                <input
+                    type="hidden"
+                    name="accion"
+                    value="editar">
 
-                modalContenido.style.opacity =
-                    "";
+                <input
+                    id="editar-imagen"
+                    name="imagen"
+                    type="file"
+                    accept="image/*"
+                    class="hidden">
 
-            });
+                <!-- ID -->
+                <input
+                    type="hidden"
+                    name="id"
+                    id="editar-id">
 
 
+                <!-- EMPRESA -->
+                <div class="space-y-2">
 
+                    <label class="text-sm text-on-surface-variant font-medium">
 
-        // ---------- LIMPIAR ----------
+                        Nombre Empresa
 
-        function limpiarModal() {
+                    </label>
 
-            formulario?.reset();
+                    <input
+                        id="editar-nombre"
+                        name="nombre_empresa"
 
-            // limpiar imagen
-            if (inputImagen) {
+                        type="text"
 
-                inputImagen.value =
-                    "";
+                        class="
+            w-full
+            h-12
+            px-4
 
-            }
+            rounded-xl
 
-            if (preview) {
+            bg-surface-container-low
 
-                preview.src =
-                    "";
+            border
+            border-outline-variant/30
 
-                preview.classList.add(
-                    "hidden"
-                );
+            focus:border-primary
+            focus:ring-2
+            focus:ring-primary/20
 
-            }
+            outline-none
+            transition-all">
 
-            if (icono) {
+                </div>
 
-                icono.classList.remove(
-                    "hidden"
-                );
 
-            }
+                <!-- CONTACTO -->
+                <div class="space-y-2">
 
-        }
+                    <label class="text-sm text-on-surface-variant font-medium">
 
+                        Nombre del Contacto
 
+                    </label>
 
+                    <input
+                        id="editar-contacto"
+                        name="contacto_nombre"
 
-        // ---------- CERRAR ----------
+                        type="text"
 
-        function cerrar() {
+                        class="
+            w-full
+            h-12
+            px-4
 
-            modalContenido.style.transform =
-                "translateY(20px)";
+            rounded-xl
 
-            modalContenido.style.opacity =
-                "0";
+            bg-surface-container-low
 
-            modalProveedor.style.opacity =
-                "0";
+            border
+            border-outline-variant/30
 
-            setTimeout(() => {
+            focus:border-primary
+            focus:ring-2
+            focus:ring-primary/20
 
-                modalProveedor.classList.add(
-                    "hidden"
-                );
+            outline-none
+            transition-all">
 
-                modalProveedor.classList.remove(
-                    "flex"
-                );
+                </div>
 
-                modalProveedor.style.opacity =
-                    "";
 
-                modalContenido.style.transform =
-                    "";
+                <!-- TELEFONO + EMAIL -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
-                modalContenido.style.opacity =
-                    "";
+                    <div class="space-y-2">
 
-                limpiarModal();
+                        <label class="text-sm text-on-surface-variant font-medium">
 
-            }, 250);
+                            Teléfono
 
-        }
+                        </label>
 
+                        <input
+                            id="editar-telefono"
+                            name="telefono"
 
+                            type="tel"
 
+                            class="
+                w-full
+                h-12
+                px-4
 
-        // SOLO X
-        cerrarModal?.addEventListener(
-            "click",
-            cerrar
-        );
+                rounded-xl
 
+                bg-surface-container-low
 
-        // SOLO CANCELAR
-        document
-            .querySelectorAll(".cerrar-modal")
-            .forEach(btn => {
+                border
+                border-outline-variant/30
 
-                btn.addEventListener(
-                    "click",
-                    cerrar
-                );
+                focus:border-primary
+                focus:ring-2
+                focus:ring-primary/20
 
-            });
+                outline-none
+                transition-all">
 
+                    </div>
 
 
+                    <div class="space-y-2">
 
-        // ---------- EFECTO INPUTS ----------
+                        <label class="text-sm text-on-surface-variant font-medium">
 
-        document
-            .querySelectorAll(
-                '#modal-proveedor input, #modal-proveedor select, #modal-proveedor textarea'
-            )
-            .forEach(input => {
+                            Email
 
-                input.addEventListener(
-                    "focus",
-                    () => {
+                        </label>
 
-                        const label =
-                            input.parentElement
-                            ?.querySelector("label");
+                        <input
+                            id="editar-email"
+                            name="email"
 
-                        if (label)
-                            label.style.color =
-                            "#7b5455";
+                            type="email"
 
-                    }
-                );
+                            class="
+                w-full
+                h-12
+                px-4
 
+                rounded-xl
 
-                input.addEventListener(
-                    "blur",
-                    () => {
+                bg-surface-container-low
 
-                        const label =
-                            input.parentElement
-                            ?.querySelector("label");
+                border
+                border-outline-variant/30
 
-                        if (label)
-                            label.style.color =
-                            "";
+                focus:border-primary
+                focus:ring-2
+                focus:ring-primary/20
 
-                    }
-                );
+                outline-none
+                transition-all">
 
-            });
-    </script>
+                    </div>
 
-    <!-- Script para guardar proveedor -->
-    <script>
-        const formGuardar =
-            document.getElementById(
-                "form-proveedor"
-            );
+                </div>
 
-        formGuardar?.addEventListener(
-            "submit",
 
-            async (e) => {
+                <!-- DIRECCIÓN -->
+                <div class="space-y-2">
 
-                e.preventDefault();
+                    <label class="text-sm text-on-surface-variant font-medium">
 
-                const boton =
-                    document.getElementById(
-                        "guardar-proveedor"
-                    );
+                        Dirección
 
-                boton.disabled = true;
+                    </label>
 
-                boton.innerHTML =
-                    "Guardando...";
+                    <textarea
+                        id="editar-direccion"
+                        name="direccion"
 
+                        rows="3"
 
-                const datos =
-                    new FormData(
-                        formGuardar
-                    );
+                        class="
+            w-full
 
+            min-h-[110px]
 
-                // imagen
-                if (
-                    inputImagen &&
-                    inputImagen.files[0]
-                ) {
+            px-4
+            py-3
 
-                    datos.append(
-                        "imagen",
-                        inputImagen.files[0]
-                    );
+            rounded-xl
 
-                }
+            resize-none
 
+            bg-surface-container-low
 
-                try {
+            border
+            border-outline-variant/30
 
-                    const respuesta =
-                        await fetch(
-                            "../../controllers/crud_proveedor.php", {
-                                method: "POST",
-                                body: datos
-                            }
-                        );
+            focus:border-primary
+            focus:ring-2
+            focus:ring-primary/20
 
-                    const texto =
-                        await respuesta.text();
+            outline-none
+            transition-all">
+        </textarea>
 
-                    console.log(
-                        "RESPUESTA:",
-                        texto
-                    );
+                </div>
 
-                    const resultado =
-                        JSON.parse(
-                            texto
-                        );
 
+                <!-- NOTAS -->
+                <div class="space-y-2">
 
-                    if (
-                        resultado.ok
-                    ) {
+                    <label class="text-sm text-on-surface-variant font-medium">
 
-                        await Swal.fire({
+                        Notas
 
-                            icon: "success",
+                    </label>
 
-                            title: "Proveedor guardado",
+                    <textarea
+                        id="editar-notas"
+                        name="notas"
 
-                            text: resultado.mensaje,
+                        rows="3"
 
-                            confirmButtonColor: "#7b5455"
+                        class="
+            w-full
 
-                        });
+            px-4
+            py-3
 
-                        cerrar();
+            rounded-xl
 
-                        // Recargar página
-                        location.reload();
+            resize-none
 
+            bg-surface-container-low
 
-                    } else {
+            border
+            border-outline-variant/30
 
-                        await Swal.fire({
+            focus:border-primary
+            focus:ring-2
+            focus:ring-primary/20
 
-                            icon: "warning",
+            outline-none
+            transition-all">
+        </textarea>
 
-                            title: "Atención",
+                </div>
 
-                            text: resultado.mensaje,
+            </form>
 
-                            confirmButtonColor: "#7b5455"
+        </div>
 
-                        });
+        <!-- BOTONES -->
+        <div
+            class="p-6 border-t flex flex-col gap-3">
 
-                    }
+            <button
+                id="actualizar-proveedor"
 
-                } catch (error) {
+                form="form-editar-proveedor"
 
-                    console.log(error);
+                class="w-full py-4 rounded-xl
+            bg-primary text-white">
 
-                    await Swal.fire({
+                Actualizar Proveedor
 
-                        icon: "error",
+            </button>
 
-                        title: "Error",
 
-                        text: error.message,
+            <button
+                class="cerrar-modal w-full py-4 rounded-xl">
 
-                        confirmButtonColor: "#7b5455"
+                Cancelar
 
-                    });
+            </button>
 
-                }
+        </div>
 
-                boton.disabled = false;
+    </main>
 
-                boton.innerHTML =
-                    "Guardar Proveedor";
+</div>
 
-            }
 
-        );
-    </script>
 
-    <!-- Script para abrir modal editar proveedor -->
-    <script>
-        document
-            .querySelectorAll(".editar-proveedor")
-            .forEach((boton) => {
 
-                boton.addEventListener(
-                    "click",
 
-                    function() {
+<script src="../../assets/js/proveedores.js"></script>
 
-                        const modal =
-                            document.getElementById(
-                                "modal-editar-proveedor"
-                            );
-
-                        modal.classList.remove(
-                            "hidden"
-                        );
-
-                        modal.classList.add(
-                            "flex"
-                        );
-
-                    }
-
-                );
-
-            });
-
-
-
-        // CERRAR MODAL
-        document
-            .getElementById(
-                "cerrar-modal-editar"
-            )
-            ?.addEventListener(
-                "click",
-
-                cerrarModalEditar
-            );
-
-        document
-            .getElementById(
-                "cerrar-modal-editar-fondo"
-            )
-            ?.addEventListener(
-                "click",
-
-                cerrarModalEditar
-            );
-
-
-        document
-            .querySelectorAll(
-                "#modal-editar-proveedor .cerrar-modal"
-            )
-            .forEach((btn) => {
-
-                btn.addEventListener(
-                    "click",
-
-                    cerrarModalEditar
-                );
-
-            });
-
-
-        function cerrarModalEditar() {
-
-            const modal =
-                document.getElementById(
-                    "modal-editar-proveedor"
-                );
-
-            modal.classList.add(
-                "hidden"
-            );
-
-            modal.classList.remove(
-                "flex"
-            );
-
-        }
-    </script>
-
-
-
-
-    <?php include 'includes/footer.php'; ?>
+<?php include 'includes/footer.php'; ?>
