@@ -81,29 +81,29 @@ $proveedores =
                     id="menu-filtros-proveedores"
                     class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border z-50">
 
-                    <button
-                        class="filtro-proveedor w-full text-left px-4 py-3 hover:bg-gray-100"
-                        data-filtro="todos">
+                    <a
+                        href="?estado=todos"
+                        class="block w-full text-left px-4 py-3 hover:bg-gray-100">
 
                         Todos
 
-                    </button>
+                    </a>
 
-                    <button
-                        class="filtro-proveedor w-full text-left px-4 py-3 hover:bg-gray-100"
-                        data-filtro="activos">
+                    <a
+                        href="?estado=activos"
+                        class="block w-full text-left px-4 py-3 hover:bg-gray-100">
 
                         Activos
 
-                    </button>
+                    </a>
 
-                    <button
-                        class="filtro-proveedor w-full text-left px-4 py-3 hover:bg-gray-100"
-                        data-filtro="inactivos">
+                    <a
+                        href="?estado=inactivos"
+                        class="block w-full text-left px-4 py-3 hover:bg-gray-100">
 
                         Inactivos
 
-                    </button>
+                    </a>
 
                 </div>
 
@@ -113,6 +113,26 @@ $proveedores =
 
 
     <?php
+
+
+    $filtroEstado = $_GET["estado"] ?? "todos";
+
+    if ($filtroEstado === "activos") {
+
+        $proveedores = array_filter(
+            $proveedores,
+            fn($p) => $p["activo"] == 1
+        );
+    } elseif ($filtroEstado === "inactivos") {
+
+        $proveedores = array_filter(
+            $proveedores,
+            fn($p) => $p["activo"] == 0
+        );
+    }
+
+
+
 
     // PAGINACIÓN
     $porPagina =
@@ -586,8 +606,8 @@ $proveedores =
                                 class="eliminar-proveedor
                             w-12 h-12 rounded-full
                             <?= $proveedor["activo"]
-                        ? "bg-error-container/20 text-error"
-                        : "bg-green-100 text-green-700" ?>">
+                                ? "bg-error-container/20 text-error"
+                                : "bg-green-100 text-green-700" ?>">
 
                                 <span class="material-symbols-outlined">
 
