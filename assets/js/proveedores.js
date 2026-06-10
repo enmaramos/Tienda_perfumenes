@@ -789,51 +789,166 @@ document.addEventListener(
 
 
 // =====================================================
-// BUSCAR PROVEEDOR
+// BUSCAR PROVEEDOR AJAX
 // =====================================================
 
-const inputBuscar =
+const inputBuscarProveedor =
     document.getElementById(
         "buscar-proveedor"
     );
 
-inputBuscar?.addEventListener(
+const contenedorProveedores =
+    document.getElementById(
+        "contenedor-proveedores"
+    );
+
+let temporizadorProveedor;
+
+inputBuscarProveedor?.addEventListener(
     "input",
     function () {
 
-        const texto =
-            this.value
-                .toLowerCase()
-                .trim();
+        clearTimeout(
+            temporizadorProveedor
+        );
 
-        const cards =
-            document.querySelectorAll(
-                ".card-proveedor"
-            );
+        temporizadorProveedor =
+            setTimeout(() => {
 
-        cards.forEach((card) => {
+                buscarProveedores(
+                    this.value.trim()
+                );
 
-            const nombre =
-                card.dataset.nombre || "";
-
-            if (
-                nombre.includes(texto)
-            ) {
-
-                card.style.display =
-                    "";
-
-            } else {
-
-                card.style.display =
-                    "none";
-
-            }
-
-        });
+            }, 300);
 
     }
 );
+
+function buscarProveedores(
+    texto
+) {
+
+    fetch(
+        "../../controllers/crud_proveedor.php",
+        {
+            method: "POST",
+
+            headers: {
+                "Content-Type":
+                    "application/x-www-form-urlencoded"
+            },
+
+            body:
+                "accion=buscar&buscar=" +
+                encodeURIComponent(
+                    texto
+                )
+        }
+    )
+        .then(
+            response => response.json()
+        )
+        .then(data => {
+
+            if (!data.success)
+                return;
+
+            contenedorProveedores.innerHTML = "";
+
+            if (
+                data.proveedores.length === 0
+            ) {
+
+                contenedorProveedores.innerHTML = `
+                    <div class="col-span-full py-24 text-center">
+                        No hay proveedores registrados
+                    </div>
+                `;
+
+                return;
+            }
+
+            data.proveedores.forEach(
+                proveedor => {
+
+                    contenedorProveedores.innerHTML += `
+                    
+                    <div
+                        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 rounded-[32px]">
+
+                        <div
+                            class="-top-16 left-1/2 absolute -translate-x-1/2">
+
+                            <div
+                                class="bg-white border-[8px] border-primary/15 rounded-full w-32 h-32 overflow-hidden">
+
+                                ${
+                                    proveedor.imagen_url
+                                    ? `<img src="/Tienda_perfumenes/${proveedor.imagen_url}"
+                                            class="w-full h-full object-cover">`
+                                    : `<div class="flex justify-center items-center w-full h-full">
+                                            <span class="text-[50px] text-primary material-symbols-outlined">
+                                                business
+                                            </span>
+                                       </div>`
+                                }
+
+                            </div>
+
+                        </div>
+
+                        <div class="flex justify-center mb-6">
+
+                            <span class="px-5 py-2 rounded-full text-xs ${
+                                proveedor.activo == 1
+                                ? "bg-green-100 text-green-700"
+                                : "bg-orange-100 text-orange-700"
+                            }">
+
+                                ${
+                                    proveedor.activo == 1
+                                    ? "Activo"
+                                    : "Inactivo"
+                                }
+
+                            </span>
+
+                        </div>
+
+                        <div class="text-center">
+
+                            <h3 class="font-semibold text-primary text-xl md:text-2xl">
+
+                                ${proveedor.nombre}
+
+                            </h3>
+
+                            <p class="mt-2 text-secondary">
+
+                                ${
+                                    proveedor.contacto_nombre ??
+                                    "Sin contacto"
+                                }
+
+                            </p>
+
+                        </div>
+
+                    </div>
+                    `;
+
+                }
+            );
+
+        })
+        .catch(
+            error =>
+                console.error(
+                    error
+                )
+        );
+
+}
 
 
 

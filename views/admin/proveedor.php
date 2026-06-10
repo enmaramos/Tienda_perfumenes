@@ -33,16 +33,17 @@ $proveedores =
 
 
 <!-- Main Content -->
-<main class="pt-24 pb-20 md:pb-10 min-h-screen px-5 md:px-10 w-full">
+<main class="px-5 md:px-10 pt-24 pb-20 md:pb-10 w-full min-h-screen">
 
 
     <!-- Header Section -->
     <section class="mb-stack-lg">
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+        <div class="flex lg:flex-row flex-col justify-between lg:items-end gap-8">
             <div class="space-y-2">
                 <h2 class="font-display-lg text-display-lg text-primary">Proveedores</h2>
             </div>
-            <button id="abrir-modal-proveedor" class="flex items-center justify-center gap-2 bg-primary text-on-primary font-button text-button px-6 py-3 rounded-xl shadow-lg hover:opacity-90 active:scale-95 transition-all">
+            <button id="abrir-modal-proveedor"
+                class="flex justify-center items-center gap-2 bg-primary hover:opacity-90 shadow-lg px-6 py-3 rounded-xl font-button text-button text-on-primary active:scale-95 transition-all">
 
                 <span class="material-symbols-outlined">
                     add
@@ -53,20 +54,20 @@ $proveedores =
             </button>
         </div>
         <!-- Search & Filters -->
-        <div class="mt-8 flex flex-col lg:flex-row gap-4">
+        <div class="flex lg:flex-row flex-col gap-4 mt-8">
             <div class="relative flex-grow">
                 <span
-                    class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span>
+                    class="top-1/2 left-4 absolute text-outline -translate-y-1/2 material-symbols-outlined">search</span>
                 <input
                     id="buscar-proveedor"
-                    class="w-full pl-12 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/50 rounded-xl focus:ring-2 focus:ring-primary-container focus:border-primary transition-all font-body-md"
+                    class="bg-surface-container-lowest py-3 pr-4 pl-12 border focus:border-primary rounded-xl border-outline-variant/50 focus:ring-2 focus:ring-primary-container w-full font-body-md transition-all"
                     placeholder="Buscar por nombre ..." type="text" />
             </div>
             <div class="relative">
 
                 <button
                     id="btn-filtros-proveedores"
-                    class="flex items-center gap-2 px-4 py-3 bg-secondary-container text-on-secondary-container rounded-xl font-button text-button">
+                    class="flex items-center gap-2 bg-secondary-container px-4 py-3 rounded-xl font-button text-button text-on-secondary-container">
 
                     <span class="material-symbols-outlined">
                         filter_list
@@ -79,11 +80,11 @@ $proveedores =
                 <!-- MENÚ -->
                 <div
                     id="menu-filtros-proveedores"
-                    class="hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border z-50">
+                    class="hidden right-0 z-50 absolute bg-white shadow-lg mt-2 border rounded-xl w-48">
 
                     <a
                         href="?estado=todos"
-                        class="block w-full text-left px-4 py-3 hover:bg-gray-100">
+                        class="block hover:bg-gray-100 px-4 py-3 w-full text-left">
 
                         Todos
 
@@ -91,7 +92,7 @@ $proveedores =
 
                     <a
                         href="?estado=activos"
-                        class="block w-full text-left px-4 py-3 hover:bg-gray-100">
+                        class="block hover:bg-gray-100 px-4 py-3 w-full text-left">
 
                         Activos
 
@@ -99,7 +100,7 @@ $proveedores =
 
                     <a
                         href="?estado=inactivos"
-                        class="block w-full text-left px-4 py-3 hover:bg-gray-100">
+                        class="block hover:bg-gray-100 px-4 py-3 w-full text-left">
 
                         Inactivos
 
@@ -186,55 +187,23 @@ $proveedores =
 
     <!-- Suppliers Grid -->
     <div
-        class="
-            max-w-[1800px]
-            mx-auto
-
-            bg-surface-container-low
-
-            border
-            border-primary/10
-
-            rounded-[28px] md:rounded-[40px]
-
-            px-4 py-8
-            md:p-10
-
-            overflow-hidden">
+        class="bg-surface-container-low mx-auto md:p-10 px-4 py-8 border border-primary/10 rounded-[28px] md:rounded-[40px] max-w-[1800px] overflow-hidden">
 
         <!-- CABECERA -->
         <div
-            class="
-                    flex
-                    flex-col
-                    md:flex-row
-
-                    justify-between
-                    items-center
-
-                    gap-4
-
-                    mb-14">
+            class="flex md:flex-row flex-col justify-between items-center gap-4 mb-14">
 
             <!-- IZQUIERDA -->
             <div
-                class="
-                w-full
-                md:w-auto
-
-                text-left">
+                class="w-full md:w-auto text-left">
 
                 <p
-                    class="
-                    text-lg
-                    text-primary">
+                    class="text-primary text-lg">
 
                     Total registrados:
 
                     <span
-                        class="
-                        font-bold
-                        text-2xl">
+                        class="font-bold text-2xl">
 
                         <?= $total ?>
 
@@ -247,9 +216,7 @@ $proveedores =
 
             <!-- DERECHA -->
             <form
-                class="
-                w-full
-                md:w-auto">
+                class="w-full md:w-auto">
 
                 <input
                     type="hidden"
@@ -258,51 +225,23 @@ $proveedores =
 
                 <select
                     name="mostrar"
-
                     onchange="this.form.submit()"
+                    class="px-5 py-3 border border-primary/15 rounded-xl w-full md:w-auto">
 
-                    class="
-                        w-full
-                        md:w-auto
-
-                        px-5
-                        py-3
-
-                        rounded-xl
-
-                        border
-                        border-primary/15">
-
-                    <option
-                        value="6"
-                        <?= $porPagina == 6 ? "selected" : "" ?>>
-
+                    <option value="6" <?= $porPagina == 6 ? "selected" : "" ?>>
                         Mostrar 6
-
                     </option>
 
-                    <option
-                        value="9"
-                        <?= $porPagina == 9 ? "selected" : "" ?>>
-
-                        Mostrar 9
-
-                    </option>
-
-                    <option
-                        value="12"
-                        <?= $porPagina == 12 ? "selected" : "" ?>>
-
+                    <option value="12" <?= $porPagina == 12 ? "selected" : "" ?>>
                         Mostrar 12
-
                     </option>
 
-                    <option
-                        value="18"
-                        <?= $porPagina == 18 ? "selected" : "" ?>>
+                    <option value="50" <?= $porPagina == 50 ? "selected" : "" ?>>
+                        Mostrar 50
+                    </option>
 
-                        Mostrar 18
-
+                    <option value="100" <?= $porPagina == 100 ? "selected" : "" ?>>
+                        Mostrar 100
                     </option>
 
                 </select>
@@ -315,14 +254,8 @@ $proveedores =
 
         <!-- GRID -->
         <section
-            class="
-                grid
-                grid-cols-1
-                md:grid-cols-2
-                xl:grid-cols-3
-
-                gap-16
-                md:gap-10">
+            id="contenedor-proveedores"
+            class="gap-16 md:gap-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
 
             <?php if (!empty($proveedoresPagina)): ?>
 
@@ -331,52 +264,14 @@ $proveedores =
                     <div
                         data-estado="<?= $proveedor['activo'] ?>"
                         data-nombre="<?= strtolower(htmlspecialchars($proveedor['nombre'])) ?>"
-                        class=" card-proveedor
-
-                relative
-
-                mt-16
-
-                bg-surface-container-lowest
-
-                rounded-[32px]
-
-                border-[3px]
-                border-primary/15
-
-                shadow-[0_25px_55px_rgba(244,194,194,.15)]
-
-                pt-20
-                pb-8
-                px-5
-
-                hover:-translate-y-2
-                hover:border-primary/30
-
-                transition-all">
+                        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all hover:-translate-y-2 card-proveedor">
 
                         <!-- FOTO -->
                         <div
-                            class="
-                    absolute
-                    -top-16
-
-                    left-1/2
-                    -translate-x-1/2">
+                            class="-top-16 left-1/2 absolute -translate-x-1/2">
 
                             <div
-                                class="
-                        w-32
-                        h-32
-
-                        rounded-full
-
-                        overflow-hidden
-
-                        border-[8px]
-                        border-primary/15
-
-                        bg-white">
+                                class="bg-white border-[8px] border-primary/15 rounded-full w-32 h-32 overflow-hidden">
 
                                 <?php if (!empty($proveedor["imagen_url"])): ?>
 
@@ -387,19 +282,10 @@ $proveedores =
                                 <?php else: ?>
 
                                     <div
-                                        class="
-                                w-full
-                                h-full
-
-                                flex
-                                justify-center
-                                items-center">
+                                        class="flex justify-center items-center w-full h-full">
 
                                         <span
-                                            class="
-                                    material-symbols-outlined
-                                    text-[50px]
-                                    text-primary">
+                                            class="text-[50px] text-primary material-symbols-outlined">
 
                                             business
 
@@ -446,21 +332,14 @@ $proveedores =
                         <div class="text-center">
 
                             <h3
-                                class="
-                        text-xl
-                        md:text-2xl
-
-                        font-semibold
-                        text-primary">
+                                class="font-semibold text-primary text-xl md:text-2xl">
 
                                 <?= htmlspecialchars($proveedor["nombre"]) ?>
 
                             </h3>
 
                             <p
-                                class="
-                        mt-2
-                        text-secondary">
+                                class="mt-2 text-secondary">
 
                                 <?= $proveedor["contacto_nombre"] ?: "Sin contacto" ?>
 
@@ -471,20 +350,12 @@ $proveedores =
 
 
                         <!-- INFO -->
-                        <div class="mt-8 space-y-4">
+                        <div class="space-y-4 mt-8">
 
                             <?php if ($proveedor["telefono"]): ?>
 
                                 <div
-                                    class="
-                            flex
-                            gap-3
-
-                            p-3
-
-                            rounded-xl
-
-                            bg-primary/5">
+                                    class="flex gap-3 bg-primary/5 p-3 rounded-xl">
 
                                     <span>📞</span>
 
@@ -502,33 +373,17 @@ $proveedores =
                             <?php if ($proveedor["email"]): ?>
 
                                 <div
-                                    class="
-                            flex
-                            gap-3
-
-                            p-3
-
-                            rounded-xl
-
-                            bg-primary/5
-
-                            min-w-0">
+                                    class="flex gap-3 bg-primary/5 p-3 rounded-xl min-w-0">
 
                                     <span
-                                        class="
-                                material-symbols-outlined
-                                text-primary
-                                shrink-0">
+                                        class="text-primary material-symbols-outlined shrink-0">
 
                                         mail
 
                                     </span>
 
                                     <span
-                                        class="
-                                break-all
-                                text-sm
-                                min-w-0">
+                                        class="min-w-0 text-sm break-all">
 
                                         <?= htmlspecialchars($proveedor["email"]) ?>
 
@@ -542,15 +397,7 @@ $proveedores =
                             <?php if ($proveedor["direccion"]): ?>
 
                                 <div
-                                    class="
-                            flex
-                            gap-3
-
-                            p-3
-
-                            rounded-xl
-
-                            bg-primary/5">
+                                    class="flex gap-3 bg-primary/5 p-3 rounded-xl">
 
                                     <span>📍</span>
 
@@ -570,13 +417,7 @@ $proveedores =
 
                         <!-- BOTONES -->
                         <div
-                            class="
-                                flex
-                                justify-center
-
-                                gap-4
-
-                                mt-8">
+                            class="flex justify-center gap-4 mt-8">
 
                             <button
                                 data-id="<?= $proveedor['id'] ?>"
@@ -588,7 +429,7 @@ $proveedores =
                                 data-notas="<?= htmlspecialchars($proveedor['notas']) ?>"
                                 data-imagen="<?= htmlspecialchars($proveedor['imagen_url']) ?>"
 
-                                class=" editar-proveedor w-12 h-12 rounded-full bg-secondary-container/20 hover:scale-110 transition">
+                                class="bg-secondary-container/20 rounded-full w-12 h-12 hover:scale-110 transition editar-proveedor">
 
                                 <span class="material-symbols-outlined">
 
@@ -627,7 +468,7 @@ $proveedores =
 
             <?php else: ?>
 
-                <div class="col-span-full text-center py-24">
+                <div class="col-span-full py-24 text-center">
 
                     No hay proveedores registrados
 
@@ -643,30 +484,14 @@ $proveedores =
         <?php if ($totalPaginas > 1): ?>
 
             <div
-                class="
-        mt-14
-
-        flex
-        flex-wrap
-
-        justify-center
-
-        gap-3">
+                class="flex flex-wrap justify-center gap-3 mt-14">
 
                 <?php for ($i = 1; $i <= $totalPaginas; $i++): ?>
 
                     <a
                         href="?pagina=<?= $i ?>&mostrar=<?= $porPagina ?>"
 
-                        class="
-                w-12
-                h-12
-
-                rounded-full
-
-                flex
-                justify-center
-                items-center
+                        class=" w-12 h-12 rounded-full flex justify-center items-center
 
                 <?= $pagina == $i
                         ? "bg-primary text-white"
@@ -689,7 +514,7 @@ $proveedores =
 
 
 <!-- MODAL AGREGAR PROVEEDOR -->
-<div id="modal-proveedor" class="fixed inset-0 z-[999] hidden items-center justify-center">
+<div id="modal-proveedor" class="hidden z-[999] fixed inset-0 justify-center items-center">
 
     <!-- Modal Backdrop -->
     <div
@@ -697,19 +522,20 @@ $proveedores =
         class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
     </div>
 
-    <main class="relative z-20 w-[92%] max-w-[580px] max-h-[90vh] bg-surface-bright rounded-[28px] shadow-[0_30px_60px_rgba(123,84,85,0.12)] overflow-hidden animate-slide-up flex flex-col">
+    <main
+        class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[28px] w-[92%] max-w-[580px] max-h-[90vh] overflow-hidden animate-slide-up">
         <!-- Header Image & Overlay -->
-        <div class="relative h-48 w-full shrink-0">
+        <div class="relative w-full h-48 shrink-0">
             <img class="w-full h-full object-cover"
                 data-alt="A soft-focus lifestyle photography shot of a high-end apothecary shelf featuring elegant glass perfume bottles and raw botanical ingredients. The lighting is warm and luminous, characteristic of a bright midday sun filtering through linen curtains. The palette is dominated by soft creams, muted roses, and delicate wood tones, perfectly embodying the Aura and Essence luxury fragrance brand identity. The mood is serene, professional, and deeply aesthetic."
                 src="https://lh3.googleusercontent.com/aida-public/AB6AXuCf7kZ4K8G9XaMlp90BWo9ybXgEcaZv-MOW4Y9wokzoywazNtzSp_PscRin0S5cvsBiKlZ95Jjapnia-8ELSWozDnkBuOAtTgjRls_CrAgxPmPnCNdap4RmNnjoKxCAF1Y3m_oZ935G4HPf0fVtVsyJna7TX4SJmvHjHrEa38hHfPOJOlnvnrCSKGslVf4_cTr4pYtwQb9oPhXxZAindcJckv0JxkvNJKYKnInMq3G1iZaZld_wPzLkLJJio3oLa38AcTOQWTYM_24n" />
             <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
 
             <!-- Photo Upload -->
-            <div class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
+            <div class="bottom-0 left-1/2 absolute -translate-x-1/2 translate-y-1/2">
 
                 <div id="abrir-selector-foto"
-                    class="relative group cursor-pointer">
+                    class="group relative cursor-pointer">
 
                     <!-- Input oculto -->
                     <input
@@ -722,7 +548,7 @@ $proveedores =
                     <!-- Vista previa -->
                     <div
                         id="preview-container"
-                        class="w-24 h-24 rounded-full border-4 border-surface-bright bg-surface-container-high overflow-hidden shadow-lg flex items-center justify-center group-hover:scale-105 transition">
+                        class="flex justify-center items-center bg-surface-container-high shadow-lg border-4 border-surface-bright rounded-full w-24 h-24 overflow-hidden group-hover:scale-105 transition">
 
                         <!-- Imagen -->
                         <img
@@ -732,7 +558,7 @@ $proveedores =
                         <!-- Icono inicial -->
                         <span
                             id="icono-camara"
-                            class="material-symbols-outlined text-outline text-3xl">
+                            class="text-outline text-3xl material-symbols-outlined">
                             add_a_photo
                         </span>
 
@@ -741,9 +567,9 @@ $proveedores =
                     <!-- Botón editar -->
                     <button
                         type="button"
-                        class="absolute bottom-0 right-0 bg-primary text-on-primary w-8 h-8 rounded-full flex items-center justify-center shadow-md">
+                        class="right-0 bottom-0 absolute flex justify-center items-center bg-primary shadow-md rounded-full w-8 h-8 text-on-primary">
 
-                        <span class="material-symbols-outlined text-[18px]">
+                        <span class="text-[18px] material-symbols-outlined">
                             edit
                         </span>
 
@@ -755,12 +581,12 @@ $proveedores =
 
             <!-- Close Button (Mobile Dismissal) -->
             <button id="cerrar-modal-proveedor"
-                class="absolute top-4 right-4 w-10 h-10 rounded-full bg-surface-bright/80 backdrop-blur-md flex items-center justify-center text-on-surface-variant transition-all hover:bg-surface-bright active:scale-90">
+                class="top-4 right-4 absolute flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-10 h-10 text-on-surface-variant active:scale-90 transition-all">
                 <span class="material-symbols-outlined">close</span>
             </button>
         </div>
         <!-- Content Area -->
-        <div class="px-margin-mobile pt-16 pb-margin-mobile flex-1 overflow-y-auto">
+        <div class="flex-1 px-margin-mobile pt-16 pb-margin-mobile overflow-y-auto">
 
             <!-- Form -->
             <form id="form-proveedor" class="space-y-5">
@@ -772,7 +598,7 @@ $proveedores =
 
                 <!-- EMPRESA -->
                 <div class="space-y-2">
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
                         Nombre Empresa
                     </label>
 
@@ -780,13 +606,12 @@ $proveedores =
                         name="nombre_empresa"
                         type="text"
                         placeholder="Ej. Lumina Essence Supply"
-                        class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-        focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                        class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all" />
                 </div>
 
                 <!-- CONTACTO -->
                 <div class="space-y-2">
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
                         Nombre del Contacto
                     </label>
 
@@ -794,15 +619,14 @@ $proveedores =
                         name="contacto_nombre"
                         type="text"
                         placeholder="Ej. María González"
-                        class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-        focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                        class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all" />
                 </div>
 
                 <!-- TELÉFONO + EMAIL -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="gap-4 grid grid-cols-1 md:grid-cols-2">
 
                     <div class="space-y-2">
-                        <label class="text-sm text-on-surface-variant font-medium">
+                        <label class="font-medium text-on-surface-variant text-sm">
                             Teléfono
                         </label>
 
@@ -810,12 +634,11 @@ $proveedores =
                             name="telefono"
                             type="tel"
                             placeholder="+505 8888 8888"
-                            class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-            focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                            class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all" />
                     </div>
 
                     <div class="space-y-2">
-                        <label class="text-sm text-on-surface-variant font-medium">
+                        <label class="font-medium text-on-surface-variant text-sm">
                             Email
                         </label>
 
@@ -823,8 +646,7 @@ $proveedores =
                             name="email"
                             type="email"
                             placeholder="empresa@email.com"
-                            class="w-full h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/30
-            focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" />
+                            class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all" />
                     </div>
 
                 </div>
@@ -832,7 +654,7 @@ $proveedores =
                 <!-- DIRECCIÓN -->
                 <div class="space-y-2">
 
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
                         Dirección
                     </label>
 
@@ -840,18 +662,19 @@ $proveedores =
                         name="direccion"
                         rows="3"
                         placeholder="Ciudad, calle, referencia..."
-                        class="w-full min-h-[110px] px-4 py-3 rounded-xl resize-none bg-surface-container-low border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"></textarea>
+                        class="bg-surface-container-low px-4 py-3 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full min-h-[110px] transition-all resize-none"></textarea>
 
                 </div>
 
                 <!-- NOTAS -->
                 <div class="space-y-2">
 
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
                         Notas
                     </label>
 
-                    <textarea name="notas" rows="3" placeholder="Observaciones del proveedor..." class="w-full px-4 py-3 rounded-xl resize-none bg-surface-container-low border border-outline-variant/30 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"></textarea>
+                    <textarea name="notas" rows="3" placeholder="Observaciones del proveedor..."
+                        class="bg-surface-container-low px-4 py-3 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full transition-all resize-none"></textarea>
 
                 </div>
 
@@ -861,18 +684,19 @@ $proveedores =
 
         </div>
         <!-- Sticky Action Buttons -->
-        <div class="px-margin-mobile py-stack-md bg-surface-bright/90 backdrop-blur-xl border-t border-outline-variant/20 flex flex-col gap-3 shrink-0">
+        <div
+            class="flex flex-col gap-3 bg-surface-bright/90 backdrop-blur-xl px-margin-mobile py-stack-md border-t border-outline-variant/20 shrink-0">
             <button
                 id="guardar-proveedor"
                 type="submit"
                 form="form-proveedor"
-                class="w-full py-4 bg-primary text-on-primary rounded-xl">
+                class="bg-primary py-4 rounded-xl w-full text-on-primary">
 
                 Guardar Proveedor
 
             </button>
             <button class="cerrar-modal"
-                class="w-full py-4 bg-surface-container-high text-on-surface-variant rounded-xl font-button text-button active:scale-[0.98] transition-all hover:bg-surface-variant">
+                class="bg-surface-container-high hover:bg-surface-variant py-4 rounded-xl w-full font-button text-button text-on-surface-variant active:scale-[0.98] transition-all">
                 Cancelar
             </button>
         </div>
@@ -884,7 +708,7 @@ $proveedores =
 
 <!-- MODAL EDITAR PROVEEDOR -->
 <div id="modal-editar-proveedor"
-    class="fixed inset-0 z-[999] hidden items-center justify-center">
+    class="hidden z-[999] fixed inset-0 justify-center items-center">
 
     <!-- Fondo -->
     <div
@@ -893,10 +717,7 @@ $proveedores =
     </div>
 
     <main
-        class="relative z-20 w-[92%] max-w-[580px] max-h-[90vh]
-    bg-surface-bright rounded-[28px]
-    shadow-[0_30px_60px_rgba(123,84,85,0.12)]
-    overflow-hidden animate-slide-up flex flex-col">
+        class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[28px] w-[92%] max-w-[580px] max-h-[90vh] overflow-hidden animate-slide-up">
 
         <!-- CABECERA -->
         <div class="relative h-48">
@@ -912,7 +733,7 @@ $proveedores =
 
             <!-- FOTO -->
             <div
-                class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
+                class="bottom-0 left-1/2 absolute -translate-x-1/2 translate-y-1/2">
 
                 <div class="relative cursor-pointer">
 
@@ -920,20 +741,18 @@ $proveedores =
 
                     <div
                         id="editar-preview-container"
-                        class="w-24 h-24 rounded-full overflow-hidden
-                    border-4 border-white bg-surface-container-high
-                    shadow-lg">
+                        class="bg-surface-container-high shadow-lg border-4 border-white rounded-full w-24 h-24 overflow-hidden">
 
                         <img
                             id="editar-preview"
-                            class="w-full h-full object-cover hidden">
+                            class="hidden w-full h-full object-cover">
 
                         <div
                             id="editar-icono"
-                            class="w-full h-full flex items-center justify-center">
+                            class="flex justify-center items-center w-full h-full">
 
                             <span
-                                class="material-symbols-outlined text-3xl">
+                                class="text-3xl material-symbols-outlined">
 
                                 add_a_photo
 
@@ -948,11 +767,9 @@ $proveedores =
 
                         onclick="document.getElementById('editar-imagen').click()"
 
-                        class="absolute bottom-0 right-0
-                    w-8 h-8 rounded-full
-                    bg-primary text-white">
+                        class="right-0 bottom-0 absolute bg-primary rounded-full w-8 h-8 text-white">
 
-                        <span class="material-symbols-outlined text-[18px]">
+                        <span class="text-[18px] material-symbols-outlined">
 
                             edit
 
@@ -969,9 +786,7 @@ $proveedores =
             <button
                 id="cerrar-modal-editar"
 
-                class="absolute top-4 right-4
-            w-10 h-10 rounded-full
-            bg-white/80">
+                class="top-4 right-4 absolute bg-white/80 rounded-full w-10 h-10">
 
                 <span class="material-symbols-outlined">
 
@@ -986,7 +801,7 @@ $proveedores =
 
 
         <!-- FORM -->
-        <div class="px-margin-mobile pt-16 pb-margin-mobile flex-1 overflow-y-auto">
+        <div class="flex-1 px-margin-mobile pt-16 pb-margin-mobile overflow-y-auto">
 
             <form
                 id="form-editar-proveedor"
@@ -1014,7 +829,7 @@ $proveedores =
                 <!-- EMPRESA -->
                 <div class="space-y-2">
 
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
 
                         Nombre Empresa
 
@@ -1026,24 +841,7 @@ $proveedores =
 
                         type="text"
 
-                        class="
-            w-full
-            h-12
-            px-4
-
-            rounded-xl
-
-            bg-surface-container-low
-
-            border
-            border-outline-variant/30
-
-            focus:border-primary
-            focus:ring-2
-            focus:ring-primary/20
-
-            outline-none
-            transition-all">
+                        class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all">
 
                 </div>
 
@@ -1051,7 +849,7 @@ $proveedores =
                 <!-- CONTACTO -->
                 <div class="space-y-2">
 
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
 
                         Nombre del Contacto
 
@@ -1063,34 +861,17 @@ $proveedores =
 
                         type="text"
 
-                        class="
-            w-full
-            h-12
-            px-4
-
-            rounded-xl
-
-            bg-surface-container-low
-
-            border
-            border-outline-variant/30
-
-            focus:border-primary
-            focus:ring-2
-            focus:ring-primary/20
-
-            outline-none
-            transition-all">
+                        class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all">
 
                 </div>
 
 
                 <!-- TELEFONO + EMAIL -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="gap-4 grid grid-cols-1 md:grid-cols-2">
 
                     <div class="space-y-2">
 
-                        <label class="text-sm text-on-surface-variant font-medium">
+                        <label class="font-medium text-on-surface-variant text-sm">
 
                             Teléfono
 
@@ -1102,31 +883,14 @@ $proveedores =
 
                             type="tel"
 
-                            class="
-                w-full
-                h-12
-                px-4
-
-                rounded-xl
-
-                bg-surface-container-low
-
-                border
-                border-outline-variant/30
-
-                focus:border-primary
-                focus:ring-2
-                focus:ring-primary/20
-
-                outline-none
-                transition-all">
+                            class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all">
 
                     </div>
 
 
                     <div class="space-y-2">
 
-                        <label class="text-sm text-on-surface-variant font-medium">
+                        <label class="font-medium text-on-surface-variant text-sm">
 
                             Email
 
@@ -1138,24 +902,7 @@ $proveedores =
 
                             type="email"
 
-                            class="
-                w-full
-                h-12
-                px-4
-
-                rounded-xl
-
-                bg-surface-container-low
-
-                border
-                border-outline-variant/30
-
-                focus:border-primary
-                focus:ring-2
-                focus:ring-primary/20
-
-                outline-none
-                transition-all">
+                            class="bg-surface-container-low px-4 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full h-12 transition-all">
 
                     </div>
 
@@ -1165,7 +912,7 @@ $proveedores =
                 <!-- DIRECCIÓN -->
                 <div class="space-y-2">
 
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
 
                         Dirección
 
@@ -1177,29 +924,7 @@ $proveedores =
 
                         rows="3"
 
-                        class="
-            w-full
-
-            min-h-[110px]
-
-            px-4
-            py-3
-
-            rounded-xl
-
-            resize-none
-
-            bg-surface-container-low
-
-            border
-            border-outline-variant/30
-
-            focus:border-primary
-            focus:ring-2
-            focus:ring-primary/20
-
-            outline-none
-            transition-all">
+                        class="bg-surface-container-low px-4 py-3 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full min-h-[110px] transition-all resize-none">
         </textarea>
 
                 </div>
@@ -1208,7 +933,7 @@ $proveedores =
                 <!-- NOTAS -->
                 <div class="space-y-2">
 
-                    <label class="text-sm text-on-surface-variant font-medium">
+                    <label class="font-medium text-on-surface-variant text-sm">
 
                         Notas
 
@@ -1220,27 +945,7 @@ $proveedores =
 
                         rows="3"
 
-                        class="
-            w-full
-
-            px-4
-            py-3
-
-            rounded-xl
-
-            resize-none
-
-            bg-surface-container-low
-
-            border
-            border-outline-variant/30
-
-            focus:border-primary
-            focus:ring-2
-            focus:ring-primary/20
-
-            outline-none
-            transition-all">
+                        class="bg-surface-container-low px-4 py-3 border focus:border-primary rounded-xl border-outline-variant/30 outline-none focus:ring-2 focus:ring-primary/20 w-full transition-all resize-none">
         </textarea>
 
                 </div>
@@ -1251,15 +956,14 @@ $proveedores =
 
         <!-- BOTONES -->
         <div
-            class="p-6 border-t flex flex-col gap-3">
+            class="flex flex-col gap-3 p-6 border-t">
 
             <button
                 id="actualizar-proveedor"
 
                 form="form-editar-proveedor"
 
-                class="w-full py-4 rounded-xl
-            bg-primary text-white">
+                class="bg-primary py-4 rounded-xl w-full text-white">
 
                 Actualizar Proveedor
 
@@ -1267,7 +971,7 @@ $proveedores =
 
 
             <button
-                class="cerrar-modal w-full py-4 rounded-xl">
+                class="py-4 rounded-xl w-full cerrar-modal">
 
                 Cancelar
 

@@ -12,6 +12,61 @@ include("../config/conexion.php");
 $accion = $_POST["accion"] ?? "guardar";
 
 
+$accion = $_POST["accion"] ?? "guardar";
+
+
+// ======================================================================
+// BUSCAR PROVEEDOR
+// ======================================================================
+
+if ($accion === "buscar") {
+
+    $buscar =
+        trim($_POST["buscar"] ?? "");
+
+    $sql = "
+        SELECT *
+        FROM proveedores
+        WHERE nombre LIKE ?
+        ORDER BY id DESC
+    ";
+
+    $stmt =
+        $conn->prepare($sql);
+
+    $like =
+        "%{$buscar}%";
+
+    $stmt->bind_param(
+        "s",
+        $like
+    );
+
+    $stmt->execute();
+
+    $resultado =
+        $stmt->get_result();
+
+    $proveedores = [];
+
+    while (
+        $fila =
+        $resultado->fetch_assoc()
+    ) {
+
+        $proveedores[] =
+            $fila;
+    }
+
+    echo json_encode([
+        "success" => true,
+        "proveedores" => $proveedores
+    ]);
+
+    exit;
+}
+
+
 // ======================================================================
 // GUARDAR PROVEEDOR
 // ======================================================================
@@ -655,14 +710,14 @@ if ($accion === "cambiar_estado") {
         "ok" => true,
 
         "titulo" =>
-            $estadoNuevo == 1
-                ? "Proveedor reactivado"
-                : "Proveedor dado de baja",
+        $estadoNuevo == 1
+            ? "Proveedor reactivado"
+            : "Proveedor dado de baja",
 
         "mensaje" =>
-            $estadoNuevo == 1
-                ? "El proveedor fue reactivado correctamente"
-                : "El proveedor fue dado de baja correctamente"
+        $estadoNuevo == 1
+            ? "El proveedor fue reactivado correctamente"
+            : "El proveedor fue dado de baja correctamente"
     ]);
 
     exit;
