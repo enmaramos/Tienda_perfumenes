@@ -391,124 +391,129 @@ formGuardar?.addEventListener(
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////////////////// Script para modal Editar proveedor /////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////
+document.addEventListener(
+    "click",
+    function (e) {
 
-document
-    .querySelectorAll(".editar-proveedor")
-    .forEach((boton) => {
+        const boton =
+            e.target.closest(
+                ".editar-proveedor"
+            );
 
-        boton.addEventListener("click", function () {
+        if (!boton) return;
 
-            // Obtener datos del botón
-            const id = this.dataset.id;
-            const nombre = this.dataset.nombre;
-            const contacto = this.dataset.contacto;
-            const telefono = this.dataset.telefono;
-            const email = this.dataset.email;
-            const direccion = this.dataset.direccion;
-            const notas = this.dataset.notas;
-            const imagen = this.dataset.imagen;
+        // Obtener datos
+        const id =
+            boton.dataset.id;
 
-            // Llenar formulario
-            document.getElementById("editar-id").value = id;
-            document.getElementById("editar-nombre").value = nombre;
-            document.getElementById("editar-contacto").value = contacto;
-            document.getElementById("editar-telefono").value = telefono;
-            document.getElementById("editar-email").value = email;
-            document.getElementById("editar-direccion").value = direccion;
-            document.getElementById("editar-notas").value = notas;
+        const nombre =
+            boton.dataset.nombre;
 
-            // Vista previa de imagen
-            const preview = document.getElementById("editar-preview");
-            const icono = document.getElementById("editar-icono");
+        const contacto =
+            boton.dataset.contacto;
 
-            if (imagen && imagen.trim() !== "") {
+        const telefono =
+            boton.dataset.telefono;
 
-                preview.src = "/Tienda_perfumenes/" + imagen;
-                preview.classList.remove("hidden");
+        const email =
+            boton.dataset.email;
 
-                if (icono) {
-                    icono.classList.add("hidden");
-                }
+        const direccion =
+            boton.dataset.direccion;
 
-            } else {
+        const notas =
+            boton.dataset.notas;
 
-                preview.src = "";
-                preview.classList.add("hidden");
+        const imagen =
+            boton.dataset.imagen;
 
-                if (icono) {
-                    icono.classList.remove("hidden");
-                }
+        // Llenar formulario
+        document.getElementById(
+            "editar-id"
+        ).value = id;
 
-            }
+        document.getElementById(
+            "editar-nombre"
+        ).value = nombre;
 
-            // Abrir modal
-            const modal =
-                document.getElementById(
-                    "modal-editar-proveedor"
-                );
+        document.getElementById(
+            "editar-contacto"
+        ).value = contacto;
 
-            modal.classList.remove(
+        document.getElementById(
+            "editar-telefono"
+        ).value = telefono;
+
+        document.getElementById(
+            "editar-email"
+        ).value = email;
+
+        document.getElementById(
+            "editar-direccion"
+        ).value = direccion;
+
+        document.getElementById(
+            "editar-notas"
+        ).value = notas;
+
+        // Imagen
+        const preview =
+            document.getElementById(
+                "editar-preview"
+            );
+
+        const icono =
+            document.getElementById(
+                "editar-icono"
+            );
+
+        if (
+            imagen &&
+            imagen.trim() !== ""
+        ) {
+
+            preview.src =
+                "/Tienda_perfumenes/" +
+                imagen;
+
+            preview.classList.remove(
                 "hidden"
             );
 
-            modal.classList.add(
-                "flex"
+            icono?.classList.add(
+                "hidden"
             );
 
-        });
+        } else {
 
-    });
+            preview.src = "";
 
+            preview.classList.add(
+                "hidden"
+            );
 
-// CERRAR MODAL
-document
-    .getElementById(
-        "cerrar-modal-editar"
-    )
-    ?.addEventListener(
-        "click",
-        cerrarModalEditar
-    );
+            icono?.classList.remove(
+                "hidden"
+            );
 
-document
-    .getElementById(
-        "cerrar-modal-editar-fondo"
-    )
-    ?.addEventListener(
-        "click",
-        cerrarModalEditar
-    );
+        }
 
-document
-    .querySelectorAll(
-        "#modal-editar-proveedor .cerrar-modal"
-    )
-    .forEach((btn) => {
+        // Abrir modal
+        const modal =
+            document.getElementById(
+                "modal-editar-proveedor"
+            );
 
-        btn.addEventListener(
-            "click",
-            cerrarModalEditar
+        modal.classList.remove(
+            "hidden"
         );
 
-    });
-
-
-function cerrarModalEditar() {
-
-    const modal =
-        document.getElementById(
-            "modal-editar-proveedor"
+        modal.classList.add(
+            "flex"
         );
 
-    modal.classList.add(
-        "hidden"
-    );
-
-    modal.classList.remove(
-        "flex"
-    );
-
-}
+    }
+);
 
 // =====================================================
 // CAMBIAR VISTA PREVIA AL SELECCIONAR NUEVA IMAGEN
@@ -610,7 +615,18 @@ document
 
                 });
 
-                cerrarModalEditar();
+                const modal =
+                    document.getElementById(
+                        "modal-editar-proveedor"
+                    );
+
+                modal.classList.add(
+                    "hidden"
+                );
+
+                modal.classList.remove(
+                    "flex"
+                );
 
                 location.reload();
 
@@ -872,65 +888,196 @@ function buscarProveedores(
                 proveedor => {
 
                     contenedorProveedores.innerHTML += `
-                    
-                    <div
-                        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 rounded-[32px]">
 
+                    <div
+                        data-estado="${proveedor.activo}"
+                        data-nombre="${proveedor.nombre.toLowerCase()}"
+                        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all hover:-translate-y-2 card-proveedor">
+
+                        <!-- FOTO -->
                         <div
                             class="-top-16 left-1/2 absolute -translate-x-1/2">
 
                             <div
                                 class="bg-white border-[8px] border-primary/15 rounded-full w-32 h-32 overflow-hidden">
 
-                                ${
-                                    proveedor.imagen_url
-                                    ? `<img src="/Tienda_perfumenes/${proveedor.imagen_url}"
-                                            class="w-full h-full object-cover">`
-                                    : `<div class="flex justify-center items-center w-full h-full">
-                                            <span class="text-[50px] text-primary material-symbols-outlined">
+                                ${proveedor.imagen_url
+                            ? `
+                                        <img
+                                            src="/Tienda_perfumenes/${proveedor.imagen_url}"
+                                            class="w-full h-full object-cover">
+                                    `
+                            : `
+                                        <div
+                                            class="flex justify-center items-center w-full h-full">
+
+                                            <span
+                                                class="text-[50px] text-primary material-symbols-outlined">
+
                                                 business
+
                                             </span>
-                                       </div>`
-                                }
+
+                                        </div>
+                                    `
+                        }
 
                             </div>
 
                         </div>
 
+                        <!-- ESTADO -->
                         <div class="flex justify-center mb-6">
 
-                            <span class="px-5 py-2 rounded-full text-xs ${
-                                proveedor.activo == 1
-                                ? "bg-green-100 text-green-700"
-                                : "bg-orange-100 text-orange-700"
-                            }">
+                            <span
+                                class="
+                                px-5
+                                py-2
+                                rounded-full
+                                text-xs
+                                ${proveedor.activo == 1
+                            ? "bg-green-100 text-green-700"
+                            : "bg-orange-100 text-orange-700"
+                        }">
 
-                                ${
-                                    proveedor.activo == 1
-                                    ? "Activo"
-                                    : "Inactivo"
-                                }
+                                ${proveedor.activo == 1
+                            ? "Activo"
+                            : "Inactivo"
+                        }
 
                             </span>
 
                         </div>
 
+                        <!-- TITULO -->
                         <div class="text-center">
 
-                            <h3 class="font-semibold text-primary text-xl md:text-2xl">
+                            <h3
+                                class="font-semibold text-primary text-xl md:text-2xl">
 
                                 ${proveedor.nombre}
 
                             </h3>
 
-                            <p class="mt-2 text-secondary">
+                            <p
+                                class="mt-2 text-secondary">
 
-                                ${
-                                    proveedor.contacto_nombre ??
-                                    "Sin contacto"
-                                }
+                                ${proveedor.contacto_nombre || "Sin contacto"}
 
                             </p>
+
+                        </div>
+
+                        <!-- INFO -->
+                        <div class="space-y-4 mt-8">
+
+                            ${proveedor.telefono
+                            ? `
+                                    <div
+                                        class="flex gap-3 bg-primary/5 p-3 rounded-xl">
+
+                                        <span>📞</span>
+
+                                        <span class="break-all">
+
+                                            ${proveedor.telefono}
+
+                                        </span>
+
+                                    </div>
+                                `
+                            : ""
+                        }
+
+                            ${proveedor.email
+                            ? `
+                                    <div
+                                        class="flex gap-3 bg-primary/5 p-3 rounded-xl min-w-0">
+
+                                        <span
+                                            class="text-primary material-symbols-outlined shrink-0">
+
+                                            mail
+
+                                        </span>
+
+                                        <span
+                                            class="min-w-0 text-sm break-all">
+
+                                            ${proveedor.email}
+
+                                        </span>
+
+                                    </div>
+                                `
+                            : ""
+                        }
+
+                            ${proveedor.direccion
+                            ? `
+                                    <div
+                                        class="flex gap-3 bg-primary/5 p-3 rounded-xl">
+
+                                        <span>📍</span>
+
+                                        <span class="break-words">
+
+                                            ${proveedor.direccion}
+
+                                        </span>
+
+                                    </div>
+                                `
+                            : ""
+                        }
+
+                        </div>
+
+                        <!-- BOTONES -->
+                        <div
+                            class="flex justify-center gap-4 mt-8">
+
+                            <button
+                                data-id="${proveedor.id}"
+                                data-nombre="${proveedor.nombre}"
+                                data-contacto="${proveedor.contacto_nombre || ""}"
+                                data-telefono="${proveedor.telefono || ""}"
+                                data-email="${proveedor.email || ""}"
+                                data-direccion="${proveedor.direccion || ""}"
+                                data-notas="${proveedor.notas || ""}"
+                                data-imagen="${proveedor.imagen_url || ""}"
+
+                                class="bg-secondary-container/20 rounded-full w-12 h-12 hover:scale-110 transition editar-proveedor">
+
+                                <span class="material-symbols-outlined">
+
+                                    edit
+
+                                </span>
+
+                            </button>
+
+                            <button
+                                data-id="${proveedor.id}"
+                                data-estado="${proveedor.activo}"
+
+                                class="eliminar-proveedor
+                                w-12 h-12 rounded-full
+                                ${proveedor.activo == 1
+                            ? "bg-error-container/20 text-error"
+                            : "bg-green-100 text-green-700"
+                        }">
+
+                                <span class="material-symbols-outlined">
+
+                                    ${proveedor.activo == 1
+                            ? "delete"
+                            : "restart_alt"
+                        }
+
+                                </span>
+
+                            </button>
 
                         </div>
 
@@ -953,275 +1100,143 @@ function buscarProveedores(
 
 
 // =====================================================
-// DAR DE BAJA PROVEEDOR
+// CAMBIAR ESTADO PROVEEDOR
 // =====================================================
 
-document
-    .querySelectorAll(
-        ".eliminar-proveedor"
-    )
-    .forEach((btn) => {
+document.addEventListener(
+    "click",
+    async function (e) {
 
-        btn.addEventListener(
-            "click",
-            async function () {
+        const btn =
+            e.target.closest(
+                ".eliminar-proveedor"
+            );
 
-                const id =
-                    this.dataset.id;
+        if (!btn) return;
 
-                const resultado =
-                    await Swal.fire({
+        const id =
+            btn.dataset.id;
 
-                        title:
-                            "¿Dar de baja proveedor?",
+        const estado =
+            btn.dataset.estado;
 
-                        text:
-                            "El proveedor dejará de estar activo, pero seguirá almacenado en el sistema.",
+        const esActivo =
+            estado == "1";
 
-                        icon: "warning",
+        const resultado =
+            await Swal.fire({
 
-                        showCancelButton: true,
+                title: esActivo
+                    ? "¿Dar de baja proveedor?"
+                    : "¿Reactivar proveedor?",
 
-                        confirmButtonText:
-                            "Sí, dar de baja",
+                text: esActivo
+                    ? "El proveedor dejará de estar activo, pero seguirá almacenado en el sistema."
+                    : "El proveedor volverá a estar disponible en el sistema.",
 
-                        cancelButtonText:
-                            "Cancelar",
+                icon: "warning",
 
-                        confirmButtonColor:
-                            "#dc2626",
+                showCancelButton: true,
 
-                        cancelButtonColor:
-                            "#6b7280"
+                confirmButtonText: esActivo
+                    ? "Sí, dar de baja"
+                    : "Sí, reactivar",
 
-                    });
+                cancelButtonText:
+                    "Cancelar",
 
-                if (
-                    !resultado.isConfirmed
-                ) {
-                    return;
-                }
+                confirmButtonColor: esActivo
+                    ? "#dc2626"
+                    : "#16a34a",
 
-                try {
+                cancelButtonColor:
+                    "#6b7280"
 
-                    const datos =
-                        new FormData();
+            });
 
-                    datos.append(
-                        "accion",
-                        "dar_baja"
-                    );
+        if (!resultado.isConfirmed) {
+            return;
+        }
 
-                    datos.append(
-                        "id",
-                        id
-                    );
+        try {
 
-                    const respuesta =
-                        await fetch(
-                            "../../controllers/crud_proveedor.php",
-                            {
-                                method: "POST",
-                                body: datos
-                            }
-                        );
+            const datos =
+                new FormData();
 
-                    const json =
-                        await respuesta.json();
+            datos.append(
+                "accion",
+                "cambiar_estado"
+            );
 
-                    if (json.ok) {
+            datos.append(
+                "id",
+                id
+            );
 
-                        await Swal.fire({
-
-                            icon:
-                                "success",
-
-                            title:
-                                "Proveedor dado de baja",
-
-                            text:
-                                json.mensaje,
-
-                            confirmButtonColor:
-                                "#7b5455"
-
-                        });
-
-                        location.reload();
-
-                    } else {
-
-                        Swal.fire({
-
-                            icon:
-                                "error",
-
-                            title:
-                                "Error",
-
-                            text:
-                                json.mensaje
-
-                        });
-
+            const respuesta =
+                await fetch(
+                    "../../controllers/crud_proveedor.php",
+                    {
+                        method: "POST",
+                        body: datos
                     }
+                );
 
-                } catch (error) {
+            const json =
+                await respuesta.json();
 
-                    console.error(
-                        error
-                    );
+            if (json.ok) {
 
-                    Swal.fire({
+                await Swal.fire({
 
-                        icon:
-                            "error",
+                    icon: "success",
 
-                        title:
-                            "Error",
+                    title:
+                        json.titulo,
 
-                        text:
-                            "No se pudo procesar la solicitud"
+                    text:
+                        json.mensaje,
 
-                    });
+                    confirmButtonColor:
+                        "#7b5455"
 
-                }
+                });
+
+                location.reload();
+
+            } else {
+
+                Swal.fire({
+
+                    icon: "error",
+
+                    title: "Error",
+
+                    text:
+                        json.mensaje
+
+                });
 
             }
-        );
 
-    });
-// =====================================================
-// CAMBIAR ESTADO A ACTIVO AL PROVEEDOR
-// =====================================================
+        } catch (error) {
 
-document
-    .querySelectorAll(".eliminar-proveedor")
-    .forEach((btn) => {
+            console.error(
+                error
+            );
 
-        btn.addEventListener(
-            "click",
-            async function () {
+            Swal.fire({
 
-                const id =
-                    this.dataset.id;
+                icon: "error",
 
-                const estado =
-                    this.dataset.estado;
+                title: "Error",
 
-                const esActivo =
-                    estado == "1";
+                text:
+                    "No se pudo procesar la solicitud"
 
-                const resultado =
-                    await Swal.fire({
+            });
 
-                        title: esActivo
-                            ? "¿Dar de baja proveedor?"
-                            : "¿Reactivar proveedor?",
+        }
 
-                        text: esActivo
-                            ? "El proveedor dejará de estar activo, pero seguirá almacenado en el sistema."
-                            : "El proveedor volverá a estar disponible en el sistema.",
-
-                        icon: "warning",
-
-                        showCancelButton: true,
-
-                        confirmButtonText: esActivo
-                            ? "Sí, dar de baja"
-                            : "Sí, reactivar",
-
-                        cancelButtonText:
-                            "Cancelar",
-
-                        confirmButtonColor: esActivo
-                            ? "#dc2626"
-                            : "#16a34a",
-
-                        cancelButtonColor:
-                            "#6b7280"
-
-                    });
-
-                if (!resultado.isConfirmed) {
-                    return;
-                }
-
-                try {
-
-                    const datos =
-                        new FormData();
-
-                    datos.append(
-                        "accion",
-                        "cambiar_estado"
-                    );
-
-                    datos.append(
-                        "id",
-                        id
-                    );
-
-                    const respuesta =
-                        await fetch(
-                            "../../controllers/crud_proveedor.php",
-                            {
-                                method: "POST",
-                                body: datos
-                            }
-                        );
-
-                    const json =
-                        await respuesta.json();
-
-                    if (json.ok) {
-
-                        await Swal.fire({
-
-                            icon: "success",
-
-                            title: json.titulo,
-
-                            text: json.mensaje,
-
-                            confirmButtonColor:
-                                "#7b5455"
-
-                        });
-
-                        location.reload();
-
-                    } else {
-
-                        Swal.fire({
-
-                            icon: "error",
-
-                            title: "Error",
-
-                            text: json.mensaje
-
-                        });
-
-                    }
-
-                } catch (error) {
-
-                    console.error(error);
-
-                    Swal.fire({
-
-                        icon: "error",
-
-                        title: "Error",
-
-                        text: "No se pudo procesar la solicitud"
-
-                    });
-
-                }
-
-            }
-        );
-
-    });
+    }
+);

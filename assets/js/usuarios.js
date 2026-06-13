@@ -543,88 +543,98 @@ function cerrarModalEditarUsuario() {
 
 
 // =====================================================
-// BOTONES EDITAR
+// BOTONES EDITAR 
 // =====================================================
 
-document.querySelectorAll(
-    ".editar-usuario"
-).forEach(boton => {
+document.addEventListener(
+    "click",
+    (e) => {
 
-    boton.addEventListener(
-        "click",
-        () => {
+        const boton =
+            e.target.closest(
+                ".editar-usuario"
+            );
 
-            limpiarModalEditarUsuario();
+        if (!boton) return;
 
-            // ID
-            document.getElementById(
-                "editar-id-usuario"
-            ).value =
-                boton.dataset.id;
+        limpiarModalEditarUsuario();
 
-            // Nombre
-            document.getElementById(
-                "editar-nombre-usuario"
-            ).value =
-                boton.dataset.nombre;
+        // ID
+        document.getElementById(
+            "editar-id-usuario"
+        ).value =
+            boton.dataset.id;
 
-            // Email
-            document.getElementById(
-                "editar-email-usuario"
-            ).value =
-                boton.dataset.email;
+        // Nombre
+        document.getElementById(
+            "editar-nombre-usuario"
+        ).value =
+            boton.dataset.nombre;
 
-            // Rol
-            document.getElementById(
-                "editar-rol-usuario"
-            ).value =
-                boton.dataset.rol;
+        // Email
+        document.getElementById(
+            "editar-email-usuario"
+        ).value =
+            boton.dataset.email;
 
-            // Contraseñas vacías
-            document.getElementById(
-                "editar-password-usuario"
-            ).value = "";
+        // Rol
+        document.getElementById(
+            "editar-rol-usuario"
+        ).value =
+            boton.dataset.rol;
 
-            document.getElementById(
-                "editar-confirmar-password-usuario"
-            ).value = "";
+        // Contraseñas vacías
+        document.getElementById(
+            "editar-password-usuario"
+        ).value = "";
 
-            // FOTO ACTUAL
-            const foto =
-                boton.dataset.foto;
+        document.getElementById(
+            "editar-confirmar-password-usuario"
+        ).value = "";
 
-            if (
-                foto &&
-                foto !== "" &&
-                foto !== "null"
-            ) {
+        // Limpiar vista previa primero
+        previewFotoEditarUsuario.classList.add(
+            "hidden"
+        );
 
-                previewFotoEditarUsuario.src =
-                    "../../" + foto;
+        iconoFotoEditarUsuario.classList.remove(
+            "hidden"
+        );
 
-                previewFotoEditarUsuario.classList.remove(
-                    "hidden"
-                );
+        // FOTO ACTUAL
+        const foto =
+            boton.dataset.foto;
 
-                iconoFotoEditarUsuario.classList.add(
-                    "hidden"
-                );
+        if (
+            foto &&
+            foto !== "" &&
+            foto !== "null"
+        ) {
 
-            }
+            previewFotoEditarUsuario.src =
+                "../../" + foto;
 
-            // ABRIR MODAL
-            modalEditarUsuario.classList.remove(
+            previewFotoEditarUsuario.classList.remove(
                 "hidden"
             );
 
-            modalEditarUsuario.classList.add(
-                "flex"
+            iconoFotoEditarUsuario.classList.add(
+                "hidden"
             );
 
         }
-    );
 
-});
+        // ABRIR MODAL
+        modalEditarUsuario.classList.remove(
+            "hidden"
+        );
+
+        modalEditarUsuario.classList.add(
+            "flex"
+        );
+
+    }
+);
 
 
 // =====================================================
@@ -978,87 +988,91 @@ btnToggleEditarConfirmarPassword?.addEventListener(
 
 );
 
-
-
 // =====================================================
-// CAMBIAR ESTADO - MODAL EDITAR
+// CAMBIAR ESTADO - FUNCIONA CON AJAX Y HTML ORIGINAL
 // =====================================================
 
+document.addEventListener("click", (e) => {
 
+    const boton = e.target.closest(".eliminar-usuario");
 
+    if (!boton) return;
 
+    const id = boton.dataset.id;
+    const estadoActual = boton.dataset.estado;
 
-document.querySelectorAll(".eliminar-usuario").forEach(boton => {
+    const nuevoEstado = estadoActual == 1 ? 0 : 1;
 
-    boton.addEventListener("click", () => {
+    const mensaje = estadoActual == 1
+        ? "¿Deseas desactivar este usuario?"
+        : "¿Deseas reactivar este usuario?";
 
-        const id = boton.dataset.id;
-        const estadoActual = boton.dataset.estado;
+    Swal.fire({
+        title: "Confirmar",
+        text: mensaje,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#7B5455",
+        cancelButtonColor: "#6B7280",
+        confirmButtonText: "Sí",
+        cancelButtonText: "Cancelar"
+    }).then((result) => {
 
-        const nuevoEstado = estadoActual == 1 ? 0 : 1;
+        if (result.isConfirmed) {
 
-        const mensaje = estadoActual == 1
-            ? "¿Deseas desactivar este usuario?"
-            : "¿Deseas reactivar este usuario?";
+            const datos = new FormData();
 
-        Swal.fire({
-            title: "Confirmar",
-            text: mensaje,
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#7B5455",
-            cancelButtonColor: "#6B7280",
-            confirmButtonText: "Sí",
-            cancelButtonText: "Cancelar"
-        }).then((result) => {
+            datos.append("accion", "cambiar_estado");
+            datos.append("id", id);
+            datos.append("activo", nuevoEstado);
 
-            if (result.isConfirmed) {
+            fetch("../../controllers/crud_usuario.php", {
+                method: "POST",
+                body: datos
+            })
+                .then(response => response.json())
+                .then(data => {
 
-                const datos = new FormData();
+                    if (data.success) {
 
-                datos.append("accion", "cambiar_estado");
-                datos.append("id", id);
-                datos.append("activo", nuevoEstado);
+                        Swal.fire({
+                            icon: "success",
+                            title: "Correcto",
+                            text: data.mensaje
+                        }).then(() => {
 
-                fetch("../../controllers/crud_usuario.php", {
-                    method: "POST",
-                    body: datos
+                            location.reload();
+
+                        });
+
+                    } else {
+
+                        Swal.fire({
+                            icon: "error",
+                            title: "Error",
+                            text: data.mensaje
+                        });
+
+                    }
+
                 })
-                    .then(response => response.json())
-                    .then(data => {
+                .catch(error => {
 
-                        if (data.success) {
+                    console.error(error);
 
-                            Swal.fire({
-                                icon: "success",
-                                title: "Correcto",
-                                text: data.mensaje
-                            }).then(() => {
-
-                                location.reload();
-
-                            });
-
-                        } else {
-
-                            Swal.fire({
-                                icon: "error",
-                                title: "Error",
-                                text: data.mensaje
-                            });
-
-                        }
-
+                    Swal.fire({
+                        icon: "error",
+                        title: "Error",
+                        text: "Ocurrió un error al procesar la solicitud."
                     });
 
-            }
+                });
 
-        });
+        }
 
     });
 
 });
-
 
 // =====================================================
 // BUSCAR USUARIOS AJAX

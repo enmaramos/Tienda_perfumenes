@@ -191,41 +191,40 @@ const btnCerrarEditarX =
         "cerrar-modal-editar-x"
     );
 
-// Abrir modal
-document
-    .querySelectorAll(
-        ".editar-categoria"
-    )
-    .forEach((btn) => {
+// Abrir modal editar categoría
+document.addEventListener(
+    "click",
+    function (e) {
 
-        btn.addEventListener(
-            "click",
-            () => {
+        const btn =
+            e.target.closest(
+                ".editar-categoria"
+            );
 
-                document.getElementById(
-                    "editar-id-categoria"
-                ).value =
-                    btn.dataset.id;
+        if (!btn) return;
 
-                document.getElementById(
-                    "editar-nombre-categoria"
-                ).value =
-                    btn.dataset.nombre;
+        document.getElementById(
+            "editar-id-categoria"
+        ).value =
+            btn.dataset.id;
 
-                document.getElementById(
-                    "editar-descripcion-categoria"
-                ).value =
-                    btn.dataset.descripcion;
+        document.getElementById(
+            "editar-nombre-categoria"
+        ).value =
+            btn.dataset.nombre;
 
-                modalEditarCategoria
-                    .classList.remove(
-                        "hidden"
-                    );
+        document.getElementById(
+            "editar-descripcion-categoria"
+        ).value =
+            btn.dataset.descripcion || "";
 
-            }
-        );
+        modalEditarCategoria
+            .classList.remove(
+                "hidden"
+            );
 
-    });
+    }
+);
 
 // Cerrar con botón Cancelar
 btnCerrarEditar?.addEventListener(
@@ -374,129 +373,127 @@ btnActualizarCategoria?.addEventListener(
 
 
 
-
 // =====================================================
 // CAMBIAR ESTADO CATEGORIA
 // =====================================================
 
-document
-    .querySelectorAll(
-        ".eliminar-categoria"
-    )
-    .forEach((btn) => {
+document.addEventListener(
+    "click",
+    function (e) {
 
-        btn.addEventListener(
-            "click",
-            () => {
+        const btn =
+            e.target.closest(
+                ".eliminar-categoria"
+            );
 
-                const id =
-                    btn.dataset.id;
+        if (!btn) return;
 
-                const estado =
-                    btn.dataset.estado;
+        const id =
+            btn.dataset.id;
 
-                Swal.fire({
+        const estado =
+            btn.dataset.estado;
 
-                    title:
-                        estado == 1
-                            ? "¿Dar de baja la categoría?"
-                            : "¿Reactivar la categoría?",
+        Swal.fire({
 
-                    text:
-                        estado == 1
-                            ? "La categoría quedará inactiva."
-                            : "La categoría volverá a estar activa.",
+            title:
+                estado == 1
+                    ? "¿Dar de baja la categoría?"
+                    : "¿Reactivar la categoría?",
 
-                    icon: "warning",
+            text:
+                estado == 1
+                    ? "La categoría quedará inactiva."
+                    : "La categoría volverá a estar activa.",
 
-                    showCancelButton: true,
+            icon: "warning",
 
-                    confirmButtonText:
-                        estado == 1
-                            ? "Sí, dar de baja"
-                            : "Sí, reactivar",
+            showCancelButton: true,
 
-                    cancelButtonText:
-                        "Cancelar",
+            confirmButtonText:
+                estado == 1
+                    ? "Sí, dar de baja"
+                    : "Sí, reactivar",
 
-                    confirmButtonColor:
-                        "#7B5455"
+            cancelButtonText:
+                "Cancelar",
 
-                }).then((result) => {
+            confirmButtonColor:
+                "#7B5455"
 
-                    if (
-                        !result.isConfirmed
-                    ) return;
+        }).then((result) => {
 
-                    const datos =
-                        new URLSearchParams();
+            if (
+                !result.isConfirmed
+            ) return;
 
-                    datos.append(
-                        "accion",
-                        "cambiar_estado"
-                    );
+            const datos =
+                new URLSearchParams();
 
-                    datos.append(
-                        "id",
-                        id
-                    );
+            datos.append(
+                "accion",
+                "cambiar_estado"
+            );
 
-                    fetch(
-                        "../../controllers/crud_categorias.php",
-                        {
-                            method: "POST",
-                            body: datos
-                        }
-                    )
-                    .then(
-                        response =>
-                            response.json()
-                    )
-                    .then(data => {
+            datos.append(
+                "id",
+                id
+            );
 
-                        if (
-                            data.success
-                        ) {
+            fetch(
+                "../../controllers/crud_categorias.php",
+                {
+                    method: "POST",
+                    body: datos
+                }
+            )
+            .then(
+                response =>
+                    response.json()
+            )
+            .then(data => {
 
-                            Swal.fire({
+                if (
+                    data.success
+                ) {
 
-                                icon: "success",
+                    Swal.fire({
 
-                                title:
-                                    data.titulo,
+                        icon: "success",
 
-                                text:
-                                    data.mensaje
+                        title:
+                            data.titulo,
 
-                            }).then(() => {
+                        text:
+                            data.mensaje
 
-                                location.reload();
+                    }).then(() => {
 
-                            });
-
-                        } else {
-
-                            Swal.fire({
-
-                                icon: "error",
-
-                                title: "Error",
-
-                                text:
-                                    data.mensaje
-
-                            });
-
-                        }
+                        location.reload();
 
                     });
 
-                });
+                } else {
 
-            }
-        );
+                    Swal.fire({
 
-    });
+                        icon: "error",
+
+                        title: "Error",
+
+                        text:
+                            data.mensaje
+
+                    });
+
+                }
+
+            });
+
+        });
+
+    }
+);
 
 
 
@@ -562,7 +559,7 @@ document.addEventListener(
     }
 );
 
-// =====================================================
+/// =====================================================
 // BUSCAR CATEGORIA AJAX
 // =====================================================
 
@@ -647,30 +644,38 @@ function buscarCategorias(
                 categoria => {
 
                     contenedor.innerHTML += `
-<div
-    class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] p-6 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all">
 
-    <div class="absolute top-4 right-4">
+<div
+    data-estado="${categoria.activo}"
+    data-nombre="${categoria.nombre.toLowerCase()}"
+    class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] p-6 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all hover:-translate-y-2 card-categoria">
+
+    <!-- ESTADO -->
+    <div class="top-4 right-4 absolute">
 
         <span
             class="px-4 py-2 rounded-full text-xs font-medium
-            ${categoria.activo == 1
-                            ? "bg-green-100 text-green-700"
-                            : "bg-orange-100 text-orange-700"
-                        }">
+            ${
+                categoria.activo == 1
+                    ? "bg-green-100 text-green-700"
+                    : "bg-orange-100 text-orange-700"
+            }">
 
-            ${categoria.activo == 1
-                            ? "Activa"
-                            : "Inactiva"
-                        }
+            ${
+                categoria.activo == 1
+                    ? "Activa"
+                    : "Inactiva"
+            }
 
         </span>
 
     </div>
 
+    <!-- NOMBRE -->
     <div class="text-center">
 
-        <h3 class="font-semibold text-primary text-xl md:text-2xl">
+        <h3
+            class="font-semibold text-primary text-xl md:text-2xl">
 
             ${categoria.nombre}
 
@@ -678,17 +683,73 @@ function buscarCategorias(
 
     </div>
 
+    <!-- DESCRIPCION -->
     <div class="mt-4">
 
-        <p class="text-on-surface-variant text-center">
+        <p
+            class="text-on-surface-variant text-center">
 
-            ${categoria.descripcion || "Sin descripción"}
+            ${
+                categoria.descripcion
+                    ? categoria.descripcion
+                    : "Sin descripción"
+            }
 
         </p>
 
     </div>
 
+    <!-- BOTONES -->
+    <div
+        class="flex justify-center gap-4 mt-6">
+
+        <!-- EDITAR -->
+        <button
+            data-id="${categoria.id}"
+            data-nombre="${categoria.nombre}"
+            data-descripcion="${categoria.descripcion ?? ""}"
+
+            class="bg-secondary-container/20 rounded-full w-12 h-12 hover:scale-110 transition editar-categoria">
+
+            <span
+                class="material-symbols-outlined">
+
+                edit
+
+            </span>
+
+        </button>
+
+        <!-- ELIMINAR / REACTIVAR -->
+        <button
+            data-id="${categoria.id}"
+            data-estado="${categoria.activo}"
+
+            class="eliminar-categoria
+            w-12 h-12 rounded-full
+            ${
+                categoria.activo == 1
+                    ? "bg-error-container/20 text-error"
+                    : "bg-green-100 text-green-700"
+            }">
+
+            <span
+                class="material-symbols-outlined">
+
+                ${
+                    categoria.activo == 1
+                        ? "delete"
+                        : "restart_alt"
+                }
+
+            </span>
+
+        </button>
+
+    </div>
+
 </div>
+
 `;
 
                 }
