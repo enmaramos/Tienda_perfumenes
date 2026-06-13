@@ -3,21 +3,29 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 ?>
 
 <!-- TopAppBar -->
-<header class="fixed top-0 w-full flex justify-between items-center px-6 h-16 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-rose-100/50 dark:border-rose-900/30 shadow-sm shadow-rose-200/10 z-40">
+<header
+    class="fixed top-0 w-full flex justify-between items-center px-6 h-16 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-rose-100/50 dark:border-rose-900/30 shadow-sm shadow-rose-200/10 z-40">
     <div class="flex items-center gap-4">
-        <span class="material-symbols-outlined text-rose-300 dark:text-rose-200 cursor-pointer hover:opacity-80 transition-opacity" id="menu-toggle">menu</span>
+        <span
+            class="material-symbols-outlined text-rose-300 dark:text-rose-200 cursor-pointer hover:opacity-80 transition-opacity"
+            id="menu-toggle">menu</span>
         <span class="text-2xl font-serif italic text-rose-400 dark:text-rose-300">Lumina</span>
     </div>
     <div class="flex items-center gap-4">
-        <div id="open-profile-modal" class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center overflow-hidden cursor-pointer">
-            <img alt="Admin Profile" class="w-full h-full object-cover" data-alt="A professional headshot of a sophisticated woman with a warm expression, set against a minimalist studio background with soft pink ambient lighting. The style is clean and high-end editorial, matching the Lumina brand aesthetic of soft vitality and luxury. The lighting is diffused and flattering, emphasizing a modern professional identity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBACTZy7csIr83Rx_-Ys1j7oSFBXgkbG7ZnskiWMdD7aOKJpekGp413K7VG_oBGFnWL15LQMg2A76dE_uw6lPGpU7gGVspm6vP_0-MASFl6zStd3xRwGekYmLW5c47xyyWFbaCXEqWBoRKUqxf38hNbqAUHKWsGeTOWMpm37MeIAZZxL6HYZG6U6W-uwDAmxfva15coG_TQK4Bv2dCog9F9YKKnLWUIitEyTmieh5d8uUY-nJbwEc4geDDZo6eGZwWRMQgUNDUWYSXq" />
+        <div id="open-profile-modal"
+            class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center overflow-hidden cursor-pointer">
+            <img alt="Admin Profile" class="w-full h-full object-cover"
+                data-alt="A professional headshot of a sophisticated woman with a warm expression, set against a minimalist studio background with soft pink ambient lighting. The style is clean and high-end editorial, matching the Lumina brand aesthetic of soft vitality and luxury. The lighting is diffused and flattering, emphasizing a modern professional identity."
+                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBACTZy7csIr83Rx_-Ys1j7oSFBXgkbG7ZnskiWMdD7aOKJpekGp413K7VG_oBGFnWL15LQMg2A76dE_uw6lPGpU7gGVspm6vP_0-MASFl6zStd3xRwGekYmLW5c47xyyWFbaCXEqWBoRKUqxf38hNbqAUHKWsGeTOWMpm37MeIAZZxL6HYZG6U6W-uwDAmxfva15coG_TQK4Bv2dCog9F9YKKnLWUIitEyTmieh5d8uUY-nJbwEc4geDDZo6eGZwWRMQgUNDUWYSXq" />
         </div>
     </div>
 </header>
 
 
 <!-- NavigationDrawer -->
-<aside class="fixed left-0 top-0 h-full w-72 bg-white dark:bg-zinc-900 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out shadow-2xl border-r border-stone-200/50" id="side-drawer">
+<aside
+    class="fixed left-0 top-0 h-full w-72 bg-white dark:bg-zinc-900 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out shadow-2xl border-r border-stone-200/50"
+    id="side-drawer">
 
     <div class="flex justify-end p-4 md:hidden">
         <button class="material-symbols-outlined text-zinc-500" id="close-drawer">
@@ -180,6 +188,26 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
+
+        <!-- Usuarios -->
+        <a
+            href="usuarios.php"
+            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
+            <?= ($pagina_actual == 'usuarios')
+                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
+            ?>">
+
+            <span class="material-symbols-outlined">
+                group
+            </span>
+
+            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
+                Usuarios
+            </span>
+
+        </a>
+
         <!-- AUDITORÍAS -->
         <a
             href="auditoria.php"
@@ -314,67 +342,67 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 
 
 <script>
-    // MODAL PERFIL
-    const profileModal = document.getElementById('profile-modal');
-    const openProfileModal = document.getElementById('open-profile-modal');
-    const closeProfileModal = document.getElementById('close-profile-modal');
+// MODAL PERFIL
+const profileModal = document.getElementById('profile-modal');
+const openProfileModal = document.getElementById('open-profile-modal');
+const closeProfileModal = document.getElementById('close-profile-modal');
 
-    // Abrir modal
-    openProfileModal.addEventListener('click', () => {
-        profileModal.classList.remove('hidden');
-        profileModal.classList.add('flex');
-    });
+// Abrir modal
+openProfileModal.addEventListener('click', () => {
+    profileModal.classList.remove('hidden');
+    profileModal.classList.add('flex');
+});
 
-    // Cerrar modal
-    closeProfileModal.addEventListener('click', () => {
+// Cerrar modal
+closeProfileModal.addEventListener('click', () => {
+    profileModal.classList.add('hidden');
+    profileModal.classList.remove('flex');
+});
+
+// Cerrar al hacer click afuera
+profileModal.addEventListener('click', (e) => {
+    if (e.target === profileModal) {
         profileModal.classList.add('hidden');
         profileModal.classList.remove('flex');
-    });
-
-    // Cerrar al hacer click afuera
-    profileModal.addEventListener('click', (e) => {
-        if (e.target === profileModal) {
-            profileModal.classList.add('hidden');
-            profileModal.classList.remove('flex');
-        }
-    });
+    }
+});
 </script>
 
 <script>
-    // Bloquear botón atrás después del logout
-    window.history.pushState(null, "", window.location.href);
+// Bloquear botón atrás después del logout
+window.history.pushState(null, "", window.location.href);
 
-    window.onpopstate = function() {
-        window.history.pushState(null, "", window.location.href);
-    };
+window.onpopstate = function() {
+    window.history.pushState(null, "", window.location.href);
+};
 </script>
 
 
 <!-- Script para el menú lateral -->
 <script>
-        const menuToggle = document.getElementById('menu-toggle');
-        const closeDrawer = document.getElementById('close-drawer');
-        const sideDrawer = document.getElementById('side-drawer');
-        const drawerLinks = sideDrawer.querySelectorAll('nav a');
+const menuToggle = document.getElementById('menu-toggle');
+const closeDrawer = document.getElementById('close-drawer');
+const sideDrawer = document.getElementById('side-drawer');
+const drawerLinks = sideDrawer.querySelectorAll('nav a');
 
-        const toggleDrawer = () => {
-            sideDrawer.classList.toggle('-translate-x-full');
-        };
+const toggleDrawer = () => {
+    sideDrawer.classList.toggle('-translate-x-full');
+};
 
-        menuToggle.addEventListener('click', toggleDrawer);
-        if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
+menuToggle.addEventListener('click', toggleDrawer);
+if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
 
-        drawerLinks.forEach(link => {
-            link.addEventListener('click', () => {
-                sideDrawer.classList.add('-translate-x-full');
-            });
-        });
+drawerLinks.forEach(link => {
+    link.addEventListener('click', () => {
+        sideDrawer.classList.add('-translate-x-full');
+    });
+});
 
-        // Close drawer when clicking outside on content
-        document.addEventListener('click', (e) => {
-            if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains('-translate-x-full')) {
-                sideDrawer.classList.add('-translate-x-full');
-            }
-        });
-    </script>
-
+// Close drawer when clicking outside on content
+document.addEventListener('click', (e) => {
+    if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains(
+            '-translate-x-full')) {
+        sideDrawer.classList.add('-translate-x-full');
+    }
+});
+</script>

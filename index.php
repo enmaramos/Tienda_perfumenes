@@ -27,6 +27,10 @@ switch ($seccion) {
         include 'views/admin/login.php';
         break;
 
+    case 'admin-usiarios':
+        include 'views/admin/usuarios.php';
+        break;
+
     case 'admin-dashboard':
         include 'views/admin/dashboard.php';
         break;
@@ -66,9 +70,9 @@ switch ($seccion) {
         include 'views/admin/categoria.php';
         break;
 
-     case 'admin-auditoria':
+    case 'admin-auditoria':
         include 'views/admin/auditoria.php';
-        break;    
+        break;
 
 
     default:

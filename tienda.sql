@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 04-06-2026 a las 21:15:59
+-- Tiempo de generación: 13-06-2026 a las 02:12:33
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.2.12
 
@@ -73,7 +73,54 @@ INSERT INTO `auditoria_cambios` (`id`, `tabla_afectada`, `registro_id`, `campo_m
 (28, 'productos', 12, 'ingreso de nuevo producto', NULL, 'Nombre: Dior Ambre Nuit | SKU: DIO-AN-125-EDP | Precio: 395', 1, '2026-05-20 20:47:34'),
 (29, 'productos', 1, 'stock_maximo', '60', '40', 1, '2026-05-20 20:48:05'),
 (30, 'productos', 2, 'estado', 'Activo', 'Inactivo', 1, '2026-05-20 20:48:14'),
-(31, 'productos', 13, 'ingreso de nuevo producto', NULL, 'Nombre: Mandarin SKY | SKU: ARM-OMS-100ML | Precio: 35', 1, '2026-05-21 23:53:35');
+(31, 'productos', 13, 'ingreso de nuevo producto', NULL, 'Nombre: Mandarin SKY | SKU: ARM-OMS-100ML | Precio: 35', 1, '2026-05-21 23:53:35'),
+(32, 'productos', 1, 'stock_minimo', '5', '10', 1, '2026-06-04 19:54:56'),
+(33, 'productos', 14, 'ingreso de nuevo producto', NULL, 'Nombre: Prueba | SKU: Prueba | Precio: 30', 1, '2026-06-04 20:12:52'),
+(34, 'productos', 14, 'imagen_url', 'uploads/productos/producto_1780603972_6a21dc442464a.webp', 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 1, '2026-06-04 20:32:45'),
+(35, 'proveedores', 10, 'ingreso de nuevo proveedor', NULL, 'Nombre: prueba 2 | Contacto: Prueba2 | Teléfono: 9874568561 | Email: prueba_2@gmail.com', 1, '2026-06-05 22:05:06'),
+(36, 'proveedores', 11, 'ingreso de nuevo proveedor', NULL, 'Nombre: prueba 3 | Contacto: Prueba3 | Teléfono: 9874568561 | Email: prueba_2@gmail.com', 1, '2026-06-05 22:24:53'),
+(37, 'proveedores', 12, 'ingreso de nuevo proveedor', NULL, 'Nombre: prueba 4 | Contacto: Prueba4 | Teléfono: 9874568561 | Email: prueba_4@gmail.com', 1, '2026-06-05 22:54:54'),
+(38, 'proveedores', 13, 'ingreso de nuevo proveedor', NULL, 'Nombre: prueba 5 | Contacto: Prueba5', 1, '2026-06-05 23:08:06'),
+(39, 'proveedores', 13, 'nombre', 'prueba 5', 'prueba_5', 1, '2026-06-05 23:15:20'),
+(40, 'proveedores', 13, 'imagen_url', 'uploads/proveedores/prov_6a2356d6bbcd7.jpg', 'uploads/proveedores/prov_6a272e157c498.webp', 1, '2026-06-08 21:03:17'),
+(41, 'proveedores', 13, 'nombre', 'prueba_5', 'prueba_10', 1, '2026-06-08 21:04:13'),
+(42, 'proveedores', 13, 'telefono', '9874568561', '987456856153165465', 1, '2026-06-08 21:04:13'),
+(43, 'proveedores', 13, 'email', 'prueba_4@gmail.com', 'prueba_10@gmail.com', 1, '2026-06-08 21:04:13'),
+(44, 'proveedores', 13, 'imagen_url', 'uploads/proveedores/prov_6a272e157c498.webp', 'uploads/proveedores/prov_6a272e4da728f.avif', 1, '2026-06-08 21:04:13'),
+(45, 'proveedores', 13, 'nombre, telefono, email, imagen_url', 'prueba_10 | 987456856153165465 | prueba_10@gmail.com | uploads/proveedores/prov_6a272e4da728f.avif', 'prueba_5 | 98745645 | prueba_5@gmail.com | uploads/proveedores/prov_6a27317697b77.webp', 1, '2026-06-08 21:17:42'),
+(46, 'proveedores', 13, 'imagen_url', 'uploads/proveedores/prov_6a27317697b77.webp', 'uploads/proveedores/prov_6a2731d0c2fec.avif', 1, '2026-06-08 21:19:12'),
+(47, 'proveedores', 13, 'activo', '1', '0', 1, '2026-06-08 22:01:05'),
+(48, 'proveedores', 12, 'activo', '1', '0', 1, '2026-06-08 22:06:38'),
+(49, 'proveedores', 13, 'activo', '0', '1', 1, '2026-06-08 22:06:47'),
+(50, 'proveedores', 6, 'activo', '1', '0', 1, '2026-06-09 21:44:32'),
+(51, 'proveedores', 1, 'activo', '1', '0', 1, '2026-06-09 21:44:37'),
+(52, 'categorias', 10, 'ingreso de nueva categoria', '', 'Nombre: Maderados | Descripción: Madera', 1, '2026-06-10 22:35:38'),
+(53, 'categorias', 11, 'ingreso de nueva categoria', '', 'Nombre: prueba 500 | Descripción: kasdhasdhhdkajhdkasjd', 1, '2026-06-10 22:38:47'),
+(54, 'categorias', 11, 'descripcion', 'kasdhasdhhdkajhdkasjd', '500', 1, '2026-06-10 22:50:58'),
+(55, 'categorias', 11, 'activo', '1', '0', 1, '2026-06-10 22:57:35'),
+(56, 'categorias', 10, 'activo', '1', '0', 1, '2026-06-10 22:58:26'),
+(57, 'categorias', 9, 'Estado', '1', '0', 1, '2026-06-10 22:59:31'),
+(58, 'categorias', 11, 'Estado', '0', '1', 1, '2026-06-10 23:00:05'),
+(59, 'productos', 1, 'imagen_url', 'uploads/productos/producto_1779221433_6a0cc3b98a40b.png', 'uploads/productos/producto_1781299561_6a2c796972a9f.webp', 1, '2026-06-12 21:26:01'),
+(60, 'productos', 1, 'imagen_url', 'uploads/productos/producto_1781299561_6a2c796972a9f.webp', 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, '2026-06-12 21:26:43'),
+(61, 'usuarios', 2, 'CREACIÓN', NULL, 'Usuario: Derek Jamenson Somoza Chavarria (DerekSomoza@hotmil.com)', NULL, '2026-06-12 21:48:16'),
+(62, 'usuarios', 3, 'CREACIÓN', NULL, 'Usuario: pruebausuario (pruebausuario@gmail.com) | Rol ID: 2 | Foto: usuario_6a2c8324c23e0.jfif', NULL, '2026-06-12 22:07:32'),
+(63, 'usuarios', 3, 'EDICIÓN', 'Usuario ID: 3', 'Email: pruebausuario@gmail.com → pruebausuario5@gmail.com', NULL, '2026-06-12 22:48:50'),
+(64, 'usuarios', 3, 'EDICIÓN', 'Usuario ID: 3', 'Email: pruebausuario5@gmail.com → pruebausuario@gmail.com', NULL, '2026-06-12 22:59:02'),
+(65, 'usuarios', 3, 'EDICIÓN', 'Usuario ID: 3', 'Email: pruebausuario@gmail.com → pruebausuario5@gmail.com', NULL, '2026-06-12 23:05:43'),
+(66, 'usuarios', 3, 'EDICIÓN', 'Usuario ID: 3', 'Email: pruebausuario5@gmail.com → pruebausuario@gmail.com', NULL, '2026-06-12 23:09:47'),
+(67, 'usuarios', 3, 'EDICIÓN', 'Usuario ID: 3', 'Contraseña actualizada | Foto actualizada', NULL, '2026-06-12 23:11:35'),
+(68, 'usuarios', 1, 'EDICIÓN', 'Contraseña: Anterior', 'Contraseña: Actualizada', NULL, '2026-06-12 23:26:56'),
+(69, 'usuarios', 1, 'EDICIÓN', 'Contraseña: Anterior', 'Contraseña: Actualizada', NULL, '2026-06-12 23:26:56'),
+(70, 'usuarios', 3, 'EDICIÓN', 'Nombre: pruebausuario | Email: pruebausuario@gmail.com | Contraseña: Anterior | Foto: usuario_6a2c9227a8f2e.jfif', 'Nombre: Prueba Usuario | Email: pruebausuario5@gmail.com | Contraseña: Actualizada | Foto: usuario_6a2c9611ca55f.jfif', NULL, '2026-06-12 23:28:17'),
+(71, 'usuarios', 3, 'EDICIÓN', 'Nombre: pruebausuario | Email: pruebausuario@gmail.com | Contraseña: Anterior | Foto: usuario_6a2c9227a8f2e.jfif', 'Nombre: Prueba Usuario | Email: pruebausuario5@gmail.com | Contraseña: Actualizada | Foto: usuario_6a2c9611ca55f.jfif', NULL, '2026-06-12 23:28:17'),
+(72, 'usuarios', 3, 'EDICIÓN', 'Email: pruebausuario5@gmail.com | Foto: usuario_6a2c9611ca55f.jfif', 'Email: pruebausuario@gmail.com | Foto: usuario_6a2c96dc6ccfe.jfif', NULL, '2026-06-12 23:31:40'),
+(73, 'usuarios', 3, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-12 23:50:18'),
+(74, 'usuarios', 3, 'ESTADO', 'Inactivo', 'Activo', NULL, '2026-06-12 23:50:24'),
+(75, 'usuarios', 3, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-12 23:50:53'),
+(76, 'usuarios', 3, 'ESTADO', 'Inactivo', 'Activo', NULL, '2026-06-12 23:51:02'),
+(77, 'usuarios', 15, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-13 00:09:44'),
+(78, 'usuarios', 14, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-13 00:09:46');
 
 -- --------------------------------------------------------
 
@@ -94,8 +141,16 @@ CREATE TABLE `categorias` (
 
 INSERT INTO `categorias` (`id`, `nombre`, `descripcion`, `activo`) VALUES
 (1, 'Dior', 'Fragancias de la casa de lujo Christian Dior', 1),
-(2, 'Árabes', 'Perfumes de casas del Medio Oriente de alta duración', 1),
-(3, 'Comerciales', 'Fragancias de diseñadores internacionales reconocidos', 1);
+(2, 'Árabes', 'Perfumes de casas del Medio Oriente de alta duración', 0),
+(3, 'Comerciales', 'Fragancias de diseñadores internacionales reconocidos', 1),
+(4, 'pruba1', 'pruba1', 1),
+(5, 'pruba2', 'pruba2', 0),
+(6, 'pruba3', 'pruba3', 1),
+(7, 'pruba4', 'pruba4', 1),
+(8, 'pruba5', 'pruba5', 0),
+(9, 'pruba6', 'pruba6', 0),
+(10, 'Maderados', 'Madera', 0),
+(11, 'prueba 500', '500', 1);
 
 -- --------------------------------------------------------
 
@@ -237,7 +292,7 @@ CREATE TABLE `productos` (
 --
 
 INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `imagen_url`, `categoria_id`, `activo`) VALUES
-(1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 5, 40, 'uploads/productos/producto_1779221433_6a0cc3b98a40b.png', 1, 0),
+(1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 10, 40, 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, 0),
 (2, 'DIOR-MIS-02', 'Dior - Miss Dior (Eau de Parfum)', 'Floral elegante con notas de Rosa de Grasse.', 130.00, 15, 3, 30, 'uploads/productos/producto_1779221628_6a0cc47ceaa02.jpeg', 1, 0),
 (3, 'DIOR-FAH-03', 'Dior - Fahrenheit (Eau de Toilette)', 'Clásico amaderado con notas de violeta y cuero.', 110.00, 10, 2, 20, 'uploads/productos/producto_1779221594_6a0cc45a86213.png', 1, 1),
 (4, 'LAT-KHA-04', 'Lattafa - Khamrah (Eau de Parfum)', 'Gourmand viral con canela y dátiles.', 65.00, 25, 5, 40, 'uploads/productos/Lattafa - Khamrah (Eau de Parfum).png', 2, 1),
@@ -249,7 +304,8 @@ INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `
 (10, 'CH-GGI-10', 'Carolina Herrera - Good Girl (Eau de Parfum)', 'Icónico frasco de tacón, aroma audaz.', 135.00, 10, 2, 20, 'uploads/productos/Carolina Herrera - Good Girl (Eau de Parfum).png', 3, 1),
 (11, 'PERF-NA-007', 'Nasomatto Black Afgano', 'Fragancia nicho intensa y misteriosa con acordes amaderados, resinosos y ahumados. Reconocida por su carácter oscuro y larga duración.', 235.00, 0, 3, 20, 'uploads/productos/producto_1779305417_6a0e0bc9b9248.webp', 2, 1),
 (12, 'DIO-AN-125-EDP', 'Dior Ambre Nuit', 'Fragancia intensa y elegante con notas de ámbar, rosa turca y matices especiados. Parte de la colección exclusiva Maison Christian Dior.', 395.00, 0, 3, 20, 'uploads/productos/producto_1779310054_6a0e1de68fde2.jpeg', 1, 1),
-(13, 'ARM-OMS-100ML', 'Mandarin SKY', 'wfsfdsfsdfdsdsfsdffds', 35.00, 0, 5, 10, 'uploads/productos/producto_1779407615_6a0f9aff494df.jpg', 3, 1);
+(13, 'ARM-OMS-100ML', 'Mandarin SKY', 'wfsfdsfsdfdsdsfsdffds', 35.00, 0, 5, 10, 'uploads/productos/producto_1779407615_6a0f9aff494df.jpg', 3, 1),
+(14, 'Prueba', 'Prueba', 'prueba', 30.00, 0, 5, 20, 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 3, 1);
 
 -- --------------------------------------------------------
 
@@ -319,14 +375,19 @@ CREATE TABLE `proveedores` (
 --
 
 INSERT INTO `proveedores` (`id`, `nombre`, `contacto_nombre`, `telefono`, `email`, `direccion`, `notas`, `imagen_url`, `activo`) VALUES
-(1, 'Distribuidora Global Perfumes', 'Alberto Rostrán', '+505 2277-4321', 'ventas@globalperfumes.com', 'Altamira, de la Vicky 2c al oeste, Managua', 'Proveedor principal de marcas de lujo francesas (Dior, Chanel). Ofrece crédito a 30 días.', 'uploads/proveedores/prov_6a0f8fce8bc89.jpeg', 1),
+(1, 'Distribuidora Global Perfumes', 'Alberto Rostrán', '+505 2277-4321', 'ventas@globalperfumes.com', 'Altamira, de la Vicky 2c al oeste, Managua', 'Proveedor principal de marcas de lujo francesas (Dior, Chanel). Ofrece crédito a 30 días.', 'uploads/proveedores/prov_6a0f8fce8bc89.jpeg', 0),
 (2, 'Dubai Fragrance Nicaragua', 'Fátima Al-Mansoor', '+505 8765-4321', 'info@dubaiperfumes.ni', 'Centro Comercial Managua, módulo B-12', 'Especialista directo en marcas del Medio Oriente (Lattafa, Armaf, Al Haramain).', 'uploads/proveedores/prov_6a0f90fd51e8e.jpeg', 1),
 (3, 'EuroFragancias Nicaragua', 'Valeria Blandón', '+505 2266-7890', 'vblandon@eurofragancias.com', 'De los semáforos de La Vicky, 3c al sur, Altamira, Managua', 'Importador directo de saldos y testers de diseñadores europeos. Precios competitivos para mayoreo.', 'uploads/proveedores/prov_6a1207dfb81d9.png', 1),
 (4, 'Al-Andalus Perfumes S.A.', 'Yasser Hammad', '+505 8555-0192', 'pedidos@alandalus.com.ni', 'Km 4.5 Carretera Masaya, Edificio Invercasa, Torre de las Américas, Managua', 'Distribuidor exclusivo de casas árabes premium como Afnan, Al Haramain y Rasasi', 'uploads/proveedores/prov_6a12082191e03.png', 1),
 (5, 'Distribuidora Comercial El Mayoreo', 'Marlon Fonseca', '+505 2244-1122', 'mfonseca@elmayoreo.com.ni', 'Mercado Oriental, Callejón de los Perfumes, Módulo 45, Managua', 'Proveedor local de alta rotación. Excelente para fragancias comerciales económicas y estuches de regalo.', NULL, 1),
-(6, 'Fragrance Hub Miami (Importaciones)', 'Christian Santos', '+1 (305) 555-0143', 'csantos@fragrancehub.com', '7200 NW 25th St, Miami, FL 33122 (Entregas en bodega de carga Managua)', 'Proveedor internacional. Se le compra directamente en EEUU y se consolidan los lotes mediante agencia de envíos.', NULL, 1),
+(6, 'Fragrance Hub Miami (Importaciones)', 'Christian Santos', '+1 (305) 555-0143', 'csantos@fragrancehub.com', '7200 NW 25th St, Miami, FL 33122 (Entregas en bodega de carga Managua)', 'Proveedor internacional. Se le compra directamente en EEUU y se consolidan los lotes mediante agencia de envíos.', NULL, 0),
 (7, 'LUMINA - Stock Inicial', 'Sistema LUMINA', 'N/A', 'sistema@lumina.com', 'Oficina Central, Managua', 'Proveedor Comodín Interno. Creado para cargar los perfumes que ya estaban en físico antes de iniciar el software, muestras gratis o regalos sin proveedor directo.', 'uploads/proveedores/prov_6a1208be3ffc0.png', 1),
-(8, 'Prestige Brands Nicaragua', 'Alejandro Argüello', '+505 2255-4321', 'aarguello@prestige.com.ni', 'Plaza Fontana, Módulo 7, Villa Fontana, Managua', 'Distribuidor autorizado directo de grandes corporaciones de lujo (L\'Oréal, Coty). Ideal para marcas como Giorgio Armani, Yves Saint Laurent y Ralph Lauren.', NULL, 1);
+(8, 'Prestige Brands Nicaragua', 'Alejandro Argüello', '+505 2255-4321', 'aarguello@prestige.com.ni', 'Plaza Fontana, Módulo 7, Villa Fontana, Managua', 'Distribuidor autorizado directo de grandes corporaciones de lujo (L\'Oréal, Coty). Ideal para marcas como Giorgio Armani, Yves Saint Laurent y Ralph Lauren.', NULL, 1),
+(9, 'Prueba', 'Prueba1', '561465465', 'prueba_1@gmail.com', 'Prueba', 'Prueba', NULL, 1),
+(10, 'prueba 2', 'Prueba2', '9874568561', 'prueba_2@gmail.com', 'Prueba_2', 'Prueba_2', NULL, 1),
+(11, 'prueba 3', 'Prueba3', '9874568561', 'prueba_2@gmail.com', 'Prueba3', 'prueba3', NULL, 1),
+(12, 'prueba 4', 'Prueba4', '9874568561', 'prueba_4@gmail.com', 'Prueba4', 'Prueba4', 'uploads/proveedores/prov_6a2353be5de7b.webp', 0),
+(13, 'prueba_5', 'Prueba5', '98745645', 'prueba_5@gmail.com', 'Prueba 5', 'Pueba 5', 'uploads/proveedores/prov_6a2731d0c2fec.avif', 1);
 
 -- --------------------------------------------------------
 
@@ -359,15 +420,25 @@ CREATE TABLE `usuarios` (
   `email` varchar(100) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
   `rol_id` int(11) DEFAULT NULL,
-  `foto_url` varchar(500) DEFAULT NULL
+  `foto_url` varchar(500) DEFAULT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `usuarios`
 --
 
-INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `foto_url`) VALUES
-(1, 'Enmanuel Serrano', 'mcdavo1309@gmail.com', 'Ramos13', 1, NULL);
+INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `foto_url`, `activo`) VALUES
+(1, 'Enmanuel Serrano', 'mcdavo1309@gmail.com', '$2y$10$qWE2Ky6wyn33O57vjdM/YeHBKYOSfPew1xG1hFPI2XBkAhuyUjX0i', 1, 'uploads/usuarios/usuario_6a2c95207a6b1.jfif', 1),
+(2, 'Derek Jamenson Somoza Chavarria', 'DerekSomoza@hotmil.com', '$2y$10$8r2HrXKwbpPYkGIXq5CY8.HThEOJKritkp7T/zuk1XRXI/02fGbXK', 2, 'uploads/usuarios/usuario_6a2c7ea081573.jfif', 1),
+(3, 'Prueba Usuario', 'pruebausuario@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, 'uploads/usuarios/usuario_6a2c96dc6ccfe.jfif', 1),
+(4, 'prueba 2', 'pruebausuario3@gmail.com', '', 2, NULL, 1),
+(5, 'preuba 4', 'pruebausuario4@gmail.com', '', 2, NULL, 1),
+(9, 'prueba 2', 'pruebausuario2@gmail.com', '', 2, NULL, 1),
+(13, 'prueba 2', 'pruebausuario2jh@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1),
+(14, 'preuba 4', 'pruebausuario4gg@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 0),
+(15, 'prueba 3', 'pruebausuario3a@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 0),
+(16, 'preuba 4', 'pruebausuario5c@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1);
 
 -- --------------------------------------------------------
 
@@ -504,13 +575,13 @@ ALTER TABLE `ventas`
 -- AUTO_INCREMENT de la tabla `auditoria_cambios`
 --
 ALTER TABLE `auditoria_cambios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=32;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=79;
 
 --
 -- AUTO_INCREMENT de la tabla `categorias`
 --
 ALTER TABLE `categorias`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT de la tabla `compras`
@@ -546,7 +617,7 @@ ALTER TABLE `movimientos_productos`
 -- AUTO_INCREMENT de la tabla `productos`
 --
 ALTER TABLE `productos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 
 --
 -- AUTO_INCREMENT de la tabla `producto_promocion`
@@ -564,7 +635,7 @@ ALTER TABLE `promociones`
 -- AUTO_INCREMENT de la tabla `proveedores`
 --
 ALTER TABLE `proveedores`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
 
 --
 -- AUTO_INCREMENT de la tabla `roles`
@@ -576,7 +647,7 @@ ALTER TABLE `roles`
 -- AUTO_INCREMENT de la tabla `usuarios`
 --
 ALTER TABLE `usuarios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT de la tabla `ventas`
