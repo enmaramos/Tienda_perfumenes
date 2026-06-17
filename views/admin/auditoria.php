@@ -179,22 +179,38 @@ $totalPaginas =
 
                 </h3>
 
-                <div class="relative w-full md:w-72">
+                <!-- Grupo Buscar + Exportar -->
+                <div class="flex items-center gap-4">
 
-                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+                    <!-- Buscador -->
+                    <div class="relative w-72">
 
-                        search
+                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+                            search
+                        </span>
 
-                    </span>
+                        <input
+                            id="buscador-auditoria"
+                            type="text"
+                            placeholder="Buscar tabla, campo o usuario..."
+                            class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-full border shadow-inner">
 
-                    <input
-                        id="buscador-auditoria"
-                        type="text"
-                        placeholder="Buscar tabla, campo o usuario..."
-                        class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-full border shadow-inner">
+                    </div>
+
+                    <!-- Botón Exportar -->
+                    <button
+                        id="btn-exportar-auditoria"
+                        class="flex items-center gap-2 bg-primary text-white px-5 py-2 rounded-full shadow-lg shadow-primary/20 hover:scale-105 transition">
+
+                        <span class="material-symbols-outlined text-sm">
+                            download
+                        </span>
+
+                        Exportar
+
+                    </button>
 
                 </div>
-
             </div>
 
             <!-- CONTROLES PAGINACIÓN -->
@@ -358,7 +374,16 @@ $totalPaginas =
 
                             <?php while ($cambio = $resultado->fetch_assoc()) : ?>
 
-                                <tr class="hover:bg-rose-50/20 transition-colors">
+                                <tr
+                                    class="hover:bg-rose-50/20 cursor-pointer"
+
+                                    data-tabla="<?= htmlspecialchars($cambio['tabla_afectada']) ?>"
+                                    data-elemento="<?= htmlspecialchars($cambio['elemento']) ?>"
+                                    data-campo="<?= htmlspecialchars($cambio['campo_modificado']) ?>"
+                                    data-anterior="<?= htmlspecialchars($cambio['valor_anterior']) ?>"
+                                    data-nuevo="<?= htmlspecialchars($cambio['valor_nuevo']) ?>"
+                                    data-usuario="<?= htmlspecialchars($cambio['usuario']) ?>"
+                                    data-fecha="<?= date('d/m/Y H:i', strtotime($cambio['fecha'])) ?>">
 
                                     <!-- MODULO AFECTADO -->
                                     <td class="py-4 px-6">
@@ -529,9 +554,173 @@ $totalPaginas =
 
 </main>
 
+<!-- MODAL VER AUDITORÍA -->
+<div
+    id="modal-ver-auditoria"
+    class="hidden fixed inset-0 z-[999] items-center justify-center">
+
+    <!-- Fondo -->
+    <div
+        id="cerrar-modal-auditoria-fondo"
+        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
+    </div>
+
+    <main
+        class="relative z-20 flex flex-col bg-surface-bright rounded-[28px]
+        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
+        w-[92%] max-w-[700px] max-h-[90vh] overflow-hidden animate-slide-up">
+
+        <!-- Header -->
+        <div class="relative h-44">
+
+            <img
+                class="w-full h-full object-cover"
+                src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200">
+
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
 
 
 
+            <!-- Cerrar -->
+            <button
+                id="cerrar-modal-ver-auditoria"
+                class="absolute top-4 right-4 flex items-center justify-center
+                w-10 h-10 rounded-full bg-surface-bright/80 hover:bg-surface-bright">
+
+                <span class="material-symbols-outlined">
+
+                    close
+
+                </span>
+
+            </button>
+
+        </div>
+
+        <!-- Contenido -->
+        <div class="flex-1 overflow-y-auto pt-16 px-8 pb-8">
+
+            <!-- Grid de información -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                <!-- Módulo -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
+                        Módulo afectado
+                    </label>
+
+                    <div
+                        id="ver-tabla"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+                    </div>
+                </div>
+
+                <!-- Elemento -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
+                        Elemento modificado
+                    </label>
+
+                    <div
+                        id="ver-elemento"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+                    </div>
+                </div>
+
+                <!-- Campo -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
+                        Campo modificado
+                    </label>
+
+                    <div
+                        id="ver-campo"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+                    </div>
+                </div>
+
+                <!-- Usuario -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
+                        Usuario responsable
+                    </label>
+
+                    <div
+                        id="ver-usuario"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+                    </div>
+                </div>
+
+                <!-- Fecha -->
+                <div class="md:col-span-2">
+                    <label class="text-sm font-medium text-on-surface-variant">
+                        Fecha y hora
+                    </label>
+
+                    <div
+                        id="ver-fecha"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Valores -->
+            <div class="space-y-6 mt-8">
+
+                <!-- Valor anterior -->
+                <div>
+
+                    <label class="text-sm font-medium text-red-600">
+                        Valor anterior
+                    </label>
+
+                    <div
+                        id="ver-anterior"
+                        class="mt-2 bg-red-50 border border-red-100 rounded-2xl p-5 min-h-[140px] break-words whitespace-pre-wrap overflow-y-auto">
+
+                    </div>
+
+                </div>
+
+                <!-- Valor nuevo -->
+                <div>
+
+                    <label class="text-sm font-medium text-green-600">
+                        Valor nuevo
+                    </label>
+
+                    <div
+                        id="ver-nuevo"
+                        class="mt-2 bg-green-50 border border-green-100 rounded-2xl p-5 min-h-[140px] break-words whitespace-pre-wrap overflow-y-auto">
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div
+            class="border-t border-outline-variant/20 p-6 bg-surface-bright">
+
+            <button
+                class="cerrar-modal-auditoria w-full py-4 rounded-xl
+                bg-primary text-white">
+
+                Cerrar
+
+            </button>
+
+        </div>
+
+    </main>
+
+</div>
+
+<script src="../../assets/js/auditoria.js"></script>
 
 
 <?php include 'includes/footer.php'; ?>
