@@ -137,10 +137,42 @@ $totalPaginas =
 
 ?>
 
+
+<?php
+/* ==========================================
+   OBTENER LOS USUARIO DE LA TABLA DE AUDITORIA 
+========================================== */
+
+$sqlUsuarios = "
+    SELECT DISTINCT
+        u.id,
+        u.nombre
+    FROM auditoria_cambios ac
+    INNER JOIN usuarios u
+        ON ac.usuario_id = u.id
+    ORDER BY u.nombre ASC
+";
+
+$resultadoUsuarios =
+    $conn->query(
+        $sqlUsuarios
+    );
+
+$usuarios = [];
+
+while (
+    $fila =
+    $resultadoUsuarios->fetch_assoc()
+) {
+
+    $usuarios[] = $fila;
+}
+?>
+
 <!-- Main Content -->
 <main class="pt-24 px-6 pb-12 min-h-screen">
 
-    <div class="max-w-7xl mx-auto">
+    <div class="w-full px-6">
 
         <!-- Header -->
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
@@ -171,7 +203,8 @@ $totalPaginas =
         <div class="rounded-2xl glass-card border border-stone-200/50 overflow-hidden shadow-xl shadow-rose-100/10">
 
             <!-- Header Tabla -->
-            <div class="p-6 border-b border-stone-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-white/40">
+            <div
+                class="p-6 border-b border-stone-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-white/40">
 
                 <h3 class="font-title-sm text-title-sm text-primary">
 
@@ -185,7 +218,8 @@ $totalPaginas =
                     <!-- Buscador -->
                     <div class="relative w-72">
 
-                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+                        <span
+                            class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
                             search
                         </span>
 
@@ -448,7 +482,7 @@ $totalPaginas =
                                     <!-- USUARIO -->
                                     <td class="py-4 px-6">
 
-                                        <?= htmlspecialchars($cambio['usuario'] ?? 'Sistema') ?>
+                                        <?= htmlspecialchars($cambio['usuario'] ?? '') ?>
 
                                     </td>
 
@@ -713,6 +747,189 @@ $totalPaginas =
                 Cerrar
 
             </button>
+
+        </div>
+
+    </main>
+
+</div>
+
+
+<!-- MODAL FILTROS AUDITORÍA -->
+<div
+    id="modal-filtros-auditoria"
+    class="hidden fixed inset-0 z-[999] items-center justify-center">
+
+    <!-- Fondo -->
+    <div
+        id="cerrar-filtros-auditoria-fondo"
+        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
+    </div>
+
+    <main
+        class="relative z-20 flex flex-col bg-surface-bright rounded-[28px]
+        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
+        w-[92%] max-w-[650px] overflow-hidden animate-slide-up">
+
+        <!-- HEADER -->
+        <div class="relative h-40">
+
+            <img
+                class="w-full h-full object-cover"
+                src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=1200">
+
+            <div
+                class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright">
+            </div>
+
+            <button
+                id="cerrar-modal-filtros-auditoria"
+                class="absolute top-4 right-4 flex justify-center items-center
+                bg-surface-bright/80 hover:bg-surface-bright rounded-full w-10 h-10">
+
+                <span class="material-symbols-outlined">
+                    close
+                </span>
+
+            </button>
+
+        </div>
+
+        <!-- CONTENIDO -->
+        <div class="flex-1 px-8 pt-8 pb-8">
+
+            <h3
+                class="mb-6 font-semibold text-primary text-2xl text-center">
+
+                Exportar Auditoría
+
+            </h3>
+
+            <div class="space-y-5">
+
+                <!-- FECHAS -->
+                <div>
+
+                    <label
+                        class="block mb-2 font-medium text-on-surface-variant text-sm">
+
+                        Rango de fechas
+
+                    </label>
+
+                    <div class="gap-4 grid grid-cols-2">
+
+                        <input
+                            type="date"
+                            id="fecha-desde"
+                            class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
+
+                        <input
+                            type="date"
+                            id="fecha-hasta"
+                            class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
+
+                    </div>
+
+                </div>
+
+                <!-- MODULO -->
+                <div>
+
+                    <label
+                        class="block mb-2 font-medium text-on-surface-variant text-sm">
+
+                        Módulo afectado
+
+                    </label>
+
+                    <select
+                        id="filtro-tabla"
+                        class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
+
+                        <option value="">
+                            Todos los módulos
+                        </option>
+
+                        <option value="usuarios">
+                            Usuarios
+                        </option>
+
+                        <option value="productos">
+                            Productos
+                        </option>
+
+                        <option value="categorias">
+                            Categorías
+                        </option>
+
+                        <option value="proveedores">
+                            Proveedores
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <!-- USUARIO -->
+                <div>
+
+                    <label
+                        class="block mb-2 font-medium text-on-surface-variant text-sm">
+
+                        Usuario responsable
+
+                    </label>
+
+                    <select
+                        id="filtro-usuario"
+                        class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
+
+                        <option value="">
+                            Todos los usuarios
+                        </option>
+
+                        <?php foreach ($usuarios as $usuario): ?>
+
+                            <option value="<?= $usuario['id'] ?>">
+
+                                <?= htmlspecialchars($usuario['nombre']) ?>
+
+                            </option>
+
+                        <?php endforeach; ?>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- FOOTER -->
+        <div
+            class="bg-surface-bright p-6 border-t border-outline-variant/20">
+
+            <div class="flex gap-3">
+
+                <button
+                    id="cancelar-filtros-auditoria"
+                    class="flex-1 py-3 border border-outline-variant rounded-xl">
+
+                    Cancelar
+
+                </button>
+
+                <button
+                    id="exportar-auditoria"
+                    class="flex-1 bg-primary py-3 rounded-xl text-white">
+
+                    Exportar Excel
+
+                </button>
+
+            </div>
 
         </div>
 
