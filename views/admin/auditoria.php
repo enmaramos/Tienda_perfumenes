@@ -213,10 +213,10 @@ while (
                 </h3>
 
                 <!-- Grupo Buscar + Exportar -->
-                <div class="flex items-center gap-4">
+                <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3">
 
                     <!-- Buscador -->
-                    <div class="relative w-72">
+                    <div class="relative w-full md:w-72">
 
                         <span
                             class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
@@ -234,7 +234,7 @@ while (
                     <!-- Botón Exportar -->
                     <button
                         id="btn-exportar-auditoria"
-                        class="flex items-center gap-2 bg-primary text-white px-5 py-2 rounded-full shadow-lg shadow-primary/20 hover:scale-105 transition">
+                        class="flex items-center justify-center gap-2 bg-primary text-white px-5 py-2 rounded-full shadow-lg shadow-primary/20 hover:scale-105 transition">
 
                         <span class="material-symbols-outlined text-sm">
                             download

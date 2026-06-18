@@ -185,14 +185,15 @@ $resultado =
 
 <!-- Main Content -->
 <main class="pt-24 px-6 pb-12 min-h-screen">
-    <div class="max-w-7xl mx-auto">
+    <div class="w-full px-6">
         <!-- Header Section -->
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
             <div>
                 <h1 class="text-3xl font-bold text-primary mb-2 whitespace-nowrap">
                     Control de Inventario
                 </h1>
-                <p class="font-body-md text-on-surface-variant">Gestiona tu colección de fragancias de lujo y los niveles de stock.</p>
+                <p class="font-body-md text-on-surface-variant">Gestiona tu colección de fragancias de lujo y los
+                    niveles de stock.</p>
             </div>
             <button
                 onclick="abrirModalAgregar()"
@@ -210,61 +211,17 @@ $resultado =
         <!-- Bento Grid Layout -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
-            <!-- CATEGORÍAS -->
-            <div class="lg:col-span-12 p-6 rounded-xl bg-secondary-container/20 border border-secondary/10 shadow-sm">
-
-                <div class="flex items-center justify-between mb-4">
-
-                    <span class="font-label-caps text-label-caps text-on-secondary-container">
-                        Categorías
-                    </span>
-
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-
-                    <!-- BOTÓN TODO -->
-                    <a href="inventario.php"
-                        class="px-3 py-1 rounded-full text-xs font-medium transition-all
-                <?= empty($filtro_categoria)
-                    ? 'bg-primary text-white'
-                    : 'bg-white text-secondary hover:bg-primary hover:text-white'
-                ?>">
-
-                        Todo
-
-                    </a>
-
-                    <!-- CATEGORÍAS -->
-                    <?php while ($categoria = $resultado_categorias->fetch_assoc()) : ?>
-
-                        <a
-                            href="inventario.php?categoria=<?= urlencode($categoria['nombre']) ?>"
-                            class="px-3 py-1 rounded-full text-xs font-medium transition-all
-                    <?= ($filtro_categoria == $categoria['nombre'])
-                            ? 'bg-primary text-white'
-                            : 'bg-white text-secondary hover:bg-primary hover:text-white'
-                    ?>">
-
-                            <?= $categoria['nombre'] ?>
-
-                        </a>
-
-                    <?php endwhile; ?>
-
-                </div>
-
-            </div>
 
 
 
             <!-- Product Table Container -->
             <div class="lg:col-span-12">
 
-                <div class="rounded-2xl glass-card border border-stone-200/50 overflow-hidden shadow-xl shadow-rose-100/10">
+                <div
+                    class="rounded-2xl glass-card border border-stone-200/50 overflow-hidden shadow-xl shadow-rose-100/10">
 
-                    <!-- HEADER -->
-                    <div class="p-6 border-b border-stone-100 flex justify-between items-center bg-white/40">
+                    <div
+                        class="p-6 border-b border-stone-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-white/40">
 
                         <h3 class="font-title-sm text-title-sm text-primary">
 
@@ -272,25 +229,77 @@ $resultado =
 
                         </h3>
 
-                        <div class="relative ml-4 md:ml-0 w-[220px] md:w-64">
+                        <!-- Grupo Buscar + Filtros -->
+                        <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3 w-full md:w-auto">
 
-                            <input
-                                type="hidden"
-                                id="categoria"
-                                value="<?= $_GET['categoria'] ?? '' ?>">
+                            <!-- Buscador -->
+                            <div class="relative w-full md:w-72">
 
-                            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
-                                search
-                            </span>
+                                <input
+                                    type="hidden"
+                                    id="categoria"
+                                    value="<?= $_GET['categoria'] ?? '' ?>">
 
-                            <input
-                                id="buscador"
-                                class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-full border-0 shadow-inner"
-                                placeholder="Buscar producto o SKU..."
-                                type="text" />
+                                <span
+                                    class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
+
+                                    search
+
+                                </span>
+
+                                <input
+                                    id="buscador"
+                                    type="text"
+                                    placeholder="Buscar producto o SKU..."
+                                    class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-full border shadow-inner">
+
+                            </div>
+
+                            <!-- Botón Filtros -->
+                            <div class="relative w-full md:w-auto">
+
+                                <button
+                                    id="btn-filtros-categorias"
+                                    class="w-full md:w-auto flex items-center justify-center gap-2 bg-secondary-container px-5 py-2 rounded-full shadow-lg hover:scale-105 transition">
+
+                                    <span class="material-symbols-outlined text-sm">
+                                        filter_list
+                                    </span>
+
+                                    Categorías
+
+                                </button>
+
+                                <!-- Dropdown -->
+                                <div
+                                    id="menu-categorias"
+                                    class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-stone-200 z-50">
+
+                                    <a
+                                        href="inventario.php"
+                                        class="block px-4 py-3 hover:bg-stone-100">
+
+                                        Todas las categorías
+
+                                    </a>
+
+                                    <?php while ($categoria = $resultado_categorias->fetch_assoc()) : ?>
+
+                                        <a
+                                            href="inventario.php?categoria=<?= urlencode($categoria['nombre']) ?>"
+                                            class="block px-4 py-3 hover:bg-stone-100">
+
+                                            <?= htmlspecialchars($categoria['nombre']) ?>
+
+                                        </a>
+
+                                    <?php endwhile; ?>
+
+                                </div>
+
+                            </div>
 
                         </div>
-
                     </div>
 
 
@@ -364,27 +373,33 @@ $resultado =
 
                                 <tr>
 
-                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                    <th
+                                        class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
                                         Product
                                     </th>
 
-                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                    <th
+                                        class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
                                         SKU
                                     </th>
 
-                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                    <th
+                                        class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
                                         Category
                                     </th>
 
-                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                    <th
+                                        class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
                                         Stock
                                     </th>
 
-                                    <th class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                    <th
+                                        class="text-left py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
                                         Price
                                     </th>
 
-                                    <th class="text-right py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
+                                    <th
+                                        class="text-right py-4 px-6 font-label-caps text-label-caps text-on-surface-variant">
                                         Actions
                                     </th>
 
@@ -473,7 +488,8 @@ $resultado =
                                         <!-- CATEGORÍA -->
                                         <td class="py-4 px-6">
 
-                                            <span class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
+                                            <span
+                                                class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
 
                                                 <?= $producto['categoria'] ?? 'Sin categoría' ?>
 
