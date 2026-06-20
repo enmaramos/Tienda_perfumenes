@@ -875,7 +875,6 @@ if (
 |--------------------------------------------------------------------------
 */
 
-
 $buscar = $_GET['buscar'] ?? '';
 
 $sql = "SELECT 
@@ -886,6 +885,7 @@ $sql = "SELECT
             productos.precio_venta,
             productos.stock_actual,
             productos.stock_minimo,
+            productos.stock_maximo,
             productos.imagen_url,
             productos.activo,
             categorias.nombre AS categoria
@@ -913,128 +913,128 @@ while ($producto = $resultado->fetch_assoc()) :
 
 ?>
 
-    <tr class="hover:bg-rose-50/20 transition-colors">
+<tr
+    class="fila-producto hover:bg-rose-50/20 transition-colors cursor-pointer"
 
-        <!-- PRODUCTO -->
-        <td class="py-4 px-6">
+    onclick="abrirModalVer(this)"
 
-            <div class="flex items-center gap-3">
+    data-imagen="<?= $imagen ?>"
+    data-nombre="<?= htmlspecialchars($producto['nombre']) ?>"
+    data-sku="<?= htmlspecialchars($producto['sku']) ?>"
+    data-precio="<?= number_format($producto['precio_venta'], 2) ?>"
+    data-categoria="<?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>"
+    data-stock="<?= $producto['stock_actual'] ?>"
+    data-stock-minimo="<?= $producto['stock_minimo'] ?>"
+    data-stock-maximo="<?= $producto['stock_maximo'] ?>"
+    data-estado="<?= $producto['activo'] == 1 ? 'Activo' : 'Inactivo' ?>"
+    data-descripcion="<?= htmlspecialchars($producto['descripcion']) ?>"
+>
 
-                <div class="w-20 h-20 rounded-lg overflow-hidden bg-tertiary-container/30">
+    <!-- PRODUCTO -->
+    <td class="py-4 px-6">
+        <div class="flex items-center gap-3">
 
-                    <img
-                        src="<?= $imagen ?>"
-                        class="w-full h-full object-cover"
-                        alt="<?= $producto['nombre'] ?>" />
-
-                </div>
-
-                <div>
-
-                    <div class="font-medium text-primary">
-                        <?= $producto['nombre'] ?>
-                    </div>
-
-                    <div class="text-xs text-on-surface-variant">
-                        <?= $producto['descripcion'] ?>
-                    </div>
-
-                </div>
-
+            <div class="w-20 h-20 rounded-lg overflow-hidden bg-tertiary-container/30">
+                <img
+                    src="<?= $imagen ?>"
+                    class="w-full h-full object-cover"
+                    alt="<?= htmlspecialchars($producto['nombre']) ?>" />
             </div>
 
-        </td>
+            <div>
+                <div class="font-medium text-primary">
+                    <?= htmlspecialchars($producto['nombre']) ?>
+                </div>
 
-        <!-- SKU -->
-        <td class="py-4 px-6">
-            <?= $producto['sku'] ?>
-        </td>
+                <div class="text-xs text-on-surface-variant">
+                    <?= htmlspecialchars($producto['descripcion']) ?>
+                </div>
+            </div>
 
-        <!-- CATEGORÍA -->
-        <td class="py-4 px-6">
+        </div>
+    </td>
 
-            <span class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
-                <?= $producto['categoria'] ?? 'Sin categoría' ?>
-            </span>
+    <!-- SKU -->
+    <td class="py-4 px-6">
+        <?= htmlspecialchars($producto['sku']) ?>
+    </td>
 
-        </td>
+    <!-- CATEGORÍA -->
+    <td class="py-4 px-6">
+        <span class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
+            <?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>
+        </span>
+    </td>
 
-        <!-- STOCK -->
-        <td class="py-4 px-6">
-            <?= $producto['stock_actual'] ?>
-        </td>
+    <!-- STOCK -->
+    <td class="py-4 px-6">
+        <?= $producto['stock_actual'] ?>
+    </td>
 
-        <!-- PRECIO -->
-        <td class="py-4 px-6">
-            $<?= number_format($producto['precio_venta'], 2) ?>
-        </td>
+    <!-- PRECIO -->
+    <td class="py-4 px-6">
+        $<?= number_format($producto['precio_venta'], 2) ?>
+    </td>
 
-        <!-- ACCIONES -->
-        <td class="py-4 px-6">
+    <!-- ACCIONES -->
+    <td class="py-4 px-6">
 
-            <div class="flex items-center justify-end gap-2">
+        <div class="flex items-center justify-end gap-2">
 
-                <!-- EDITAR -->
+            <!-- EDITAR -->
+            <button
+                type="button"
+                onclick="event.stopPropagation(); abrirModalEditar(<?= $producto['id'] ?>)"
+                class="text-secondary hover:text-primary transition-colors">
+
+                <span class="material-symbols-outlined text-xl">
+                    edit_note
+                </span>
+
+            </button>
+
+            <?php if ((int)$producto['activo'] === 1): ?>
+
+                <!-- DAR DE BAJA -->
                 <button
-                    type="button"
-                    onclick="abrirModalEditar(<?= $producto['id'] ?>)"
-                    class="text-secondary hover:text-primary transition-colors">
+                    onclick="event.stopPropagation(); cambiarEstadoProducto(
+                        <?= $producto['id'] ?>,
+                        '<?= addslashes($producto['nombre']) ?>',
+                        <?= $producto['stock_actual'] ?>,
+                        0
+                    )"
+                    class="text-red-400 hover:text-red-600 transition-colors">
 
                     <span class="material-symbols-outlined text-xl">
-
-                        edit_note
-
+                        delete
                     </span>
 
                 </button>
 
+            <?php else: ?>
 
-                <?php if ((int)$producto['activo'] === 1): ?>
+                <!-- ACTIVAR -->
+                <button
+                    onclick="event.stopPropagation(); cambiarEstadoProducto(
+                        <?= $producto['id'] ?>,
+                        '<?= addslashes($producto['nombre']) ?>',
+                        <?= $producto['stock_actual'] ?>,
+                        1
+                    )"
+                    class="text-green-500 hover:text-green-700 transition-colors">
 
-                    <!-- DAR DE BAJA -->
-                    <button
-                        onclick="cambiarEstadoProducto(
-                    <?= $producto['id'] ?>,
-                    '<?= addslashes($producto['nombre']) ?>',
-                    <?= $producto['stock_actual'] ?>,
-                    0
-                )"
-                        class="text-red-400 hover:text-red-600 transition-colors">
+                    <span class="material-symbols-outlined text-xl">
+                        restore_from_trash
+                    </span>
 
-                        <span class="material-symbols-outlined text-xl">
+                </button>
 
-                            delete
+            <?php endif; ?>
 
-                        </span>
+        </div>
 
-                    </button>
+    </td>
 
-                <?php else: ?>
-
-                    <!-- ACTIVAR -->
-                    <button
-                        onclick="cambiarEstadoProducto(
-                    <?= $producto['id'] ?>,
-                    '<?= addslashes($producto['nombre']) ?>',
-                    <?= $producto['stock_actual'] ?>,
-                    1
-                )"
-                        class="text-green-500 hover:text-green-700 transition-colors">
-
-                        <span class="material-symbols-outlined text-xl">
-
-                            restore_from_trash
-
-                        </span>
-
-                    </button>
-
-                <?php endif; ?>
-
-            </div>
-
-        </td>
-
-    </tr>
+</tr>
 
 <?php endwhile; ?>
