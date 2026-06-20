@@ -120,7 +120,7 @@ switch ($accion) {
         $tabla = "categorias";
 
         $campo =
-            "ingreso de nueva categoria";
+            "Ingreso de nueva categoria";
 
         $valorAnterior = "";
 
@@ -238,7 +238,9 @@ switch ($accion) {
             exit;
         }
 
-        // Actualizar categoría
+        // =====================================================
+        // ACTUALIZAR CATEGORIA
+        // =====================================================
         $stmt =
             $conn->prepare(
                 "UPDATE categorias
@@ -276,7 +278,7 @@ switch ($accion) {
 
         if ($categoriaActual["nombre"] != $nombre) {
 
-            $camposModificados[] = "nombre";
+            $camposModificados[] = "Nombre";
 
             $valoresAnteriores[] =
                 $categoriaActual["nombre"];
@@ -288,7 +290,7 @@ switch ($accion) {
         if ($categoriaActual["descripcion"] != $descripcion) {
 
             $camposModificados[] =
-                "descripcion";
+                "Descripcion";
 
             $valoresAnteriores[] =
                 $categoriaActual["descripcion"];
@@ -303,7 +305,7 @@ switch ($accion) {
 
             $campoModificado =
                 implode(
-                    ", ",
+                    " | ",
                     $camposModificados
                 );
 
@@ -356,8 +358,13 @@ switch ($accion) {
 
         exit;
 
+
         break;
 
+
+    // =====================================================
+    // CAMBIAR ESTADO DE CATEGORIA
+    // =====================================================
     case 'cambiar_estado':
 
         $id = (int)($_POST["id"] ?? 0);
@@ -417,17 +424,23 @@ switch ($accion) {
 
         $stmt->close();
 
+        // ===================================
         // AUDITORÍA
+        // ===================================
 
         $tabla = "categorias";
 
         $campo = "Estado";
 
         $valorAnterior =
-            (string)$estadoAnterior;
+            $estadoAnterior == 1
+            ? "Activo"
+            : "Inactivo";
 
         $valorNuevo =
-            (string)$estadoNuevo;
+            $estadoNuevo == 1
+            ? "Activo"
+            : "Inactivo";
 
         $stmtAuditoria =
             $conn->prepare(
