@@ -270,17 +270,16 @@ CLICK FUERA
 ---------------------------------
 */
 
-document
-    .getElementById('modalEditar')
+document.getElementById('modalEditar')
     .addEventListener('click', function (e) {
 
-        if (e.target.id === 'modalEditar') {
-
+        // solo cerrar si clickeas el fondo directo
+        if (e.target === this) {
             closeModal();
-
         }
 
     });
+
 
 
 
@@ -1331,19 +1330,9 @@ CERRAR
 */
 
 function cerrarModalVer() {
-
-    const modal =
-        document.getElementById(
-            'modalVerProducto'
-        );
-
-    modal.classList.add(
-        'hidden'
-    );
-
-    modal.classList.remove(
-        'flex');
-
+    const modal = document.getElementById('modalVerProducto');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
 }
 
 
@@ -1353,26 +1342,7 @@ CLICK FUERA
 --------------------------
 */
 
-document
-    .getElementById(
-        'modalVerProducto'
-    )
-    .addEventListener(
-        'click',
-
-        function (e) {
-
-            if (
-                e.target.id
-                ===
-                'modalVerProducto'
-            ) {
-
-                cerrarModalVer();
-
-            }
-
-        }
-
-    );
-
+    document.getElementById('modalVerProducto')
+  .addEventListener('click', e => {
+      console.log('CLICK EN:', e.target);
+  });

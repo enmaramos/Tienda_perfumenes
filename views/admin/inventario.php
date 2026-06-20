@@ -364,6 +364,10 @@ $resultado =
 
 
 
+
+
+
+
                     <!-- TABLA -->
                     <div class="overflow-x-auto">
 
@@ -655,27 +659,35 @@ $resultado =
 <!-- Modal Ver Producto -->
 <div
     id="modalVerProducto"
-    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-3 md:p-4 transition-all duration-500">
+    class="hidden fixed inset-0 z-50 items-center justify-center">
 
+    <!-- Fondo -->
     <div
-        class="bg-surface-container-lowest
-        w-full max-w-xl
-        max-h-[90vh]
-        rounded-3xl
-        shadow-[0_20px_50px_rgba(123,84,85,0.15)]
-        flex flex-col
-        overflow-hidden">
+        
+        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
+    </div>
 
-        <!-- HEADER -->
-        <div class="px-5 py-4 flex justify-between items-center border-b border-rose-50">
+    <!-- CARD -->
+    <main
+        class="relative z-20 flex flex-col bg-surface-bright rounded-[28px]
+        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
+        w-[92%] max-w-xl max-h-[90vh] overflow-hidden animate-slide-up">
 
-            <h2 class="font-headline-sm text-primary">
-                Detalles del Producto
-            </h2>
+        <!-- HEADER CON IMAGEN -->
+        <div class="relative h-40">
 
+            <img
+                id="view_imagen"
+                src="https://via.placeholder.com/400"
+                class="w-full h-full object-cover">
+
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
+
+            <!-- Botón cerrar -->
             <button
                 onclick="cerrarModalVer()"
-                class="text-outline hover:text-primary p-1">
+                class="absolute top-3 right-3 flex items-center justify-center
+                w-10 h-10 rounded-full bg-surface-bright/80 hover:bg-surface-bright">
 
                 <span class="material-symbols-outlined">
                     close
@@ -686,140 +698,55 @@ $resultado =
         </div>
 
         <!-- BODY -->
-        <div class="flex-1 overflow-y-auto no-scrollbar p-5 space-y-5">
+        <div class="flex-1 overflow-y-auto px-6 pb-6 pt-6 space-y-5">
 
-            <!-- IMAGEN -->
-            <div>
-
-                <div
-                    class="w-[60%] md:w-[50%]
-                    h-36
-                    mx-auto
-                    rounded-2xl
-                    bg-tertiary-fixed
-                    overflow-hidden
-                    flex items-center justify-center">
-
-                    <img
-                        id="view_imagen"
-                        src="https://via.placeholder.com/400"
-                        class="max-w-full max-h-full object-contain p-1">
-
-                </div>
-
-            </div>
-
-            <!-- CAMPOS -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
-                <!-- NOMBRE -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Nombre
-                    </label>
-
-                    <div
-                        id="view_nombre"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Nombre</label>
+                    <div id="view_nombre" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- SKU -->
                 <div>
-                    <label class="text-sm text-outline">
-                        SKU
-                    </label>
-
-                    <div
-                        id="view_sku"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">SKU</label>
+                    <div id="view_sku" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- PRECIO -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Precio
-                    </label>
-
-                    <div
-                        id="view_precio"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Precio</label>
+                    <div id="view_precio" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- CATEGORIA -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Categoría
-                    </label>
-
-                    <div
-                        id="view_categoria"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Categoría</label>
+                    <div id="view_categoria" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- STOCK -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Stock Actual
-                    </label>
-
-                    <div
-                        id="view_stock"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Stock Actual</label>
+                    <div id="view_stock" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- STOCK MINIMO -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Stock Mínimo
-                    </label>
-
-                    <div
-                        id="view_stock_minimo"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Stock Mínimo</label>
+                    <div id="view_stock_minimo" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- STOCK MAXIMO -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Stock Máximo
-                    </label>
-
-                    <div
-                        id="view_stock_maximo"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Stock Máximo</label>
+                    <div id="view_stock_maximo" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- ESTADO -->
                 <div>
-                    <label class="text-sm text-outline">
-                        Estado
-                    </label>
-
-                    <div
-                        id="view_estado"
-                        class="mt-1 px-3 py-2 rounded-xl bg-stone-50 break-words">
-                    </div>
+                    <label class="text-sm text-on-surface-variant">Estado</label>
+                    <div id="view_estado" class="mt-2 bg-surface-container-low rounded-xl px-4 py-3"></div>
                 </div>
 
-                <!-- DESCRIPCION -->
                 <div class="md:col-span-2">
-
-                    <label class="text-sm text-outline">
-                        Descripción
-                    </label>
-
-                    <div
-                        id="view_descripcion"
-                        class="mt-1 px-3 py-3 rounded-xl bg-stone-50 min-h-[90px] break-words">
+                    <label class="text-sm text-on-surface-variant">Descripción</label>
+                    <div id="view_descripcion"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-4 min-h-[100px] break-words">
                     </div>
-
                 </div>
 
             </div>
@@ -827,11 +754,11 @@ $resultado =
         </div>
 
         <!-- FOOTER -->
-        <div class="px-5 py-4 flex justify-end border-t">
+        <div class="border-t border-outline-variant/20 p-5 bg-surface-bright">
 
             <button
                 onclick="cerrarModalVer()"
-                class="px-6 py-2 rounded-full bg-primary text-white">
+                class="w-full py-3 rounded-xl bg-primary text-white">
 
                 Cerrar
 
@@ -839,250 +766,193 @@ $resultado =
 
         </div>
 
-    </div>
+    </main>
 
 </div>
 
 <!-- Modal Agregar Producto -->
 <div
     id="modalAgregar"
-    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-3 md:p-4 transition-all duration-500">
+    class="hidden z-[999] fixed inset-0 justify-center items-center">
 
-    <div
-        class="bg-surface-container-lowest
-        w-full max-w-xl
-        max-h-[90vh]
-        rounded-3xl
-        shadow-[0_20px_50px_rgba(123,84,85,0.15)]
-        flex flex-col
-        overflow-hidden">
+    <!-- Fondo -->
+    <div class="absolute inset-0 bg-on-background/40 backdrop-blur-sm"></div>
 
-        <!-- Header -->
-        <div class="px-5 py-4 flex justify-between items-center border-b border-rose-50">
+    <main
+        class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[28px] w-[92%] max-w-[580px] max-h-[90vh] overflow-hidden animate-slide-up">
 
-            <h2 class="font-headline-sm text-primary">
-                Agregar Producto
-            </h2>
+        <!-- HEADER -->
+        <div class="relative w-full h-40 shrink-0">
 
+            <img
+                class="w-full h-full object-cover"
+                src="https://images.unsplash.com/photo-1615634260167-c8cdede054de?q=80&w=1200&auto=format&fit=crop">
+
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
+
+            <!-- BOTÓN CERRAR -->
             <button
                 onclick="closeModalAgregar()"
-                class="text-outline hover:text-primary p-1">
+                class="top-4 right-4 absolute flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-10 h-10 text-on-surface-variant active:scale-90 transition-all">
 
-                <span class="material-symbols-outlined">
-                    close
-                </span>
+                <span class="material-symbols-outlined">close</span>
 
             </button>
 
-        </div>
+            <!-- IMAGEN PRODUCTO -->
+            <div class="bottom-0 left-1/2 absolute -translate-x-1/2 translate-y-1/2">
 
-        <!-- Body -->
-        <div class="flex-1 overflow-y-auto no-scrollbar p-5 pt-4 space-y-5">
+                <label class="group cursor-pointer">
 
-            <!-- IMAGEN -->
-            <div class="relative group">
+                    <input
+                        id="add_input_imagen"
+                        type="file"
+                        accept="image/*"
+                        class="hidden">
 
-                <div
-                    class="w-[60%]
-                    md:w-[50%]
-                    h-32
-                    md:h-40
-                    mx-auto
-                    rounded-2xl
-                    bg-tertiary-fixed
-                    overflow-hidden
-                    flex
-                    items-center
-                    justify-center
-                    border-2
-                    border-dashed
-                    border-outline-variant/50">
-
-                    <img
-                        id="add_imagen"
-                        src="https://via.placeholder.com/400"
-                        class="max-w-full max-h-full object-contain p-1">
-
+                    <!-- CUADRO MÁS GRANDE -->
                     <div
-                        class="absolute inset-0
-                        bg-black/20
-                        opacity-0
-                        group-hover:opacity-100
-                        transition-opacity
-                        flex
-                        items-center
-                        justify-center">
+                        class="relative w-36 h-36 md:w-40 md:h-40 bg-surface-container-high shadow-lg border-4 border-surface-bright rounded-2xl overflow-hidden flex items-center justify-center group-hover:scale-105 transition">
 
-                        <label
-                            class="cursor-pointer
-                            bg-white/90
-                            px-4 py-2
-                            rounded-full
-                            flex
-                            items-center
-                            gap-2">
+                        <img
+                            id="add_imagen"
+                            src="https://via.placeholder.com/400"
+                            class="w-full h-full object-cover">
 
-                            <span class="material-symbols-outlined">
+                        <!-- OVERLAY -->
+                        <div
+                            class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-white text-sm">
+
+                            <span class="material-symbols-outlined text-3xl">
                                 photo_camera
                             </span>
 
-                            Subir Imagen
+                            <span class="mt-1 font-medium">
+                                Subir imagen
+                            </span>
 
-                            <input
-                                id="add_input_imagen"
-                                type="file"
-                                accept="image/*"
-                                class="hidden">
-
-                        </label>
+                        </div>
 
                     </div>
 
-                </div>
+                </label>
 
             </div>
+
+        </div>
+
+        <!-- CONTENIDO -->
+        <div class="flex-1 px-6 pt-20 pb-6 overflow-y-auto space-y-5">
 
             <!-- CAMPOS -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                 <!-- Nombre -->
                 <div>
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Nombre del Producto
                     </label>
 
                     <input
                         id="add_nombre"
                         type="text"
-                        class="w-full px-3 py-2 rounded-xl border">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
                 <!-- SKU -->
                 <div>
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         SKU
                     </label>
 
                     <input
                         id="add_sku"
                         type="text"
-                        class="w-full px-3 py-2 rounded-xl border">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
                 <!-- PRECIO -->
                 <div>
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Precio (USD)
                     </label>
 
-                    <div class="relative mt-1">
-
-                        <span
-                            class="absolute left-3 top-1/2 -translate-y-1/2 text-outline">
-
-                            $
-
-                        </span>
-
-                        <input
-                            id="add_precio"
-                            type="number"
-                            step="0.01"
-                            placeholder="0.00"
-                            class="w-full pl-7 pr-3 py-2 rounded-xl border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary-container bg-white">
-
-                    </div>
-
+                    <input
+                        id="add_precio"
+                        type="number"
+                        step="0.01"
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
                 <!-- CATEGORIA -->
                 <div>
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Categoría
                     </label>
 
-                    <?php
-                    $resultado_categorias->data_seek(0);
-                    ?>
+                    <?php $resultado_categorias->data_seek(0); ?>
 
                     <select
                         id="add_categoria"
-                        class="w-full px-3 py-2 rounded-xl border">
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
 
-                        <option value="">
-                            Seleccione categoría
-                        </option>
+                        <option value="">Seleccione categoría</option>
 
                         <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
-
                             <option value="<?= $cat['id'] ?>">
                                 <?= htmlspecialchars($cat['nombre']) ?>
                             </option>
-
                         <?php endwhile; ?>
 
                     </select>
-
                 </div>
 
-                <!-- STOCK MINIMO -->
+                <!-- STOCK MIN -->
                 <div>
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Stock mínimo
                     </label>
 
                     <input
                         id="add_stock_minimo"
                         type="number"
-                        class="w-full px-3 py-2 rounded-xl border">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
-                <!-- STOCK MAXIMO -->
+                <!-- STOCK MAX -->
                 <div>
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Stock máximo
                     </label>
 
                     <input
                         id="add_stock_maximo"
                         type="number"
-                        class="w-full px-3 py-2 rounded-xl border">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
                 <!-- DESCRIPCION -->
                 <div class="md:col-span-2">
-
-                    <label class="text-sm">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Descripción
                     </label>
 
                     <textarea
                         id="add_descripcion"
                         rows="3"
-                        class="w-full px-3 py-2 rounded-xl border resize-none"></textarea>
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30 resize-none"></textarea>
                 </div>
 
             </div>
 
         </div>
 
-        <!-- Footer -->
-        <div class="px-5 py-4 flex justify-end gap-3 border-t border-rose-50">
+        <!-- FOOTER -->
+        <div class="px-6 py-4 border-t border-outline-variant/20 flex gap-3">
 
             <button
                 onclick="closeModalAgregar()"
-                class="px-6 py-2 rounded-full border">
+                class="w-full py-3 rounded-xl bg-surface-container-high text-on-surface-variant">
 
                 Cancelar
 
@@ -1090,7 +960,7 @@ $resultado =
 
             <button
                 onclick="saveProducto()"
-                class="px-6 py-2 rounded-full bg-primary text-white">
+                class="w-full py-3 rounded-xl bg-primary text-white">
 
                 Guardar Producto
 
@@ -1098,255 +968,190 @@ $resultado =
 
         </div>
 
-    </div>
-
+    </main>
 </div>
 
 
 <!-- Modal Editar -->
 <div
     id="modalEditar"
-    class="fixed inset-0 bg-stone-900/10 backdrop-blur-md z-50 hidden items-center justify-center p-4 md:p-6 transition-all duration-500">
+    class="hidden z-[999] fixed inset-0 justify-center items-center">
 
-    <!-- Modal Content -->
-    <div
-        id="modalContainer"
-        class="bg-surface-container-lowest w-full max-w-2xl max-h-[795px] rounded-3xl shadow-[0_20px_50px_rgba(123,84,85,0.15)] flex flex-col overflow-hidden transform transition-transform duration-500 scale-95">
+    <!-- Fondo -->
+    <div class="absolute inset-0 bg-on-background/40 backdrop-blur-sm"></div>
 
-        <!-- Modal Header -->
-        <div class="px-8 py-6 flex justify-between items-center border-b border-rose-50">
-            <h2 class="font-headline-md text-headline-md text-primary">Editar Producto</h2>
+    <main
+        id="modalContainer "
+        class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[28px] w-[92%] max-w-[580px] max-h-[90vh] overflow-hidden animate-slide-up">
+
+        <!-- HEADER -->
+        <div class="relative w-full h-40 shrink-0">
+
+            <img
+                class="w-full h-full object-cover"
+                src="https://images.unsplash.com/photo-1615634260167-c8cdede054de?q=80&w=1200&auto=format&fit=crop">
+
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
+
+            <!-- BOTÓN CERRAR -->
             <button
-                class="text-outline hover:text-primary transition-colors p-2 rounded-full hover:bg-surface-container-high"
-                onclick="closeModal()">
+                onclick="closeModal()"
+                class="top-4 right-4 absolute flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-10 h-10 text-on-surface-variant active:scale-90 transition-all">
+
                 <span class="material-symbols-outlined">close</span>
+
             </button>
-        </div>
-        <!-- Modal Body (Scrollable) -->
-        <div class="flex-1 overflow-y-auto no-scrollbar p-8 pt-6 space-y-8">
 
-            <!-- ID DEL PRODUCTO -->
-            <input
-                id="edit_id"
-                type="hidden">
+            <!-- IMAGEN PRODUCTO -->
+            <div class="bottom-0 left-1/2 absolute -translate-x-1/2 translate-y-1/2">
 
-            <!-- Image Upload Section -->
-            <div class="relative group">
+                <label class="group cursor-pointer">
 
-                <div
-                    class="w-[75%]
-                            md:w-[65%]
-                            h-40
-                            md:h-52
-                            mx-auto
-                            rounded-2xl
-                            bg-tertiary-fixed
-                            overflow-hidden
-                            flex
-                            items-center
-                            justify-center
-                            border-2
-                            border-dashed
-                            border-outline-variant/50">
+                    <input
+                        id="edit_input_imagen"
+                        class="hidden"
+                        type="file"
+                        accept="image/*">
 
-                    <!-- IMAGEN -->
-                    <img
-                        id="edit_imagen"
-                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuAeCxiuYEfcBy6HktnfG5DDRmyfbfTUDlJq7hhe2UGvxnGhtc3smU_wqmt5hGDPxILQEfvqvkKpzpVs9BupKeDRXLN0q7h2_gZ3-tljIa-87i7lOkwky_dBj1O8Im9vSV23WLfeC73u-f7VHq8oFFbLvXeVKD2H7hJ4mbm6v_4SPP-r_3awMm_MVwNrypdKYOnX8FeH0M41siMOlKzkNaEdIowVCVztU1XBI81R-xhpqZt9nMj2-uMCPQfGGyHFellIZkq202RpPXj5"
-                        alt="Imagen del producto"
-                        class="max-w-full max-h-full object-contain p-2">
-
-                    <!-- BOTÓN -->
+                    <!-- CUADRO MÁS GRANDE -->
                     <div
-                        class="absolute
-                                inset-0
-                                bg-black/20
-                                opacity-0
-                                group-hover:opacity-100
-                                transition-opacity
-                                flex
-                                items-center
-                                justify-center">
+                        class="relative w-36 h-36 md:w-40 md:h-40 bg-surface-container-high shadow-lg border-4 border-surface-bright rounded-2xl overflow-hidden flex items-center justify-center group-hover:scale-105 transition">
 
-                        <label
-                            class="cursor-pointer
-                                    bg-white/90
-                                    px-5 py-2
-                                    rounded-full
-                                    text-primary
-                                    flex items-center gap-2
-                                    shadow-lg">
+                        <img
+                            id="edit_imagen"
+                            class="w-full h-full object-cover"
+                            src="https://via.placeholder.com/400">
 
-                            <span class="material-symbols-outlined">
+                        <!-- OVERLAY -->
+                        <div
+                            class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-white text-sm">
+
+                            <span class="material-symbols-outlined text-3xl">
                                 photo_camera
                             </span>
 
-                            Cambiar Imagen
+                            <span class="mt-1 font-medium">
+                                Cambiar imagen
+                            </span>
 
-                            <input
-                                id="edit_input_imagen"
-                                class="hidden"
-                                type="file"
-                                accept="image/*">
-
-                        </label>
+                        </div>
 
                     </div>
 
-                </div>
-
-                <p class="mt-2 text-center text-xs text-outline">
-                    Formato sugerido: 4:3 · Máx 5MB
-                </p>
+                </label>
 
             </div>
 
-            <!-- Form Fields -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        </div>
+
+        <!-- CONTENIDO -->
+        <div class="flex-1 px-6 pt-20 pb-6 overflow-y-auto space-y-5">
+
+            <input id="edit_id" type="hidden">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                 <!-- Nombre -->
-                <div class="space-y-2">
-
-                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Nombre del Producto
                     </label>
 
-                    <input id="edit_nombre"
+                    <input
+                        id="edit_nombre"
                         type="text"
-                        value="Essence of Rose"
-                        class="w-full px-4 py-3 rounded-xl
-                        border border-outline-variant
-                        focus:border-primary focus:ring-1
-                        focus:ring-primary-container
-                        bg-white outline-none transition-all">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
-
 
                 <!-- SKU -->
-                <div class="space-y-2">
-
-                    <label class="font-label-caps text-label-caps text-on-surface-variant">
-                        SKU (Codigo unico del producto)
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
+                        SKU
                     </label>
 
-                    <input id="edit_sku"
+                    <input
+                        id="edit_sku"
                         type="text"
-                        value="PERF-001"
-                        class="w-full px-4 py-3 rounded-xl
-                                border border-outline-variant
-                                focus:border-primary focus:ring-1
-                                focus:ring-primary-container
-                                bg-white outline-none transition-all">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
-
-                <!-- Precio -->
-                <div class="space-y-2">
-
-                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                <!-- PRECIO -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Precio (USD)
                     </label>
 
-                    <div class="relative">
-
-                        <span class="absolute left-4 top-3 text-outline">
-                            $
-                        </span>
-
-                        <input id="edit_precio"
-                            type="number"
-                            value="145.00"
-                            class="w-full pl-8 pr-4 py-3 rounded-xl
-                                    border border-outline-variant
-                                    focus:border-primary focus:ring-1
-                                    focus:ring-primary-container
-                                    bg-white">
-
-                    </div>
-
+                    <input
+                        id="edit_precio"
+                        type="number"
+                        step="0.01"
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
-
-                <!-- Stock mínimo -->
-                <div class="space-y-2">
-
-                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                <!-- STOCK MIN -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Stock mínimo
                     </label>
 
-                    <input id="edit_stock_minimo"
+                    <input
+                        id="edit_stock_minimo"
                         type="number"
-                        value="10"
-                        class="w-full px-4 py-3 rounded-xl
-                                border border-outline-variant
-                                focus:border-primary focus:ring-1
-                                focus:ring-primary-container
-                                bg-white">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
-
-                <!-- Stock máximo -->
-                <div class="space-y-2">
-
-                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                <!-- STOCK MAX -->
+                <div>
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Stock máximo
                     </label>
 
-                    <input id="edit_stock_maximo"
+                    <input
+                        id="edit_stock_maximo"
                         type="number"
-                        value="100"
-                        class="w-full px-4 py-3 rounded-xl
-                                    border border-outline-variant
-                                    focus:border-primary focus:ring-1
-                                    focus:ring-primary-container
-                                    bg-white">
-
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30">
                 </div>
 
-
-                <!-- Descripción -->
-                <div class="space-y-2 md:col-span-2">
-
-                    <label class="font-label-caps text-label-caps text-on-surface-variant">
+                <!-- DESCRIPCION -->
+                <div class="md:col-span-2">
+                    <label class="text-sm font-medium text-on-surface-variant">
                         Descripción
                     </label>
 
-                    <textarea id="edit_descripcion"
-                        rows="4"
-                        class="w-full px-4 py-3 rounded-xl
-                                    border border-outline-variant
-                                    focus:border-primary focus:ring-1
-                                    focus:ring-primary-container
-                                    bg-white resize-none">
-
-                            Una mezcla sofisticada de pétalos de rosa búlgara, pimienta rosa y ámbar blanco.
-
-                        </textarea>
-
+                    <textarea
+                        id="edit_descripcion"
+                        rows="3"
+                        class="mt-1 w-full px-4 py-3 rounded-xl bg-surface-container-low border border-outline-variant/30 resize-none"></textarea>
                 </div>
 
             </div>
 
         </div>
-        <!-- Modal Footer -->
-        <div class="px-8 py-6 bg-surface-container-low flex flex-col-reverse md:flex-row gap-4 justify-end">
-            <button
-                class="px-8 py-3 rounded-full font-button text-button text-primary border border-primary/20 hover:bg-white transition-all"
-                onclick="closeModal()">
-                Cancelar
-            </button>
-            <button
-                class="px-8 py-3 rounded-full font-button text-button text-white bg-primary shadow-lg shadow-primary/20 hover:shadow-xl hover:bg-primary/90 transition-all active:scale-95"
-                onclick="saveChanges()">
-                Guardar Cambios
-            </button>
-        </div>
-    </div>
-</div>
 
+        <!-- FOOTER -->
+        <div class="px-6 py-4 border-t border-outline-variant/20 flex gap-3">
+
+            <button
+                onclick="closeModal()"
+                class="w-full py-3 rounded-xl bg-surface-container-high text-on-surface-variant">
+
+                Cancelar
+
+            </button>
+
+            <button
+                onclick="saveChanges()"
+                class="w-full py-3 rounded-xl bg-primary text-white">
+
+                Guardar Cambios
+
+            </button>
+
+        </div>
+
+    </main>
+
+</div>
 
 
 
