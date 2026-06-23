@@ -196,31 +196,59 @@ if ($accion === "guardar") {
     // ======================================================
 
     $sqlAuditoria = "
-        INSERT INTO auditoria_cambios
-        (
-            tabla_afectada,
-            registro_id,
-            campo_modificado,
-            valor_anterior,
-            valor_nuevo,
-            usuario_id
-        )
-        VALUES
-        (
-            ?, ?, ?, ?, ?, ?
-        )
-    ";
+    INSERT INTO auditoria_cambios
+    (
+        tabla_afectada,
+        registro_id,
+        campo_modificado,
+        valor_anterior,
+        valor_nuevo,
+        usuario_id
+    )
+    VALUES
+    (
+        ?, ?, ?, ?, ?, ?
+    )
+";
 
-    $stmtAuditoria =
-        $conn->prepare($sqlAuditoria);
+    $stmtAuditoria = $conn->prepare($sqlAuditoria);
 
     $tabla = "proveedores";
-    $campo = "ingreso de nuevo proveedor";
 
-    $valorNuevo =
-        "Nombre: {$nombre} | Contacto: {$contacto}";
+    $campo = "Ingreso de nuevo proveedor";
 
     $valorAnterior = null;
+
+    /*
+|------------------------------------------------------
+| OBTENER NOMBRE DE LA IMAGEN
+|------------------------------------------------------
+*/
+
+    $nombreImagen = !empty($imagen_url)
+        ? basename($imagen_url)
+        : "Sin imagen";
+
+    /*
+|------------------------------------------------------
+| TEXTO QUE SE GUARDARÁ EN AUDITORÍA
+|------------------------------------------------------
+*/
+
+    $valorNuevo =
+        "Empresa: " . ucfirst($nombre)
+
+        . " | Contacto: " . ucfirst($contacto)
+
+        . " | Teléfono: " . $telefono
+
+        . " | Email: " . strtolower($email)
+
+        . " | Dirección: " . ucfirst($direccion)
+
+        . " | Notas: " . ucfirst($notas)
+
+        . " | Imagen: " . $nombreImagen;
 
     $stmtAuditoria->bind_param(
         "sisssi",
@@ -233,6 +261,7 @@ if ($accion === "guardar") {
     );
 
     $stmtAuditoria->execute();
+
     $stmtAuditoria->close();
 
     echo json_encode([
@@ -241,6 +270,7 @@ if ($accion === "guardar") {
     ]);
 
     $conn->close();
+
     exit;
 }
 
@@ -414,20 +444,67 @@ if ($accion === "editar") {
 
     ];
 
+
     $camposModificados = [];
     $valoresAnteriores = [];
     $valoresNuevos = [];
 
     foreach ($campos as $campo => $valorNuevo) {
 
-        $valorAnterior =
-            $proveedorActual[$campo] ?? "";
+        $valorAnterior = $proveedorActual[$campo] ?? "";
 
         if ($valorAnterior != $valorNuevo) {
 
-            $camposModificados[] = $campo;
-            $valoresAnteriores[] = $valorAnterior;
-            $valoresNuevos[] = $valorNuevo;
+            switch ($campo) {
+
+                case "nombre":
+                    $nombreCampo = "Nombre";
+                    break;
+
+                case "contacto_nombre":
+                    $nombreCampo = "Contacto";
+                    break;
+
+                case "telefono":
+                    $nombreCampo = "Teléfono";
+                    break;
+
+                case "email":
+                    $nombreCampo = "Email";
+                    break;
+
+                case "direccion":
+                    $nombreCampo = "Dirección";
+                    break;
+
+                case "notas":
+                    $nombreCampo = "Notas";
+                    break;
+
+                case "imagen_url":
+                    $nombreCampo = "Imagen";
+
+                    $valorAnterior = !empty($valorAnterior)
+                        ? basename($valorAnterior)
+                        : "Sin imagen";
+
+                    $valorNuevo = !empty($valorNuevo)
+                        ? basename($valorNuevo)
+                        : "Sin imagen";
+
+                    break;
+
+                default:
+                    $nombreCampo = ucfirst($campo);
+            }
+
+            $camposModificados[] = $nombreCampo;
+
+            $valoresAnteriores[] =
+                ucfirst($valorAnterior);
+
+            $valoresNuevos[] =
+                ucfirst($valorNuevo);
         }
     }
 
@@ -436,7 +513,7 @@ if ($accion === "editar") {
         $tabla = "proveedores";
 
         $campoModificado =
-            implode(", ", $camposModificados);
+            implode(" | ", $camposModificados);
 
         $valorAnterior =
             implode(" | ", $valoresAnteriores);
@@ -470,6 +547,7 @@ if ($accion === "editar") {
         );
 
         $stmtAuditoria->execute();
+
         $stmtAuditoria->close();
     }
 
@@ -482,6 +560,16 @@ if ($accion === "editar") {
 
     exit;
 }
+
+
+// ==============================================
+// FUNCIÓN (DEBE IR ARRIBA) DAR DE BAJA PROVEEDOR
+// ==============================================
+function estadoTexto($valor)
+{
+    return ((int)$valor === 1) ? "Activo" : "Inactivo";
+}
+
 
 
 
@@ -499,32 +587,22 @@ if ($accion === "dar_baja") {
             "ok" => false,
             "mensaje" => "Proveedor inválido"
         ]);
-
         exit;
     }
 
-    $usuario_id =
-        $_SESSION['id_usuario'] ?? null;
+    $usuario_id = $_SESSION['id_usuario'] ?? null;
 
     // Obtener datos actuales
-    $stmt =
-        $conn->prepare(
-            "SELECT nombre, activo
-             FROM proveedores
-             WHERE id = ?"
-        );
-
-    $stmt->bind_param(
-        "i",
-        $id
+    $stmt = $conn->prepare(
+        "SELECT nombre, activo
+         FROM proveedores
+         WHERE id = ?"
     );
 
+    $stmt->bind_param("i", $id);
     $stmt->execute();
 
-    $proveedor =
-        $stmt->get_result()
-        ->fetch_assoc();
-
+    $proveedor = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
     if (!$proveedor) {
@@ -533,67 +611,64 @@ if ($accion === "dar_baja") {
             "ok" => false,
             "mensaje" => "Proveedor no encontrado"
         ]);
-
         exit;
     }
 
-    // Actualizar estado
-    $stmt =
-        $conn->prepare(
-            "UPDATE proveedores
-             SET activo = 0
-             WHERE id = ?"
-        );
+    // ==========================
+    // ESTADOS LEGIBLES (CON FUNCIÓN)
+    // ==========================
+    $estadoAnterior = estadoTexto($proveedor["activo"]);
+    $estadoNuevo = estadoTexto(0); // porque lo estás desactivando
 
-    $stmt->bind_param(
-        "i",
-        $id
+    // ==========================
+    // ACTUALIZAR ESTADO
+    // ==========================
+    $stmt = $conn->prepare(
+        "UPDATE proveedores
+         SET activo = 0
+         WHERE id = ?"
     );
 
+    $stmt->bind_param("i", $id);
     $stmt->execute();
-
     $stmt->close();
 
-
-    // AUDITORIA
+    // ==========================
+    // AUDITORÍA
+    // ==========================
     $tabla = "proveedores";
+    $campo = "Estado";
 
-    $campo = "activo";
-
-    $valorAnterior = "1";
-
-    $valorNuevo = "0";
-
-    $stmtAuditoria =
-        $conn->prepare(
-            "INSERT INTO auditoria_cambios
-            (
-                tabla_afectada,
-                registro_id,
-                campo_modificado,
-                valor_anterior,
-                valor_nuevo,
-                usuario_id
-            )
-            VALUES
-            (?, ?, ?, ?, ?, ?)"
-        );
+    $stmtAuditoria = $conn->prepare(
+        "INSERT INTO auditoria_cambios
+        (
+            tabla_afectada,
+            registro_id,
+            campo_modificado,
+            valor_anterior,
+            valor_nuevo,
+            usuario_id
+        )
+        VALUES
+        (?, ?, ?, ?, ?, ?)"
+    );
 
     $stmtAuditoria->bind_param(
         "sisssi",
         $tabla,
         $id,
         $campo,
-        $valorAnterior,
-        $valorNuevo,
+        $estadoAnterior,
+        $estadoNuevo,
         $usuario_id
     );
 
     $stmtAuditoria->execute();
-
     $stmtAuditoria->close();
 
-
+    // ==========================
+    // RESPUESTA
+    // ==========================
     echo json_encode([
         "ok" => true,
         "mensaje" => "Proveedor dado de baja correctamente"
@@ -601,6 +676,7 @@ if ($accion === "dar_baja") {
 
     exit;
 }
+
 
 // ======================================================================
 // CAMBIAR ESTADO A ACTIVO AL PROVEEDOR
@@ -665,30 +741,27 @@ if ($accion === "cambiar_estado") {
 
     // AUDITORÍA
 
+    // AUDITORÍA
+
     $tabla = "proveedores";
+    $campo = "Estado";
 
-    $campo = "activo";
+    $stmtAuditoria = $conn->prepare(
+        "INSERT INTO auditoria_cambios
+    (
+        tabla_afectada,
+        registro_id,
+        campo_modificado,
+        valor_anterior,
+        valor_nuevo,
+        usuario_id
+    )
+    VALUES
+    (?, ?, ?, ?, ?, ?)"
+    );
 
-    $stmtAuditoria =
-        $conn->prepare(
-            "INSERT INTO auditoria_cambios
-            (
-                tabla_afectada,
-                registro_id,
-                campo_modificado,
-                valor_anterior,
-                valor_nuevo,
-                usuario_id
-            )
-            VALUES
-            (?, ?, ?, ?, ?, ?)"
-        );
-
-    $valorAnterior =
-        (string)$estadoAnterior;
-
-    $valorNuevo =
-        (string)$estadoNuevo;
+    $valorAnterior = estadoTexto($estadoAnterior);
+    $valorNuevo = estadoTexto($estadoNuevo);
 
     $stmtAuditoria->bind_param(
         "sisssi",
@@ -701,9 +774,7 @@ if ($accion === "cambiar_estado") {
     );
 
     $stmtAuditoria->execute();
-
     $stmtAuditoria->close();
-
 
     echo json_encode([
 
