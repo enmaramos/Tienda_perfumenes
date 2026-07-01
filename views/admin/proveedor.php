@@ -262,9 +262,18 @@ $proveedores =
                 <?php foreach ($proveedoresPagina as $proveedor): ?>
 
                     <div
+                        data-id="<?= $proveedor['id'] ?>"
                         data-estado="<?= $proveedor['activo'] ?>"
-                        data-nombre="<?= strtolower(htmlspecialchars($proveedor['nombre'])) ?>"
-                        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all hover:-translate-y-2 card-proveedor">
+
+                        data-nombre="<?= htmlspecialchars($proveedor['nombre']) ?>"
+                        data-contacto="<?= htmlspecialchars($proveedor['contacto_nombre']) ?>"
+                        data-telefono="<?= htmlspecialchars($proveedor['telefono']) ?>"
+                        data-email="<?= htmlspecialchars($proveedor['email']) ?>"
+                        data-direccion="<?= htmlspecialchars($proveedor['direccion']) ?>"
+                        data-notas="<?= htmlspecialchars($proveedor['notas']) ?>"
+                        data-imagen="<?= htmlspecialchars($proveedor['imagen_url']) ?>"
+
+                        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all hover:-translate-y-2 card-proveedor cursor-pointer">
 
                         <!-- FOTO -->
                         <div
@@ -984,7 +993,189 @@ $proveedores =
 </div>
 
 
+<!-- MODAL VER PROVEEDOR -->
+<div
+    id="modal-ver-proveedor"
+    class="hidden fixed inset-0 z-[999] items-center justify-center">
 
+    <!-- Fondo -->
+    <div
+        id="cerrar-modal-ver-proveedor-fondo"
+        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
+    </div>
+
+    <main
+        class="relative z-20 flex flex-col bg-surface-bright rounded-[28px]
+        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
+        w-[92%] max-w-[650px] max-h-[90vh]
+        overflow-hidden animate-slide-up">
+
+        <!-- Header -->
+        <div class="relative h-48">
+
+            <img
+                src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200"
+                class="w-full h-full object-cover">
+
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
+
+            <!-- Imagen proveedor -->
+            <div class="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2">
+
+                <div
+                    class="w-28 h-28 rounded-full overflow-hidden border-4 border-white shadow-lg bg-surface-container">
+
+                    <img
+                        id="view_proveedor_imagen"
+                        src=""
+                        class="w-full h-full object-cover">
+
+                </div>
+
+            </div>
+
+            <!-- Cerrar -->
+            <button
+                id="cerrar-modal-ver-proveedor"
+                class="absolute top-4 right-4 flex items-center justify-center
+                w-10 h-10 rounded-full bg-surface-bright/80 hover:bg-surface-bright">
+
+                <span class="material-symbols-outlined">
+                    close
+                </span>
+
+            </button>
+
+        </div>
+
+        <!-- Contenido -->
+        <div class="flex-1 overflow-y-auto pt-20 px-8 pb-8">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+                <!-- Empresa -->
+                <div>
+
+                    <label class="text-sm font-medium text-on-surface-variant">
+
+                        Empresa
+
+                    </label>
+
+                    <div
+                        id="view_proveedor_nombre"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+
+                    </div>
+
+                </div>
+
+                <!-- Contacto -->
+                <div>
+
+                    <label class="text-sm font-medium text-on-surface-variant">
+
+                        Contacto
+
+                    </label>
+
+                    <div
+                        id="view_proveedor_contacto"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+
+                    </div>
+
+                </div>
+
+                <!-- Teléfono -->
+                <div>
+
+                    <label class="text-sm font-medium text-on-surface-variant">
+
+                        Teléfono
+
+                    </label>
+
+                    <div
+                        id="view_proveedor_telefono"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
+
+                    </div>
+
+                </div>
+
+                <!-- Email -->
+                <div>
+
+                    <label class="text-sm font-medium text-on-surface-variant">
+
+                        Email
+
+                    </label>
+
+                    <div
+                        id="view_proveedor_email"
+                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3 break-all">
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Dirección -->
+            <div class="mt-5">
+
+                <label class="text-sm font-medium text-on-surface-variant">
+
+                    Dirección
+
+                </label>
+
+                <div
+                    id="view_proveedor_direccion"
+                    class="mt-2 bg-surface-container-low rounded-xl px-4 py-3 min-h-[90px] break-words">
+
+                </div>
+
+            </div>
+
+            <!-- Notas -->
+            <div class="mt-5">
+
+                <label class="text-sm font-medium text-on-surface-variant">
+
+                    Notas
+
+                </label>
+
+                <div
+                    id="view_proveedor_notas"
+                    class="mt-2 bg-surface-container-low rounded-xl px-4 py-3 min-h-[120px] break-words">
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div
+            class="border-t border-outline-variant/20 p-6 bg-surface-bright">
+
+            <button
+                class="cerrar-modal-ver-proveedor w-full py-4 rounded-xl
+                bg-primary text-white">
+
+                Cerrar
+
+            </button>
+
+        </div>
+
+    </main>
+
+</div>
 
 
 <script src="../../assets/js/proveedores.js"></script>
