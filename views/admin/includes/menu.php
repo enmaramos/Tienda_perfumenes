@@ -113,6 +113,25 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
+
+        <!-- Compras -->
+        <a
+            href="compras.php"
+            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
+            <?= ($pagina_actual == 'descuentos')
+                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
+            ?>">
+
+            <span class="material-symbols-outlined">
+                shopping_cart
+            </span>
+
+            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
+                Compras
+            </span>
+        </a>
+
         <!-- CATEGORÍAS -->
         <a
             href="categoria.php"
@@ -342,67 +361,67 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 
 
 <script>
-// MODAL PERFIL
-const profileModal = document.getElementById('profile-modal');
-const openProfileModal = document.getElementById('open-profile-modal');
-const closeProfileModal = document.getElementById('close-profile-modal');
+    // MODAL PERFIL
+    const profileModal = document.getElementById('profile-modal');
+    const openProfileModal = document.getElementById('open-profile-modal');
+    const closeProfileModal = document.getElementById('close-profile-modal');
 
-// Abrir modal
-openProfileModal.addEventListener('click', () => {
-    profileModal.classList.remove('hidden');
-    profileModal.classList.add('flex');
-});
+    // Abrir modal
+    openProfileModal.addEventListener('click', () => {
+        profileModal.classList.remove('hidden');
+        profileModal.classList.add('flex');
+    });
 
-// Cerrar modal
-closeProfileModal.addEventListener('click', () => {
-    profileModal.classList.add('hidden');
-    profileModal.classList.remove('flex');
-});
-
-// Cerrar al hacer click afuera
-profileModal.addEventListener('click', (e) => {
-    if (e.target === profileModal) {
+    // Cerrar modal
+    closeProfileModal.addEventListener('click', () => {
         profileModal.classList.add('hidden');
         profileModal.classList.remove('flex');
-    }
-});
+    });
+
+    // Cerrar al hacer click afuera
+    profileModal.addEventListener('click', (e) => {
+        if (e.target === profileModal) {
+            profileModal.classList.add('hidden');
+            profileModal.classList.remove('flex');
+        }
+    });
 </script>
 
 <script>
-// Bloquear botón atrás después del logout
-window.history.pushState(null, "", window.location.href);
-
-window.onpopstate = function() {
+    // Bloquear botón atrás después del logout
     window.history.pushState(null, "", window.location.href);
-};
+
+    window.onpopstate = function() {
+        window.history.pushState(null, "", window.location.href);
+    };
 </script>
 
 
 <!-- Script para el menú lateral -->
 <script>
-const menuToggle = document.getElementById('menu-toggle');
-const closeDrawer = document.getElementById('close-drawer');
-const sideDrawer = document.getElementById('side-drawer');
-const drawerLinks = sideDrawer.querySelectorAll('nav a');
+    const menuToggle = document.getElementById('menu-toggle');
+    const closeDrawer = document.getElementById('close-drawer');
+    const sideDrawer = document.getElementById('side-drawer');
+    const drawerLinks = sideDrawer.querySelectorAll('nav a');
 
-const toggleDrawer = () => {
-    sideDrawer.classList.toggle('-translate-x-full');
-};
+    const toggleDrawer = () => {
+        sideDrawer.classList.toggle('-translate-x-full');
+    };
 
-menuToggle.addEventListener('click', toggleDrawer);
-if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
+    menuToggle.addEventListener('click', toggleDrawer);
+    if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
 
-drawerLinks.forEach(link => {
-    link.addEventListener('click', () => {
-        sideDrawer.classList.add('-translate-x-full');
+    drawerLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            sideDrawer.classList.add('-translate-x-full');
+        });
     });
-});
 
-// Close drawer when clicking outside on content
-document.addEventListener('click', (e) => {
-    if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains(
-            '-translate-x-full')) {
-        sideDrawer.classList.add('-translate-x-full');
-    }
-});
+    // Close drawer when clicking outside on content
+    document.addEventListener('click', (e) => {
+        if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains(
+                '-translate-x-full')) {
+            sideDrawer.classList.add('-translate-x-full');
+        }
+    });
 </script>
