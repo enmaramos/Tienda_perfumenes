@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 13-06-2026 a las 02:12:33
+-- Tiempo de generación: 29-07-2026 a las 23:02:54
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.2.12
 
@@ -120,7 +120,58 @@ INSERT INTO `auditoria_cambios` (`id`, `tabla_afectada`, `registro_id`, `campo_m
 (75, 'usuarios', 3, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-12 23:50:53'),
 (76, 'usuarios', 3, 'ESTADO', 'Inactivo', 'Activo', NULL, '2026-06-12 23:51:02'),
 (77, 'usuarios', 15, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-13 00:09:44'),
-(78, 'usuarios', 14, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-13 00:09:46');
+(78, 'usuarios', 14, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-13 00:09:46'),
+(79, 'usuarios', 2, 'EDICIÓN', 'Email: DerekSomoza@hotmil.com', 'Email: DerekSomoza9@hotmil.com', NULL, '2026-06-13 21:18:43'),
+(80, 'usuarios', 2, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-06-13 21:20:49'),
+(81, 'usuarios', 2, 'ESTADO', 'Inactivo', 'Activo', NULL, '2026-06-13 21:21:12'),
+(82, 'proveedores', 5, 'activo', '1', '0', 1, '2026-06-13 21:30:23'),
+(83, 'proveedores', 7, 'telefono', 'N/A', '5454546554112', 1, '2026-06-13 21:34:16'),
+(84, 'proveedores', 7, 'telefono', '5454546554112', '88688476', 1, '2026-06-13 21:38:58'),
+(85, 'proveedores', 7, 'telefono', '88688476', '+505 8868-8476', 1, '2026-06-13 21:39:59'),
+(86, 'categorias', 10, 'Estado', '0', '1', 1, '2026-06-13 21:51:18'),
+(87, 'categorias', 10, 'descripcion', 'Madera', 'Maderados', 1, '2026-06-13 21:53:20'),
+(88, 'categorias', 11, 'Estado', 'Activo', 'Inactivo', 1, '2026-06-19 23:16:54'),
+(89, 'categorias', 11, 'Nombre| Descripcion', 'prueba 500 | 500', 'prueba #500 | #500', 1, '2026-06-19 23:17:21'),
+(90, 'categorias', 12, 'Ingreso de nueva categoria', '', 'Nombre: Rebicion #2 | Descripción: #2', 1, '2026-06-19 23:18:36'),
+(91, 'productos', 15, 'Ingreso de nuevo producto', NULL, 'Nombre: Prueba final | SKU: PRUEBA FINAL | Descripción: Prueba final | Precio venta: C$ 51,651.00 | Stock actual: 0 | Stock mínimo: 5 | Stock máximo: 10 | Categoría: prueba #500 | Imagen: uploads/productos/producto_1781989648_6a370110a3710.jpeg | Estado: Activo', 1, '2026-06-20 21:07:28'),
+(92, 'productos', 16, 'Ingreso de nuevo producto', NULL, 'Nombre: Asddasdada | SKU: ASDASDASDADASD | Descripción: Asdadasdasdsa | Precio venta: C$ 1,111.00 | Stock actual: 0 | Stock mínimo: 5 | Stock máximo: 10 | Categoría: Rebicion #2 | Imagen: producto_1781990933_6a3706156767c.jpg | Estado: Activo', 1, '2026-06-20 21:28:53'),
+(93, 'productos', 16, 'Nombre | Sku | Descripcion | Precio_Venta | Stock_', ' |  |  |  |  |  | ', 'asddasdada | asdasdasdadasd | asdadasdasdsa | 1111.00 | 5 | 10 | producto_1781990933_6a3706156767c.jpg', 1, '2026-06-20 21:56:41'),
+(94, 'productos', 16, 'Nombre | Sku | Descripcion | Precio_Venta | Stock_', ' |  |  |  |  |  | ', 'asddasdada | asdasdasdadasd | asdadasdasdsa | 1111.00 | 5 | 10 | producto_1781992601_6a370c99aca58.jpg', 1, '2026-06-20 21:58:41'),
+(95, 'productos', 16, 'imagen_url', 'uploads/productos/producto_1781992721_6a370d117a000.jpg', 'uploads/productos/producto_1781992805_6a370d655e7f6.png', 1, '2026-06-20 22:00:05'),
+(96, 'productos', 16, 'imagen_url', 'uploads/productos/producto_1781992805_6a370d655e7f6.png', 'producto_1781993381_6a370fa5d79b0.png', 1, '2026-06-20 22:09:41'),
+(97, 'productos', 16, 'imagen_url', 'uploads/productos/producto_1781993381_6a370fa5d79b0.png', 'producto_1781993415_6a370fc73782a.jpg', 1, '2026-06-20 22:10:15'),
+(98, 'productos', 16, 'nombre, sku, descripcion, precio_venta, stock_mini', 'asddasdada | asdasdasdadasd | asdadasdasdsa | 1111.00 | 5 | 10 | uploads/productos/producto_1781993415_6a370fc73782a.jpg', 'fghfghgfgh | klklklkkl | vbnvbnbvnbvn | 110.00 | 10 | 30 | producto_1781993415_6a370fc73782a.jpg', 1, '2026-06-20 22:12:00'),
+(99, 'productos', 16, 'Nombre | Sku | Descripcion | Precio_Venta | Stock_', ' |  |  |  |  |  | ', 'fghfghgfgh | klklklkkl | vbnvbnbvnbvn | 110.00 | 10 | 30 | producto_1781993775_6a37112fee1c4.png', 1, '2026-06-20 22:16:16'),
+(100, 'productos', 16, 'imagen_url', 'producto_1781993775_6a37112fee1c4.png', 'producto_1781993998_6a37120e2402c.png', 1, '2026-06-20 22:19:58'),
+(101, 'productos', 16, 'stock_minimo | stock_maximo | imagen_url', '10 | 30 | producto_1781993998_6a37120e2402c.png', '15 | 10 | producto_1781993998_6a37120e2402c.png', 1, '2026-06-20 22:20:42'),
+(102, 'productos', 16, 'stock_minimo | stock_maximo | imagen_url', '15 | 10 | producto_1781993998_6a37120e2402c.png', '10 | 50 | producto_1781993998_6a37120e2402c.png', 1, '2026-06-20 22:21:15'),
+(103, 'productos', 16, 'Imagen_Url', 'producto_1781993998_6a37120e2402c.png', 'producto_1781994326_6a371356590ab.png', 1, '2026-06-20 22:25:26'),
+(104, 'productos', 16, 'Nombre | Sku | Descripcion | Stock_Minimo | Stock_', 'fghfghgfgh | klklklkkl | vbnvbnbvnbvn | 10 | 50 | producto_1781994326_6a371356590ab.png', 'ñpñpñp | sasasasas | gfgffgfgfg | 20 | 60 | producto_1781994326_6a371356590ab.png', 1, '2026-06-20 22:26:07'),
+(105, 'productos', 16, 'Estado', 'Activo', 'Inactivo', 1, '2026-06-20 22:28:33'),
+(106, 'productos', 17, 'Ingreso de nuevo producto', NULL, 'Nombre: Modal | SKU: MODAL | Descripción: Modal | Precio venta: C$ 2.00 | Stock actual: 0 | Stock mínimo: 2 | Stock máximo: 10 | Categoría: Rebicion #2 | Imagen: Sin imagen | Estado: Activo', 1, '2026-06-20 22:52:38'),
+(107, 'productos', 17, 'Imagen_Url', '', 'producto_1781996089_6a371a3960a0a.jpg', 1, '2026-06-20 22:54:49'),
+(108, 'proveedores', 14, 'Ingreso de nuevo proveedor', NULL, 'Empresa: Ultima rebicion | Contacto: Ultima rebicion | Teléfono: 889898955 | Email: ultima_rebicion@gmail.com | Dirección: Ultima rebicion | Notas: Ultima rebicion | Imagen: Sin imagen', 1, '2026-06-22 23:17:43'),
+(109, 'proveedores', 15, 'Ingreso de nuevo proveedor', NULL, 'Empresa: Ultima rebicion2 | Contacto: Ultima rebicion2 | Teléfono: 63625154 | Email: ultima_rebicion2@gmail.com | Dirección: Ultima rebicion2 | Notas: Ultima rebicion2 | Imagen: prov_6a39c34d46f34.jpg', 1, '2026-06-22 23:20:45'),
+(110, 'proveedores', 15, 'Nombre', 'Nombre: Ultima rebicion2', 'Nombre: Ultima rebicion#2', 1, '2026-06-22 23:28:31'),
+(111, 'proveedores', 15, 'Contacto | Email | Dirección | Notas', 'Contacto: Ultima rebicion2 | Email: Ultima_rebicion2@gmail.com | Dirección: Ultima rebicion2 | Notas: Ultima rebicion2', 'Contacto: Ultima rebicion#2 | Email: Ultima_rebicion#2@gmail.com | Dirección: Ultima rebicion#2 | Notas: Ultima rebicion#2', 1, '2026-06-22 23:29:03'),
+(112, 'proveedores', 14, 'Nombre | Contacto', 'Ultima rebicion | Ultima rebicion', 'Ultima rebicion#1 | Ultima rebicion#1', 1, '2026-06-22 23:35:28'),
+(113, 'proveedores', 14, 'activo', '1', '0', 1, '2026-06-22 23:40:23'),
+(114, 'proveedores', 14, 'activo', '0', '1', 1, '2026-06-22 23:42:58'),
+(115, 'proveedores', 14, 'activo', '1', '0', 1, '2026-06-22 23:47:44'),
+(116, 'proveedores', 15, 'activo', '1', '0', 1, '2026-06-22 23:48:28'),
+(117, 'proveedores', 14, 'activo', '0', '1', 1, '2026-06-22 23:54:41'),
+(118, 'proveedores', 15, 'activo', 'Inactivo', 'Activo', 1, '2026-06-23 00:00:45'),
+(119, 'proveedores', 14, 'Estado', 'Activo', 'Inactivo', 1, '2026-06-23 00:01:29'),
+(120, 'proveedores', 14, 'Estado', 'Inactivo', 'Activo', 1, '2026-06-23 00:01:40'),
+(121, 'proveedores', 14, 'Estado', 'Activo', 'Inactivo', 1, '2026-06-24 20:41:00'),
+(122, 'proveedores', 14, 'Estado', 'Inactivo', 'Activo', 1, '2026-06-24 20:41:13'),
+(123, 'proveedores', 15, 'Teléfono', '63625154', '6362515469', 1, '2026-06-24 21:13:05'),
+(124, 'proveedores', 16, 'Ingreso de nuevo proveedor', NULL, 'Empresa: Moto | Contacto: Moto | Teléfono: 262626262 | Email: moto@gmail.com | Dirección: Dasdasdasdasd | Notas: Asdasdasdasdasd | Imagen: prov_6a459ea0292cf.jpeg', 1, '2026-07-01 23:11:28'),
+(125, 'proveedores', 16, 'Nombre', 'Moto', 'Moto_nestor', 1, '2026-07-01 23:22:44'),
+(126, 'proveedores', 16, 'Estado', 'Activo', 'Inactivo', 1, '2026-07-01 23:46:17'),
+(127, 'proveedores', 16, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-01 23:46:23'),
+(128, 'productos', 3, 'Estado', 'Activo', 'Inactivo', 1, '2026-07-29 00:18:55'),
+(129, 'productos', 3, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-29 00:19:24');
 
 -- --------------------------------------------------------
 
@@ -149,8 +200,9 @@ INSERT INTO `categorias` (`id`, `nombre`, `descripcion`, `activo`) VALUES
 (7, 'pruba4', 'pruba4', 1),
 (8, 'pruba5', 'pruba5', 0),
 (9, 'pruba6', 'pruba6', 0),
-(10, 'Maderados', 'Madera', 0),
-(11, 'prueba 500', '500', 1);
+(10, 'Maderados', 'Maderados', 1),
+(11, 'prueba #500', '#500', 0),
+(12, 'Rebicion #2', '#2', 1);
 
 -- --------------------------------------------------------
 
@@ -305,7 +357,10 @@ INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `
 (11, 'PERF-NA-007', 'Nasomatto Black Afgano', 'Fragancia nicho intensa y misteriosa con acordes amaderados, resinosos y ahumados. Reconocida por su carácter oscuro y larga duración.', 235.00, 0, 3, 20, 'uploads/productos/producto_1779305417_6a0e0bc9b9248.webp', 2, 1),
 (12, 'DIO-AN-125-EDP', 'Dior Ambre Nuit', 'Fragancia intensa y elegante con notas de ámbar, rosa turca y matices especiados. Parte de la colección exclusiva Maison Christian Dior.', 395.00, 0, 3, 20, 'uploads/productos/producto_1779310054_6a0e1de68fde2.jpeg', 1, 1),
 (13, 'ARM-OMS-100ML', 'Mandarin SKY', 'wfsfdsfsdfdsdsfsdffds', 35.00, 0, 5, 10, 'uploads/productos/producto_1779407615_6a0f9aff494df.jpg', 3, 1),
-(14, 'Prueba', 'Prueba', 'prueba', 30.00, 0, 5, 20, 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 3, 1);
+(14, 'Prueba', 'Prueba', 'prueba', 30.00, 0, 5, 20, 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 3, 1),
+(15, 'prueba final', 'prueba final', 'prueba final', 51651.00, 0, 5, 10, 'uploads/productos/producto_1781989648_6a370110a3710.jpeg', 11, 1),
+(16, 'sasasasas', 'ñpñpñp', 'gfgffgfgfg', 110.00, 0, 20, 60, 'uploads/productos/producto_1781994326_6a371356590ab.png', 12, 0),
+(17, 'modal', 'modal', 'modal', 2.00, 0, 2, 10, 'uploads/productos/producto_1781996089_6a371a3960a0a.jpg', 12, 1);
 
 -- --------------------------------------------------------
 
@@ -379,15 +434,18 @@ INSERT INTO `proveedores` (`id`, `nombre`, `contacto_nombre`, `telefono`, `email
 (2, 'Dubai Fragrance Nicaragua', 'Fátima Al-Mansoor', '+505 8765-4321', 'info@dubaiperfumes.ni', 'Centro Comercial Managua, módulo B-12', 'Especialista directo en marcas del Medio Oriente (Lattafa, Armaf, Al Haramain).', 'uploads/proveedores/prov_6a0f90fd51e8e.jpeg', 1),
 (3, 'EuroFragancias Nicaragua', 'Valeria Blandón', '+505 2266-7890', 'vblandon@eurofragancias.com', 'De los semáforos de La Vicky, 3c al sur, Altamira, Managua', 'Importador directo de saldos y testers de diseñadores europeos. Precios competitivos para mayoreo.', 'uploads/proveedores/prov_6a1207dfb81d9.png', 1),
 (4, 'Al-Andalus Perfumes S.A.', 'Yasser Hammad', '+505 8555-0192', 'pedidos@alandalus.com.ni', 'Km 4.5 Carretera Masaya, Edificio Invercasa, Torre de las Américas, Managua', 'Distribuidor exclusivo de casas árabes premium como Afnan, Al Haramain y Rasasi', 'uploads/proveedores/prov_6a12082191e03.png', 1),
-(5, 'Distribuidora Comercial El Mayoreo', 'Marlon Fonseca', '+505 2244-1122', 'mfonseca@elmayoreo.com.ni', 'Mercado Oriental, Callejón de los Perfumes, Módulo 45, Managua', 'Proveedor local de alta rotación. Excelente para fragancias comerciales económicas y estuches de regalo.', NULL, 1),
+(5, 'Distribuidora Comercial El Mayoreo', 'Marlon Fonseca', '+505 2244-1122', 'mfonseca@elmayoreo.com.ni', 'Mercado Oriental, Callejón de los Perfumes, Módulo 45, Managua', 'Proveedor local de alta rotación. Excelente para fragancias comerciales económicas y estuches de regalo.', NULL, 0),
 (6, 'Fragrance Hub Miami (Importaciones)', 'Christian Santos', '+1 (305) 555-0143', 'csantos@fragrancehub.com', '7200 NW 25th St, Miami, FL 33122 (Entregas en bodega de carga Managua)', 'Proveedor internacional. Se le compra directamente en EEUU y se consolidan los lotes mediante agencia de envíos.', NULL, 0),
-(7, 'LUMINA - Stock Inicial', 'Sistema LUMINA', 'N/A', 'sistema@lumina.com', 'Oficina Central, Managua', 'Proveedor Comodín Interno. Creado para cargar los perfumes que ya estaban en físico antes de iniciar el software, muestras gratis o regalos sin proveedor directo.', 'uploads/proveedores/prov_6a1208be3ffc0.png', 1),
+(7, 'LUMINA - Stock Inicial', 'Sistema LUMINA', '+505 8868-8476', 'sistema@lumina.com', 'Oficina Central, Managua', 'Proveedor Comodín Interno. Creado para cargar los perfumes que ya estaban en físico antes de iniciar el software, muestras gratis o regalos sin proveedor directo.', 'uploads/proveedores/prov_6a1208be3ffc0.png', 1),
 (8, 'Prestige Brands Nicaragua', 'Alejandro Argüello', '+505 2255-4321', 'aarguello@prestige.com.ni', 'Plaza Fontana, Módulo 7, Villa Fontana, Managua', 'Distribuidor autorizado directo de grandes corporaciones de lujo (L\'Oréal, Coty). Ideal para marcas como Giorgio Armani, Yves Saint Laurent y Ralph Lauren.', NULL, 1),
 (9, 'Prueba', 'Prueba1', '561465465', 'prueba_1@gmail.com', 'Prueba', 'Prueba', NULL, 1),
 (10, 'prueba 2', 'Prueba2', '9874568561', 'prueba_2@gmail.com', 'Prueba_2', 'Prueba_2', NULL, 1),
 (11, 'prueba 3', 'Prueba3', '9874568561', 'prueba_2@gmail.com', 'Prueba3', 'prueba3', NULL, 1),
 (12, 'prueba 4', 'Prueba4', '9874568561', 'prueba_4@gmail.com', 'Prueba4', 'Prueba4', 'uploads/proveedores/prov_6a2353be5de7b.webp', 0),
-(13, 'prueba_5', 'Prueba5', '98745645', 'prueba_5@gmail.com', 'Prueba 5', 'Pueba 5', 'uploads/proveedores/prov_6a2731d0c2fec.avif', 1);
+(13, 'prueba_5', 'Prueba5', '98745645', 'prueba_5@gmail.com', 'Prueba 5', 'Pueba 5', 'uploads/proveedores/prov_6a2731d0c2fec.avif', 1),
+(14, 'ultima rebicion#1', 'ultima rebicion#1', '889898955', 'ultima_rebicion@gmail.com', 'ultima rebicion', 'ultima rebicion', 'uploads/proveedores/prov_6a39c29753a95.jpg', 1),
+(15, 'ultima rebicion#2', 'ultima rebicion#2', '6362515469', 'ultima_rebicion#2@gmail.com', 'ultima rebicion#2', 'ultima rebicion#2', 'uploads/proveedores/prov_6a39c34d46f34.jpg', 1),
+(16, 'moto_nestor', 'moto', '262626262', 'moto@gmail.com', 'dasdasdasdasd', 'asdasdasdasdasd', 'uploads/proveedores/prov_6a459ea0292cf.jpeg', 1);
 
 -- --------------------------------------------------------
 
@@ -429,8 +487,8 @@ CREATE TABLE `usuarios` (
 --
 
 INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `foto_url`, `activo`) VALUES
-(1, 'Enmanuel Serrano', 'mcdavo1309@gmail.com', '$2y$10$qWE2Ky6wyn33O57vjdM/YeHBKYOSfPew1xG1hFPI2XBkAhuyUjX0i', 1, 'uploads/usuarios/usuario_6a2c95207a6b1.jfif', 1),
-(2, 'Derek Jamenson Somoza Chavarria', 'DerekSomoza@hotmil.com', '$2y$10$8r2HrXKwbpPYkGIXq5CY8.HThEOJKritkp7T/zuk1XRXI/02fGbXK', 2, 'uploads/usuarios/usuario_6a2c7ea081573.jfif', 1),
+(1, 'Enmanuel Serrano', 'mcdavo1309@gmail.com', 'Ramos13$', 1, 'uploads/usuarios/usuario_6a2c95207a6b1.jfif', 1),
+(2, 'Derek Jamenson Somoza Chavarria', 'DerekSomoza9@hotmil.com', '$2y$10$8r2HrXKwbpPYkGIXq5CY8.HThEOJKritkp7T/zuk1XRXI/02fGbXK', 2, 'uploads/usuarios/usuario_6a2c7ea081573.jfif', 1),
 (3, 'Prueba Usuario', 'pruebausuario@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, 'uploads/usuarios/usuario_6a2c96dc6ccfe.jfif', 1),
 (4, 'prueba 2', 'pruebausuario3@gmail.com', '', 2, NULL, 1),
 (5, 'preuba 4', 'pruebausuario4@gmail.com', '', 2, NULL, 1),
@@ -575,13 +633,13 @@ ALTER TABLE `ventas`
 -- AUTO_INCREMENT de la tabla `auditoria_cambios`
 --
 ALTER TABLE `auditoria_cambios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=79;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=130;
 
 --
 -- AUTO_INCREMENT de la tabla `categorias`
 --
 ALTER TABLE `categorias`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT de la tabla `compras`
@@ -617,7 +675,7 @@ ALTER TABLE `movimientos_productos`
 -- AUTO_INCREMENT de la tabla `productos`
 --
 ALTER TABLE `productos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
 
 --
 -- AUTO_INCREMENT de la tabla `producto_promocion`
@@ -635,7 +693,7 @@ ALTER TABLE `promociones`
 -- AUTO_INCREMENT de la tabla `proveedores`
 --
 ALTER TABLE `proveedores`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT de la tabla `roles`
