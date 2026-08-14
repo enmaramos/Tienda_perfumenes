@@ -1,11 +1,15 @@
 <?php
 include 'includes/auth.php';
-
 include 'includes/head.php';
 include 'includes/menu.php';
+
+// Conexión segura usando la ruta absoluta desde views/admin
+require_once __DIR__ . '/../../config/conexion.php';
+
+// Consulta con los nombres de columnas REALES de tu base de datos
+$queryProveedores = "SELECT id, nombre, contacto_nombre FROM proveedores WHERE activo = 1 ORDER BY nombre ASC";
+$resProveedores   = $conn->query($queryProveedores);
 ?>
-
-
 
 
 
@@ -19,6 +23,7 @@ include 'includes/menu.php';
           globales.</p>
       </div>
       <button
+        id="abrir-modal-compra"
         class="bg-primary text-on-primary px-6 py-3 rounded-xl font-button flex items-center justify-center gap-2 shadow-xl shadow-primary/20 hover:bg-primary/90 active:scale-95 transition-all">
         <span class="material-symbols-outlined">add</span>
         Nueva Orden de Compra
@@ -46,7 +51,7 @@ include 'includes/menu.php';
         <button
           class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">CANCELADOS</button>
         <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">FECHA</button>  
+          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">FECHA</button>
       </div>
     </div>
   </section>
@@ -160,13 +165,205 @@ include 'includes/menu.php';
 
 
 
+<!-- =========================================================
+     MODAL - REALIZAR COMPRA A PROVEEDOR (HEADER COMPACTO)
+========================================================= -->
+<div id="modal-compra-proveedor" class="hidden z-[999] fixed inset-0 justify-center items-center p-3 sm:p-4">
+
+  <!-- BACKDROP -->
+  <div id="cerrar-modal-compra-fondo" class="absolute inset-0 bg-on-background/40 backdrop-blur-sm"></div>
+
+  <!-- MODAL CONTAINER -->
+  <main class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[24px] w-full max-w-[1100px] h-[94vh] max-h-[920px] overflow-hidden animate-slide-up">
+
+    <!-- =====================================================
+         HEADER COMPACTO CON BANNER PANORÁMICO
+    ====================================================== -->
+    <div class="relative h-20 sm:h-22 shrink-0 overflow-hidden">
+      
+      <!-- FOTO DE CABECERA -->
+      <img
+        src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=80"
+        class="w-full h-full object-cover object-center brightness-90"
+        alt="Gestión de Compras">
+
+      <!-- GRADIENT OVERLAY -->
+      <div class="absolute inset-0 bg-gradient-to-t from-surface-bright via-surface-bright/75 to-black/35"></div>
+
+      <!-- BOTÓN CERRAR SUPERIOR DERECHO -->
+      <button 
+        id="cerrar-modal-compra" 
+        type="button" 
+        class="absolute top-3 right-4 z-10 flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-8 h-8 text-on-surface-variant shadow-sm active:scale-90 transition-all"
+        title="Cerrar">
+        <span class="material-symbols-outlined text-base">close</span>
+      </button>
+
+      <!-- TEXTO Y BADGES DENTRO DEL HEADER (MÁS ARRIBA Y COMPACTO) -->
+      <div class="absolute bottom-2.5 left-5 right-14 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 class="font-bold text-on-surface text-lg sm:text-xl drop-shadow-sm">Nueva Compra</h2>
+            <!-- BADGE DE NÚMERO DE ORDEN -->
+            <span id="compra_numero_orden_badge" class="flex items-center gap-1 bg-surface-bright/90 backdrop-blur-md px-2.5 py-0.5 border border-primary/30 rounded-full font-bold text-primary text-[11px] shadow-sm tracking-wider">
+              <span class="material-symbols-outlined text-[13px]">shopping_bag</span>
+              <span id="badge_codigo_texto">#Cargando...</span>
+            </span>
+          </div>
+          <p class="text-on-surface-variant text-[11px] mt-0.5">Selecciona el proveedor y abastece el inventario de fragancias</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- =====================================================
+         FORMULARIO Y CUERPO PRINCIPAL
+    ====================================================== -->
+    <form id="form-nueva-compra" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+
+      <!-- ÁREA DE CONTENIDO (PADDINGS OPTIMIZADOS PARA MÁS ALTURA ÚTIL) -->
+      <div class="flex-1 p-3.5 sm:p-4 min-h-0 overflow-hidden">
+        <div class="gap-4 grid grid-cols-1 lg:grid-cols-2 h-full min-h-0">
+
+          <!-- =================================================
+               COLUMNA IZQUIERDA: PROVEEDOR Y CATÁLOGO
+          ================================================== -->
+          <section class="flex flex-col h-full min-h-0">
+
+            <!-- CABECERA: PROVEEDOR Y FACTURA -->
+            <div class="gap-3 grid grid-cols-1 sm:grid-cols-2 mb-3 shrink-0">
+
+              <!-- SELECTOR DE PROVEEDOR -->
+              <div>
+                <label class="block mb-1 font-medium text-on-surface-variant text-xs">
+                  Proveedor <span class="text-error">*</span>
+                </label>
+                <div class="relative">
+                  <select id="compra_proveedor_id" name="proveedor_id" required class="bg-surface-container-low px-3.5 pr-8 border border-outline-variant/30 focus:border-primary rounded-xl outline-none focus:ring-2 focus:ring-primary/20 w-full h-10 text-on-surface text-xs appearance-none transition-all">
+                    <option value="">Seleccionar proveedor</option>
+
+                    <?php
+                    if ($resProveedores && $resProveedores->num_rows > 0):
+                      while ($prov = $resProveedores->fetch_assoc()):
+                    ?>
+                        <option value="<?= $prov['id'] ?>">
+                          <?= htmlspecialchars($prov['nombre']) ?>
+                          <?= !empty($prov['contacto_nombre']) ? '— (' . htmlspecialchars($prov['contacto_nombre']) . ')' : '' ?>
+                        </option>
+                      <?php
+                      endwhile;
+                    else:
+                      ?>
+                      <option value="" disabled>No hay proveedores registrados</option>
+                    <?php endif; ?>
+
+                  </select>
+                </div>
+              </div>
+
+              <!-- NÚMERO DE FACTURA (OPCIONAL) -->
+              <div>
+                <label class="block mb-1 font-medium text-on-surface-variant text-xs">
+                  N° Factura <span class="text-outline/70">(Opcional)</span>
+                </label>
+                <input type="text" id="compra_numero_factura" name="numero_factura_proveedor" placeholder="Ej: FAC-102" class="bg-surface-container-low px-3.5 border border-outline-variant/30 focus:border-primary rounded-xl outline-none focus:ring-2 focus:ring-primary/20 w-full h-10 text-on-surface text-xs transition-all">
+              </div>
+
+            </div>
+
+            <!-- CONTENEDOR DE PRODUCTOS DEL PROVEEDOR -->
+            <div class="flex flex-col flex-1 bg-surface-container-low/50 border border-outline-variant/20 rounded-2xl min-h-0 overflow-hidden">
+
+              <!-- HEADER CATÁLOGO (FIJO) -->
+              <div class="flex justify-between items-center px-4 py-2.5 border-outline-variant/20 border-b shrink-0 bg-surface-bright/50">
+                <div>
+                  <h3 class="font-semibold text-on-surface text-xs sm:text-sm">Productos del proveedor</h3>
+                  <p class="text-[10px] text-on-surface-variant">Clic en el botón (+) para agregar al pedido</p>
+                </div>
+                <span id="cant-productos-disponibles" class="flex justify-center items-center bg-primary/10 rounded-full w-6 h-6 font-bold text-primary text-[11px]">
+                  0
+                </span>
+              </div>
+
+              <!-- LISTA SCROLLABLE DE PRODUCTOS DISPONIBLES -->
+              <div id="lista-productos-proveedor" class="flex-1 space-y-2 p-2.5 overflow-y-auto">
+                <div class="py-10 text-center text-on-surface-variant text-xs">
+                  Selecciona un proveedor para ver sus productos disponibles
+                </div>
+              </div>
+
+            </div>
+
+          </section>
+
+          <!-- =================================================
+               COLUMNA DERECHA: CARRITO Y TOTAL FIJO
+          ================================================== -->
+          <section class="flex flex-col flex-1 bg-surface-container-low/50 border border-outline-variant/20 rounded-2xl h-full min-h-0 overflow-hidden">
+
+            <!-- HEADER CARRITO (FIJO) -->
+            <div class="flex justify-between items-center px-4 py-2.5 border-outline-variant/20 border-b shrink-0 bg-surface-bright/50">
+              <div>
+                <h3 class="font-semibold text-on-surface text-xs sm:text-sm">Productos a comprar</h3>
+                <p class="text-[10px] text-on-surface-variant">Ajusta cantidad y precio costo</p>
+              </div>
+              <span id="cant-items-carrito" class="flex justify-center items-center bg-primary rounded-full w-6 h-6 font-bold text-on-primary text-[11px]">
+                0
+              </span>
+            </div>
+
+            <!-- CONTENEDOR SCROLLABLE DEL CARRITO DINÁMICO -->
+            <div id="contenedor-carrito-compra" class="flex-1 space-y-2 p-2.5 overflow-y-auto">
+
+              <!-- MENSAJE DE CARRITO VACÍO -->
+              <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-12 text-center text-on-surface-variant">
+                <span class="mb-1 text-2xl text-outline material-symbols-outlined">shopping_cart</span>
+                <p class="font-medium text-xs">El carrito de compra está vacío</p>
+                <p class="mt-0.5 text-[10px] text-outline">Agrega productos desde la columna izquierda</p>
+              </div>
+
+            </div>
+
+            <!-- TOTAL COMPRA (FIJO) -->
+            <div class="bg-surface-bright px-4 py-2.5 border-outline-variant/20 border-t shrink-0">
+              <div class="flex justify-between items-center">
+                <span class="font-semibold text-on-surface-variant text-xs tracking-wide uppercase">Total de compra</span>
+                <span id="compra_total_texto" class="font-bold text-primary text-lg sm:text-xl">
+                  C$ 0.00
+                </span>
+              </div>
+            </div>
+
+          </section>
+
+        </div>
+      </div>
+
+      <!-- =====================================================
+           FOOTER FIJO
+      ====================================================== -->
+      <div class="flex sm:flex-row flex-col gap-2.5 bg-surface-bright px-5 py-3 border-outline-variant/20 border-t shrink-0">
+
+        <button id="btn-cancelar-compra" type="button" class="sm:order-1 order-2 hover:bg-surface-variant py-2 border border-outline-variant/30 rounded-xl w-full sm:w-auto sm:min-w-[130px] font-medium text-on-surface-variant text-xs sm:text-sm active:scale-[0.98] transition-all">
+          Cancelar
+        </button>
+
+        <button type="submit" class="sm:order-2 order-1 bg-primary hover:bg-primary/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-primary text-xs sm:text-sm active:scale-[0.98] transition-all">
+          Registrar Compra
+        </button>
+
+      </div>
+
+    </form>
+
+  </main>
+
+</div>
 
 
 
 
-
-
-
+<script src="../../assets/js/compras.js"></script>
 
 
 <?php include 'includes/footer.php'; ?>
