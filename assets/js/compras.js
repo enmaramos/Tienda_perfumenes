@@ -503,3 +503,293 @@ function renderizarCarrito() {
     if (badgeCantidadItems) badgeCantidadItems.textContent = totalUnidades;
     if (labelTotal) labelTotal.textContent = `C$ ${totalGeneral.toFixed(2)}`;
 }
+
+////////////////////////////////////////////////////////////////////////////
+//////////////////// REGISTRAR ORDEN DE COMPRA ////////////////////////////
+////////////////////////////////////////////////////////////////////////////
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const formulario = document.getElementById("form-nueva-compra");
+
+    if (!formulario) {
+        console.warn("No se encontró el formulario form-nueva-compra");
+        return;
+    }
+
+    formulario.addEventListener("submit", async function (e) {
+
+        e.preventDefault();
+
+        // ================================================================
+        // VALIDAR CARRITO
+        // ================================================================
+
+        if (carritoCompra.length === 0) {
+
+            Swal.fire({
+                icon: "warning",
+                title: "Carrito vacío",
+                text: "Agrega al menos un producto antes de registrar la compra.",
+                confirmButtonText: "Entendido"
+            });
+
+            return;
+        }
+
+
+        // ================================================================
+        // OBTENER PROVEEDOR
+        // ================================================================
+
+        const proveedorSelect =
+            document.getElementById("compra_proveedor_id");
+
+        const proveedor_id =
+            proveedorSelect
+                ? parseInt(proveedorSelect.value)
+                : 0;
+
+
+        if (!proveedor_id || proveedor_id <= 0) {
+
+            Swal.fire({
+                icon: "warning",
+                title: "Proveedor requerido",
+                text: "Selecciona un proveedor antes de registrar la compra.",
+                confirmButtonText: "Entendido"
+            });
+
+            return;
+        }
+
+
+        // ================================================================
+        // OBTENER NÚMERO DE ORDEN
+        // ================================================================
+
+        const badge =
+            document.getElementById("badge_codigo_texto");
+
+        let numero_orden = "";
+
+        if (badge) {
+
+            numero_orden =
+                badge.textContent.replace("#", "").trim();
+
+        }
+
+
+        if (
+            !numero_orden ||
+            numero_orden === "Cargando..." ||
+            numero_orden === "Error"
+        ) {
+
+            Swal.fire({
+                icon: "error",
+                title: "Número de orden inválido",
+                text: "No se pudo obtener el número de orden de compra.",
+                confirmButtonText: "Entendido"
+            });
+
+            return;
+        }
+
+
+        // ================================================================
+        // NÚMERO DE FACTURA DEL PROVEEDOR
+        // ================================================================
+
+        const inputFactura =
+            document.getElementById("compra_numero_factura");
+
+        const numero_factura_proveedor =
+            inputFactura
+                ? inputFactura.value.trim()
+                : "";
+
+
+        // ================================================================
+        // PREPARAR DATOS
+        // ================================================================
+
+        const datos = new FormData();
+
+        datos.append(
+            "accion",
+            "guardar_compra"
+        );
+
+        datos.append(
+            "numero_orden",
+            numero_orden
+        );
+
+        datos.append(
+            "numero_factura_proveedor",
+            numero_factura_proveedor
+        );
+
+        datos.append(
+            "proveedor_id",
+            proveedor_id
+        );
+
+        datos.append(
+            "carrito",
+            JSON.stringify(carritoCompra)
+        );
+
+
+        // ================================================================
+        // BOTÓN
+        // ================================================================
+
+        const botonGuardar =
+            document.getElementById("btn-registrar-compra");
+
+        if (botonGuardar) {
+
+            botonGuardar.disabled = true;
+            botonGuardar.textContent = "Registrando...";
+
+        }
+
+
+        try {
+
+            // ============================================================
+            // ENVIAR AL PHP
+            // ============================================================
+
+            const respuesta = await fetch(
+                "/Tienda_perfumenes/controllers/crud_compras.php",
+                {
+                    method: "POST",
+                    body: datos
+                }
+            );
+
+
+            if (!respuesta.ok) {
+
+                throw new Error(
+                    `Error HTTP: ${respuesta.status}`
+                );
+
+            }
+
+
+            const data = await respuesta.json();
+
+            console.log(
+                "Respuesta guardar compra:",
+                data
+            );
+
+
+            // ============================================================
+            // ÉXITO
+            // ============================================================
+
+            if (data.status === "success") {
+
+                await Swal.fire({
+
+                    icon: "success",
+
+                    title: "¡Compra registrada!",
+
+                    text: `La orden ${data.numero_orden} fue registrada correctamente.`,
+
+                    confirmButtonText: "Aceptar"
+
+                });
+
+
+                // ========================================================
+                // LIMPIAR CARRITO
+                // ========================================================
+
+                carritoCompra = [];
+
+                proveedorActualId = null;
+
+                proveedorActualNombre = "";
+
+                renderizarCarrito();
+
+
+                // ========================================================
+                // CERRAR MODAL
+                // ========================================================
+
+                const modal =
+                    document.getElementById(
+                        "modal-compra-proveedor"
+                    );
+
+                if (modal) {
+
+                    modal.classList.add("hidden");
+                    modal.classList.remove("flex");
+
+                }
+
+
+            } else {
+
+                Swal.fire({
+
+                    icon: "error",
+
+                    title: "No se pudo registrar",
+
+                    text:
+                        data.message ||
+                        "Ocurrió un error al guardar la compra.",
+
+                    confirmButtonText: "Entendido"
+
+                });
+
+            }
+
+
+        } catch (error) {
+
+            console.error(
+                "Error al registrar compra:",
+                error
+            );
+
+            Swal.fire({
+
+                icon: "error",
+
+                title: "Error",
+
+                text:
+                    "No fue posible comunicarse con el servidor.",
+
+                confirmButtonText: "Entendido"
+
+            });
+
+
+        } finally {
+
+            if (botonGuardar) {
+
+                botonGuardar.disabled = false;
+                botonGuardar.textContent = "Registrar Compra";
+
+            }
+
+        }
+
+    });
+
+});

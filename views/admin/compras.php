@@ -348,7 +348,7 @@ $resProveedores   = $conn->query($queryProveedores);
           Cancelar
         </button>
 
-        <button type="submit" class="sm:order-2 order-1 bg-primary hover:bg-primary/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-primary text-xs sm:text-sm active:scale-[0.98] transition-all">
+        <button  id="btn-registrar-compra" type="submit" class="sm:order-2 order-1 bg-primary hover:bg-primary/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-primary text-xs sm:text-sm active:scale-[0.98] transition-all">
           Registrar Compra
         </button>
 
