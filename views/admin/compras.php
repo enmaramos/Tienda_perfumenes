@@ -10,7 +10,37 @@ require_once __DIR__ . '/../../config/conexion.php';
 $queryProveedores = "SELECT id, nombre, contacto_nombre FROM proveedores WHERE activo = 1 ORDER BY nombre ASC";
 $resProveedores   = $conn->query($queryProveedores);
 
-// 2. Consulta directa sin filtros WHERE para asegurar que traiga todas las compras
+// 2. Filtros dinámicos por URL (Buscador, Estados y Fechas)
+$where = [];
+
+// A) Filtro por Buscador (N° Orden, N° Factura o Proveedor)
+if (!empty($_GET['buscar'])) {
+  $buscar = $conn->real_escape_string(trim($_GET['buscar']));
+  $where[] = "(c.numero_orden LIKE '%$buscar%' OR c.numero_factura_proveedor LIKE '%$buscar%' OR pr.nombre LIKE '%$buscar%')";
+}
+
+// B) Filtro por Estado (Pendientes, Recibidos, Cancelados)
+if (isset($_GET['estado']) && !empty($_GET['estado']) && $_GET['estado'] !== 'todos') {
+  $estadoFiltro = trim($_GET['estado']);
+  if ($estadoFiltro === 'pendientes') {
+    $where[] = "c.status = 'PENDIENTE'";
+  } elseif ($estadoFiltro === 'recibidos') {
+    $where[] = "c.status = 'RECIBIDO'";
+  } elseif ($estadoFiltro === 'cancelados') {
+    $where[] = "c.status = 'CANCELADO'";
+  }
+}
+
+// C) Filtro por Rango de Fechas
+if (!empty($_GET['fecha_desde']) && !empty($_GET['fecha_hasta'])) {
+  $desde = $conn->real_escape_string($_GET['fecha_desde']) . ' 00:00:00';
+  $hasta = $conn->real_escape_string($_GET['fecha_hasta']) . ' 23:59:59';
+  $where[] = "c.fecha BETWEEN '$desde' AND '$hasta'";
+}
+
+$whereSQL = !empty($where) ? "WHERE " . implode(" AND ", $where) : "";
+
+// 3. Consulta principal de compras
 $queryCompras = "
     SELECT 
         c.id,
@@ -19,6 +49,7 @@ $queryCompras = "
         c.fecha,
         c.status,
         c.total,
+        c.notas,
         COALESCE(pr.nombre, 'Sin Proveedor') AS nombre_proveedor,
         (
             SELECT GROUP_CONCAT(DISTINCT p.nombre SEPARATOR ', ')
@@ -28,17 +59,16 @@ $queryCompras = "
         ) AS productos_comprados
     FROM compras c
     LEFT JOIN proveedores pr ON c.proveedor_id = pr.id
+    $whereSQL
     ORDER BY c.id DESC
 ";
 
 $resCompras = $conn->query($queryCompras);
 
-// Depuración directa: si hay error en MySQL lo muestra de inmediato en pantalla
 if (!$resCompras) {
   die("<div class='p-4 bg-red-100 text-red-700 font-bold'>Error MySQL: " . $conn->error . "</div>");
 }
 ?>
-
 
 
 <main class="pt-24 pb-32 px-8 w-full">
@@ -157,9 +187,9 @@ if (!$resCompras) {
           </a>
 
           <a
-            href="?estado=en_transito"
+            href="?estado=pendientes"
             class="block hover:bg-surface-container-high px-4 py-2.5 w-full text-left text-sm font-medium text-on-surface transition-colors">
-            En Tránsito
+            Pendientes
           </a>
 
           <a
@@ -183,7 +213,7 @@ if (!$resCompras) {
 
 
   <!-- Contenedor de Tarjetas de Compras (4 Columnas) -->
-  <section class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+  <section id="contenedor-tarjetas-compras" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
 
     <?php if ($resCompras && $resCompras->num_rows > 0): ?>
       <?php while ($compra = $resCompras->fetch_assoc()): ?>
@@ -202,13 +232,22 @@ if (!$resCompras) {
 
         $productosTexto = !empty($compra['productos_comprados']) ? $compra['productos_comprados'] : 'Sin productos asignados';
         $esFinalizable = in_array($estado, ['PENDIENTE', 'EN TRANSITO', 'EN TRÁNSITO']);
+
+        // Datos limpios para el buscador
+        $numOrden = strtolower(trim($compra['numero_orden'] ?? ''));
+        $numFactura = strtolower(trim($compra['numero_factura_proveedor'] ?? ''));
+        $nomProveedor = strtolower(trim($compra['nombre_proveedor'] ?? ''));
         ?>
 
-        <!-- Card Individual -->
-        <div class="glass-card relative p-4 rounded-xl flex flex-col justify-between gap-3 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 border border-outline-variant/30 bg-surface-bright/90">
+        <!-- Card Individual (Clic abre el detalle) -->
+        <div onclick="verDetalleCompra(<?= $compra['id'] ?>)"
+          class="tarjeta-compra-item cursor-pointer glass-card relative p-4 rounded-xl flex flex-col justify-between gap-3 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 border border-outline-variant/30 bg-surface-bright/90 group"
+          data-orden="<?= htmlspecialchars($numOrden) ?>"
+          data-factura="<?= htmlspecialchars($numFactura) ?>"
+          data-proveedor="<?= htmlspecialchars($nomProveedor) ?>">
 
           <!-- Header: N° Orden, Estado y Menú 3 Puntos -->
-          <div class="flex justify-between items-center gap-1.5">
+          <div class="flex justify-between items-center gap-1.5" onclick="event.stopPropagation()">
             <span class="text-primary font-label-caps text-[11px] font-bold tracking-wider truncate flex-1" title="<?= htmlspecialchars($compra['numero_orden'] ?? '') ?>">
               #<?= htmlspecialchars($compra['numero_orden'] ?? 'S/N') ?>
             </span>
@@ -230,9 +269,20 @@ if (!$resCompras) {
               <!-- Menú Flotante de Acciones -->
               <div
                 id="menu-card-<?= $compra['id'] ?>"
-                class="hidden menu-card-flotante absolute right-0 top-8 z-50 bg-surface-bright border border-outline-variant/30 shadow-2xl rounded-xl py-1.5 w-44 animate-fade-in">
+                class="hidden menu-card-flotante absolute right-0 top-8 z-50 bg-surface-bright border border-outline-variant/30 shadow-2xl rounded-xl py-1.5 w-48 animate-fade-in text-left">
+
+                <!-- Botón Ver Detalle (SIEMPRE DISPONIBLE) -->
+                <button
+                  type="button"
+                  onclick="verDetalleCompra(<?= $compra['id'] ?>)"
+                  class="w-full px-3 py-2 text-left text-xs font-medium text-on-surface hover:bg-surface-container-high flex items-center gap-2 transition-colors">
+                  <span class="material-symbols-outlined text-[16px] text-primary">visibility</span>
+                  <span>Ver Factura / Detalle</span>
+                </button>
 
                 <?php if ($esFinalizable): ?>
+                  <div class="my-1 border-t border-outline-variant/20"></div>
+
                   <!-- Botón Finalizar / Recibir -->
                   <button
                     type="button"
@@ -250,10 +300,6 @@ if (!$resCompras) {
                     <span class="material-symbols-outlined text-[16px] text-error">cancel</span>
                     <span>Cancelar Compra</span>
                   </button>
-                <?php else: ?>
-                  <div class="px-3 py-2 text-[11px] text-outline text-center italic">
-                    Orden <?= strtolower($compra['status']) ?>
-                  </div>
                 <?php endif; ?>
 
               </div>
@@ -264,8 +310,11 @@ if (!$resCompras) {
           <div>
             <p class="text-on-surface-variant text-[10px] font-label-caps opacity-60 uppercase truncate">
               <?= htmlspecialchars($compra['nombre_proveedor']) ?>
+              <?php if (!empty($compra['numero_factura_proveedor'])): ?>
+                <span class="normal-case opacity-75 font-normal">· (Fac: <?= htmlspecialchars($compra['numero_factura_proveedor']) ?>)</span>
+              <?php endif; ?>
             </p>
-            <h3 class="font-title-sm text-sm font-semibold text-on-surface line-clamp-2 mt-0.5" title="<?= htmlspecialchars($productosTexto) ?>">
+            <h3 class="font-title-sm text-sm font-semibold text-on-surface line-clamp-2 mt-0.5 group-hover:text-primary transition-colors" title="<?= htmlspecialchars($productosTexto) ?>">
               <?= htmlspecialchars($productosTexto) ?>
             </h3>
           </div>
@@ -292,6 +341,13 @@ if (!$resCompras) {
         <p class="text-xs text-on-surface-variant mt-1">Registra una nueva compra desde el botón superior.</p>
       </div>
     <?php endif; ?>
+
+    <!-- Mensaje flotante cuando no hay resultados en la búsqueda -->
+    <div id="mensaje-sin-resultados-busqueda" class="hidden col-span-full py-12 flex flex-col items-center justify-center text-center">
+      <span class="material-symbols-outlined text-outline text-4xl mb-1">search_off</span>
+      <p class="text-sm font-semibold text-on-surface">No se encontraron resultados</p>
+      <p class="text-xs text-on-surface-variant">Ninguna compra coincide con ese número de factura o proveedor.</p>
+    </div>
 
   </section>
 
@@ -679,57 +735,134 @@ if (!$resCompras) {
 </div>
 
 
+<!-- =========================================================
+     MODAL: VER DETALLE / FACTURA COMPLETA DE COMPRA
+========================================================= -->
+<div id="modal-ver-detalle-compra" class="hidden z-[999] fixed inset-0 justify-center items-center p-3 sm:p-4">
+
+  <!-- BACKDROP (SIN EVENTO CLICK PARA EVITAR CIERRES ACCIDENTALES) -->
+  <div class="absolute inset-0 bg-on-background/40 backdrop-blur-sm"></div>
+
+  <!-- MODAL CONTAINER -->
+  <main class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[24px] w-full max-w-[750px] max-h-[92vh] overflow-hidden animate-slide-up">
+
+    <!-- HEADER PANORÁMICO -->
+    <div class="relative h-20 sm:h-22 shrink-0 overflow-hidden print:hidden">
+      <!-- FOTO DE CABECERA PERFUMERÍA -->
+      <img
+        src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=80"
+        class="w-full h-full object-cover object-center brightness-90"
+        alt="Detalle de Compra">
+
+      <!-- GRADIENT OVERLAY -->
+      <div class="absolute inset-0 bg-gradient-to-t from-surface-bright via-surface-bright/75 to-black/35"></div>
+
+      <!-- BOTÓN CERRAR (X) SUPERIOR DERECHO -->
+      <button 
+        type="button" 
+        onclick="cerrarModalDetalle()" 
+        class="absolute top-3 right-4 z-10 flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-8 h-8 text-on-surface-variant shadow-sm active:scale-90 transition-all"
+        title="Cerrar">
+        <span class="material-symbols-outlined text-base">close</span>
+      </button>
+
+      <!-- TEXTO Y BADGES DEL HEADER -->
+      <div class="absolute bottom-2.5 left-5 right-14 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 class="font-bold text-on-surface text-lg sm:text-xl drop-shadow-sm">Comprobante de Compra</h2>
+            <span id="detalle_badge_orden" class="flex items-center gap-1 bg-surface-bright/90 backdrop-blur-md px-2.5 py-0.5 border border-primary/30 rounded-full font-bold text-primary text-[11px] shadow-sm tracking-wider">
+              <span class="material-symbols-outlined text-[13px]">receipt</span>
+              <span id="detalle_txt_orden">#Cargando...</span>
+            </span>
+          </div>
+          <p class="text-on-surface-variant text-[11px] mt-0.5">Información completa de la orden y productos adquiridos</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CUERPO IMPRIMIBLE Y SCROLLABLE -->
+    <div id="imprimible-comprobante-compra" class="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
+      
+      <!-- DATOS PRINCIPALES DE LA COMPRA (GRID 2x2) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface-container-low p-3.5 rounded-2xl border border-outline-variant/20">
+        <div>
+          <p class="text-[10px] uppercase font-bold text-on-surface-variant opacity-60">Proveedor</p>
+          <p id="detalle_txt_proveedor" class="text-xs font-semibold text-on-surface mt-0.5 truncate">---</p>
+        </div>
+        <div>
+          <p class="text-[10px] uppercase font-bold text-on-surface-variant opacity-60">N° Factura Prov.</p>
+          <p id="detalle_txt_factura" class="text-xs font-semibold text-primary mt-0.5 truncate">S/N</p>
+        </div>
+        <div>
+          <p class="text-[10px] uppercase font-bold text-on-surface-variant opacity-60">Fecha Emisión</p>
+          <p id="detalle_txt_fecha" class="text-xs font-medium text-on-surface mt-0.5">---</p>
+        </div>
+        <div>
+          <p class="text-[10px] uppercase font-bold text-on-surface-variant opacity-60">Estado</p>
+          <span id="detalle_txt_estado_badge" class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase">---</span>
+        </div>
+      </div>
+
+      <!-- TABLA DE PRODUCTOS ADQUIRIDOS -->
+      <div>
+        <h4 class="text-xs font-bold text-on-surface mb-2 uppercase tracking-wide">Productos de la Orden</h4>
+        <div class="border border-outline-variant/20 rounded-2xl overflow-hidden bg-surface-container-low/50">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-outline-variant/20 bg-surface-bright/70 text-[10px] font-bold text-on-surface-variant uppercase tracking-wider">
+                <th class="py-2.5 px-3">Producto</th>
+                <th class="py-2.5 px-2 text-center">Cant.</th>
+                <th class="py-2.5 px-3 text-right">Costo Unit.</th>
+                <th class="py-2.5 px-3 text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody id="detalle_tabla_productos" class="divide-y divide-outline-variant/20 text-xs">
+              <!-- Cargado dinámicamente vía JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RESUMEN DE TOTALES Y NOTAS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+        <!-- BLOQUE DE NOTAS / OBSERVACIONES -->
+        <div id="detalle_bloque_notas" class="bg-surface-container-low p-3 rounded-2xl border border-outline-variant/20 text-xs">
+          <p class="font-bold text-[10px] uppercase text-on-surface-variant opacity-70 mb-1">Notas / Observaciones</p>
+          <p id="detalle_txt_notas" class="text-on-surface italic text-[11px]">Sin observaciones registradas.</p>
+        </div>
+
+        <!-- TOTALES -->
+        <div class="bg-surface-container-low p-3.5 rounded-2xl border border-outline-variant/20 flex flex-col justify-between">
+          <div class="flex justify-between items-center text-xs text-on-surface-variant mb-1">
+            <span>Total Unidades:</span>
+            <b id="detalle_txt_total_unidades" class="text-on-surface font-semibold">0</b>
+          </div>
+          <div class="flex justify-between items-center pt-2 border-t border-outline-variant/20">
+            <span class="text-xs font-bold uppercase tracking-wider text-on-surface">Total Compra:</span>
+            <span id="detalle_txt_total_general" class="text-base font-bold text-primary">C$ 0.00</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- FOOTER CON BOTÓN DE IMPRESIÓN Y BOTÓN CERRAR -->
+    <div class="flex justify-between items-center gap-2.5 bg-surface-bright px-5 py-3.5 border-outline-variant/20 border-t shrink-0">
+      <button type="button" onclick="imprimirComprobanteCompra()" class="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-surface-container-high hover:bg-surface-variant text-on-surface rounded-xl transition">
+        <span class="material-symbols-outlined text-[16px]">print</span>
+        <span>Imprimir Comprobante</span>
+      </button>
+
+      <button type="button" onclick="cerrarModalDetalle()" class="px-5 py-2 text-xs font-semibold bg-primary text-on-primary rounded-xl hover:bg-primary/90 shadow-sm transition">
+        Cerrar
+      </button>
+    </div>
+
+  </main>
+</div>
 
 
-
-<script>
-  // Manejo de despliegue para ambos menús (Fecha y Estado)
-  document.addEventListener("DOMContentLoaded", function() {
-    const btnFiltros = document.getElementById("btn-filtros-compras");
-    const menuFiltros = document.getElementById("menu-filtros-compras");
-
-    const btnFecha = document.getElementById("btn-filtro-fecha-compras");
-    const menuFecha = document.getElementById("menu-filtro-fecha-compras");
-    const btnLimpiarFecha = document.getElementById("btn-limpiar-fecha");
-
-    // Toggle Menú Estados
-    if (btnFiltros && menuFiltros) {
-      btnFiltros.addEventListener("click", function(e) {
-        e.stopPropagation();
-        if (menuFecha) menuFecha.classList.add("hidden");
-        menuFiltros.classList.toggle("hidden");
-      });
-    }
-
-    // Toggle Menú Fechas
-    if (btnFecha && menuFecha) {
-      btnFecha.addEventListener("click", function(e) {
-        e.stopPropagation();
-        if (menuFiltros) menuFiltros.classList.add("hidden");
-        menuFecha.classList.toggle("hidden");
-      });
-    }
-
-    // Limpiar campos de fecha
-    if (btnLimpiarFecha) {
-      btnLimpiarFecha.addEventListener("click", function() {
-        document.getElementById("filtro_fecha_desde").value = "";
-        document.getElementById("filtro_fecha_hasta").value = "";
-        window.location.href = window.location.pathname;
-      });
-    }
-
-    // Cerrar al hacer click afuera
-    document.addEventListener("click", function(e) {
-      if (menuFiltros && !menuFiltros.contains(e.target) && !btnFiltros.contains(e.target)) {
-        menuFiltros.classList.add("hidden");
-      }
-      if (menuFecha && !menuFecha.contains(e.target) && !btnFecha.contains(e.target)) {
-        menuFecha.classList.add("hidden");
-      }
-    });
-  });
-</script>
 
 <script src="../../assets/js/compras.js"></script>
 

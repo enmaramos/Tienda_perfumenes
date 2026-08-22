@@ -47,7 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
 }
 
 // ============================================================================
-// 1.1 ACCIÓN: OBTENER DETALLE DE UNA COMPRA PARA FINALIZARLA (GET)
+// 1.1 ACCIÓN: OBTENER DETALLE DE UNA COMPRA PARA FINALIZARLA O VERLA (GET)
 // ============================================================================
 if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['accion'] === 'obtener_detalle_compra') {
 
@@ -63,8 +63,26 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         exit;
     }
 
-    // Cabecera de compra
-    $stmtC = $conn->prepare("SELECT id, numero_orden, numero_factura_proveedor, status, total, notas FROM compras WHERE id = ? LIMIT 1");
+    // Cabecera de compra con proveedor y todas las fechas
+    $sqlCabecera = "
+        SELECT 
+            c.id, 
+            c.numero_orden, 
+            c.numero_factura_proveedor, 
+            c.status, 
+            c.total, 
+            c.notas,
+            c.fecha,
+            c.fecha_entrega,
+            c.fecha_cancelacion,
+            COALESCE(pr.nombre, 'Sin Proveedor') AS nombre_proveedor
+        FROM compras c
+        LEFT JOIN proveedores pr ON c.proveedor_id = pr.id
+        WHERE c.id = ? 
+        LIMIT 1
+    ";
+    
+    $stmtC = $conn->prepare($sqlCabecera);
     $stmtC->bind_param("i", $compra_id);
     $stmtC->execute();
     $compra = $stmtC->get_result()->fetch_assoc();
@@ -217,7 +235,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 }
 
 // ============================================================================
-// 3. ACCIÓN: CAMBIAR ESTADO DE LA ORDEN (FINALIZAR CON VALIDACIONES / CANCELAR)
+// 3. ACCIÓN: CAMBIAR ESTADO DE LA ORDEN (FINALIZAR / CANCELAR)
 // ============================================================================
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['accion'] === 'cambiar_estado_orden') {
 
@@ -336,9 +354,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             $stmtUpdateCompra->bind_param("ssdi", $factura_prov, $nota_usuario, $nuevoTotalCalculado, $compra_id);
             $stmtUpdateCompra->execute();
 
-            // Auditoría del cambio de estado de la compra
+            // Auditoría del cambio de estado de la compra (CAMPO: Estado)
             $tablaCompras    = "compras";
-            $campoModificado = "status";
+            $campoModificado = "Estado";
             $valorAnterior   = $estadoActual;
             $valorNuevo      = "RECIBIDO (Fac: $factura_prov)" . (!empty($nota_usuario) ? " | Notas: $nota_usuario" : "");
 
@@ -358,9 +376,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             $stmtUpdate->bind_param("si", $nota_usuario, $compra_id);
             $stmtUpdate->execute();
 
-            // Auditoría de cancelación
+            // Auditoría de cancelación (CAMPO: Estado)
             $tablaCompras    = "compras";
-            $campoModificado = "status";
+            $campoModificado = "Estado";
             $valorAnterior   = $estadoActual;
             $valorNuevo      = "CANCELADO (Orden #$numeroOrden) | Motivo: $nota_usuario";
 

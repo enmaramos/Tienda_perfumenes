@@ -690,8 +690,10 @@ function cambiarEstadoCompra(compraId, accion, numeroOrden) {
 }
 
 // ============================================================================
-// MODAL FINALIZAR / RECIBIR COMPRA (VALIDACIÓN EXACTA)
+// MODAL FINALIZAR / RECIBIR COMPRA (CANTIDAD ESTÁTICA / NO EDITABLE)
 // ============================================================================
+
+let productosOrdenActual = [];
 
 async function abrirModalFinalizar(compraId, numeroOrden) {
     const modal = document.getElementById("modal-finalizar-compra");
@@ -705,6 +707,7 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
     if (badgeTexto) badgeTexto.textContent = `#${numeroOrden}`;
     inputFactura.value = "";
     inputNotas.value = "";
+    productosOrdenActual = [];
     contenedor.innerHTML = `<div class="p-6 text-center text-xs text-on-surface-variant flex items-center justify-center gap-2"><span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Cargando productos...</div>`;
 
     modal.classList.remove("hidden");
@@ -715,30 +718,32 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
         const data = await res.json();
 
         if (data.status === "success") {
+            productosOrdenActual = data.items;
+
             if (data.compra.numero_factura_proveedor) {
                 inputFactura.value = data.compra.numero_factura_proveedor;
             }
 
             contenedor.innerHTML = "";
             data.items.forEach(it => {
+                const img = it.imagen_url ? `/Tienda_perfumenes/${it.imagen_url}` : null;
+
                 contenedor.innerHTML += `
                     <div class="flex items-center justify-between p-2.5 bg-surface-bright rounded-xl border border-outline-variant/20 gap-3">
-                        <div class="flex-1 min-w-0">
-                            <h4 class="font-semibold text-xs text-on-surface truncate">${it.nombre}</h4>
-                            <p class="text-[10px] text-outline">Solicitado: <b class="text-primary font-bold">${it.cantidad}</b> uds | SKU: ${it.sku || 'S/N'}</p>
+                        <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                            <div class="w-9 h-9 rounded-lg bg-surface-container-high flex justify-center items-center overflow-hidden shrink-0">
+                                ${img ? `<img src="${img}" class="w-full h-full object-cover" alt="${it.nombre}">` : `<span class="material-symbols-outlined text-outline text-[18px]">inventory_2</span>`}
+                            </div>
+                            <div class="min-w-0">
+                                <h4 class="font-semibold text-xs text-on-surface truncate">${it.nombre}</h4>
+                                <p class="text-[10px] text-outline">SKU: ${it.sku || 'S/N'} · Costo: C$ ${parseFloat(it.precio_costo).toFixed(2)}</p>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <label class="text-[11px] font-medium text-on-surface-variant">Recibido:</label>
-                            <input type="number" 
-                                   id="cant_recibida_${it.id}" 
-                                   data-detalle-id="${it.id}" 
-                                   data-prod-id="${it.producto_id}" 
-                                   data-costo="${it.precio_costo}" 
-                                   data-pedido="${it.cantidad}" 
-                                   data-nombre="${it.nombre}"
-                                   min="0" 
-                                   value="${it.cantidad}" 
-                                   class="w-16 h-8 px-2 text-xs text-center font-bold bg-surface-container-low border border-outline-variant/40 focus:border-primary rounded-lg outline-none transition-all">
+
+                        <!-- Cantidad Fija Estática -->
+                        <div class="flex items-center gap-1.5 shrink-0 bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant/30 select-none">
+                            <span class="text-[10px] text-on-surface-variant font-medium">A ingresar:</span>
+                            <span class="text-xs font-bold text-primary font-mono">${it.cantidad} uds</span>
                         </div>
                     </div>
                 `;
@@ -759,7 +764,7 @@ function cerrarModalFinalizar() {
     }
 }
 
-// Validación y envío de recepción
+// Envío y Confirmación de Recepción
 document.addEventListener("DOMContentLoaded", function () {
     const formFinalizar = document.getElementById("form-confirmar-recepcion");
 
@@ -771,7 +776,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const numFactura = document.getElementById("finalizar_numero_factura").value.trim();
             const notas = document.getElementById("finalizar_notas").value.trim();
 
-            // 1. VALIDACIÓN: N° Factura OBLIGATORIO (NO CIERRA EL MODAL)
+            // 1. Factura obligatoria (NO CIERRA EL MODAL)
             if (!numFactura) {
                 Swal.fire({
                     icon: 'warning',
@@ -783,61 +788,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            // 2. VALIDACIÓN: Cantidad exacta recibida vs solicitada (NO CIERRA EL MODAL)
-            const itemsRecibidos = [];
-            const inputs = document.querySelectorAll("[id^='cant_recibida_']");
+            // 2. Mapear los productos cargados con sus cantidades exactas
+            const itemsRecibidos = productosOrdenActual.map(it => ({
+                detalle_id: parseInt(it.id),
+                producto_id: parseInt(it.producto_id),
+                cantidad_recibida: parseInt(it.cantidad),
+                precio_costo: parseFloat(it.precio_costo)
+            }));
 
-            for (const inp of inputs) {
-                const detalleId = parseInt(inp.dataset.detalleId);
-                const prodId = parseInt(inp.dataset.prodId);
-                const precioCosto = parseFloat(inp.dataset.costo);
-                const cantPedida = parseInt(inp.dataset.pedido);
-                const nombreProducto = inp.dataset.nombre;
-                const cantRecibida = parseInt(inp.value);
-
-                if (isNaN(cantRecibida) || cantRecibida < 0) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Cantidad inválida',
-                        text: `Ingresa una cantidad válida para el producto "${nombreProducto}".`,
-                        confirmButtonColor: '#ba1a1a',
-                        confirmButtonText: 'Corregir'
-                    });
-                    return;
-                }
-
-                // VALIDACIÓN ESTRICTA: NI MÁS NI MENOS
-                if (cantRecibida < cantPedida) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Discrepancia en cantidades',
-                        html: `La cantidad recibida de <b>"${nombreProducto}"</b> (${cantRecibida}) es <b>menor</b> a la solicitada (${cantPedida}).<br><br>Para finalizar la compra, la cantidad debe coincidir exactamente.`,
-                        confirmButtonColor: '#ba1a1a',
-                        confirmButtonText: 'Entendido'
-                    });
-                    return;
-                }
-
-                if (cantRecibida > cantPedida) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Discrepancia en cantidades',
-                        html: `La cantidad recibida de <b>"${nombreProducto}"</b> (${cantRecibida}) <b>sobrepasa</b> la cantidad solicitada (${cantPedida}).<br><br>No puedes ingresar más unidades de las registradas en la orden de compra.`,
-                        confirmButtonColor: '#ba1a1a',
-                        confirmButtonText: 'Entendido'
-                    });
-                    return;
-                }
-
-                itemsRecibidos.push({
-                    detalle_id: detalleId,
-                    producto_id: prodId,
-                    cantidad_recibida: cantRecibida,
-                    precio_costo: precioCosto
-                });
-            }
-
-            // 3. Confirmación y Envío
             const btn = document.getElementById("btn-submit-finalizar");
             btn.disabled = true;
             btn.textContent = "Ingresando stock...";
@@ -990,3 +948,323 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 });
+
+
+
+
+
+
+// ============================================================================
+// BUSCADOR EN TIEMPO REAL (ÚNICAMENTE POR N° FACTURA/ORDEN O PROVEEDOR)
+// ============================================================================
+document.addEventListener("DOMContentLoaded", function () {
+    const inputBuscador = document.getElementById("buscar-compras");
+    const tarjetasCompras = document.querySelectorAll(".tarjeta-compra-item");
+    const msgSinResultados = document.getElementById("mensaje-sin-resultados-busqueda");
+
+    if (inputBuscador) {
+        inputBuscador.addEventListener("input", function () {
+            const criterio = this.value.toLowerCase().trim();
+            let tarjetasVisibles = 0;
+
+            tarjetasCompras.forEach(tarjeta => {
+                const orden = tarjeta.dataset.orden || "";
+                const factura = tarjeta.dataset.factura || "";
+                const proveedor = tarjeta.dataset.proveedor || "";
+
+                // Busca exclusivamente en Número de Orden, Factura del Proveedor o Nombre del Proveedor
+                const coincide = orden.includes(criterio) || 
+                                 factura.includes(criterio) || 
+                                 proveedor.includes(criterio);
+
+                if (coincide) {
+                    tarjeta.classList.remove("hidden");
+                    tarjetasVisibles++;
+                } else {
+                    tarjeta.classList.add("hidden");
+                }
+            });
+
+            // Control del aviso "Sin resultados"
+            if (msgSinResultados) {
+                if (tarjetasVisibles === 0 && tarjetasCompras.length > 0) {
+                    msgSinResultados.classList.remove("hidden");
+                } else {
+                    msgSinResultados.classList.add("hidden");
+                }
+            }
+        });
+    }
+});
+
+
+// ============================================================================
+// DROPDOWNS DE FILTRO (FECHAS Y ESTADOS)
+// ============================================================================
+document.addEventListener("DOMContentLoaded", function () {
+    const btnFiltros = document.getElementById("btn-filtros-compras");
+    const menuFiltros = document.getElementById("menu-filtros-compras");
+
+    const btnFecha = document.getElementById("btn-filtro-fecha-compras");
+    const menuFecha = document.getElementById("menu-filtro-fecha-compras");
+    const btnLimpiarFecha = document.getElementById("btn-limpiar-fecha");
+
+    // 1. Toggle Menú Estados
+    if (btnFiltros && menuFiltros) {
+        btnFiltros.addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (menuFecha) menuFecha.classList.add("hidden");
+            menuFiltros.classList.toggle("hidden");
+        });
+    }
+
+    // 2. Toggle Menú Fechas
+    if (btnFecha && menuFecha) {
+        btnFecha.addEventListener("click", function (e) {
+            e.stopPropagation();
+            if (menuFiltros) menuFiltros.classList.add("hidden");
+            menuFecha.classList.toggle("hidden");
+        });
+    }
+
+    // 3. Limpiar campos de fecha y recargar sin filtros de fecha
+    if (btnLimpiarFecha) {
+        btnLimpiarFecha.addEventListener("click", function () {
+            const inputDesde = document.getElementById("filtro_fecha_desde");
+            const inputHasta = document.getElementById("filtro_fecha_hasta");
+            if (inputDesde) inputDesde.value = "";
+            if (inputHasta) inputHasta.value = "";
+
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.delete('fecha_desde');
+            urlParams.delete('fecha_hasta');
+
+            const nuevaQuery = urlParams.toString();
+            window.location.href = window.location.pathname + (nuevaQuery ? '?' + nuevaQuery : '');
+        });
+    }
+
+    // 4. Cerrar desplegables al hacer clic fuera
+    document.addEventListener("click", function (e) {
+        if (menuFiltros && !menuFiltros.contains(e.target) && !btnFiltros.contains(e.target)) {
+            menuFiltros.classList.add("hidden");
+        }
+        if (menuFecha && !menuFecha.contains(e.target) && !btnFecha.contains(e.target)) {
+            menuFecha.classList.add("hidden");
+        }
+    });
+});
+
+
+// ============================================================================
+// MODAL: VER DETALLE / FACTURA COMPLETA
+// ============================================================================
+
+async function verDetalleCompra(compraId) {
+    const modal = document.getElementById("modal-ver-detalle-compra");
+    const txtOrden = document.getElementById("detalle_txt_orden");
+    const txtProv = document.getElementById("detalle_txt_proveedor");
+    const txtFac = document.getElementById("detalle_txt_factura");
+    const txtFecha = document.getElementById("detalle_txt_fecha");
+    const badgeEstado = document.getElementById("detalle_txt_estado_badge");
+    const tabla = document.getElementById("detalle_tabla_productos");
+    const txtNotas = document.getElementById("detalle_txt_notas");
+    const txtTotalUnidades = document.getElementById("detalle_txt_total_unidades");
+    const txtTotalGeneral = document.getElementById("detalle_txt_total_general");
+
+    txtOrden.textContent = "#Cargando...";
+    tabla.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-on-surface-variant text-xs"><span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Cargando factura...</td></tr>`;
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+    try {
+        const res = await fetch(`/Tienda_perfumenes/controllers/crud_compras.php?accion=obtener_detalle_compra&compra_id=${compraId}`);
+        const data = await res.json();
+
+        if (data.status === "success") {
+            const c = data.compra;
+            
+            // Asignación de datos
+            txtOrden.textContent = `#${c.numero_orden || 'S/N'}`;
+            txtProv.textContent = c.nombre_proveedor || 'Sin Proveedor';
+            txtFac.textContent = (c.numero_factura_proveedor && c.numero_factura_proveedor.trim() !== '') ? c.numero_factura_proveedor : 'Sin Factura';
+            txtNotas.textContent = (c.notas && c.notas.trim() !== '') ? c.notas : 'Sin observaciones registradas.';
+
+            // Determinar la fecha según el estado
+            const st = (c.status || 'PENDIENTE').toUpperCase();
+            let fechaMostrar = c.fecha; // Por defecto la de creación
+
+            if (st === 'RECIBIDO' && c.fecha_entrega) {
+                fechaMostrar = c.fecha_entrega;
+            } else if (st === 'CANCELADO' && c.fecha_cancelacion) {
+                fechaMostrar = c.fecha_cancelacion;
+            }
+
+            if (fechaMostrar) {
+                const f = new Date(fechaMostrar);
+                txtFecha.textContent = f.toLocaleDateString('es-ES', { 
+                    day: '2-digit', 
+                    month: 'short', 
+                    year: 'numeric', 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+            } else {
+                txtFecha.textContent = 'S/F';
+            }
+
+            // Estado Badge
+            badgeEstado.textContent = st;
+            if (st === 'RECIBIDO') {
+                badgeEstado.className = "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-green-100 text-green-700";
+            } else if (st === 'CANCELADO') {
+                badgeEstado.className = "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-100 text-red-700";
+            } else {
+                badgeEstado.className = "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-secondary-container text-on-secondary-container";
+            }
+
+            // Renderizar filas de productos
+            tabla.innerHTML = "";
+            let sumaUnidades = 0;
+            let sumaTotal = 0;
+
+            data.items.forEach(it => {
+                const cant = parseInt(it.cantidad) || 0;
+                const costo = parseFloat(it.precio_costo) || 0;
+                const sub = cant * costo;
+                
+                sumaUnidades += cant;
+                sumaTotal += sub;
+                const img = it.imagen_url ? `/Tienda_perfumenes/${it.imagen_url}` : null;
+
+                tabla.innerHTML += `
+                    <tr class="hover:bg-surface-bright/50 transition">
+                        <td class="py-2.5 px-3 flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-surface-container-high flex justify-center items-center overflow-hidden shrink-0">
+                                ${img ? `<img src="${img}" class="w-full h-full object-cover" alt="${it.nombre}">` : `<span class="material-symbols-outlined text-outline text-[16px]">inventory_2</span>`}
+                            </div>
+                            <div class="truncate">
+                                <p class="font-semibold text-on-surface truncate">${it.nombre}</p>
+                                <span class="text-[9px] text-outline">SKU: ${it.sku || 'S/N'}</span>
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-2 text-center font-bold text-on-surface">${cant}</td>
+                        <td class="py-2.5 px-3 text-right text-on-surface-variant font-medium">C$ ${costo.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-primary">C$ ${sub.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            txtTotalUnidades.textContent = sumaUnidades;
+            txtTotalGeneral.textContent = `C$ ${sumaTotal.toFixed(2)}`;
+
+        } else {
+            tabla.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-error text-xs">Error al cargar datos de la compra.</td></tr>`;
+        }
+    } catch (e) {
+        console.error("Error al obtener detalle:", e);
+        tabla.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-error text-xs">Error de comunicación con el servidor.</td></tr>`;
+    }
+}
+
+function cerrarModalDetalle() {
+    const modal = document.getElementById("modal-ver-detalle-compra");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+    }
+}
+
+function imprimirComprobanteCompra() {
+    const contenido = document.getElementById("imprimible-comprobante-compra").innerHTML;
+    const numOrden = document.getElementById("detalle_txt_orden").textContent;
+    
+    // Ruta a tu imagen dentro del proyecto
+    const rutaLogo = "/Tienda_perfumenes/assets/img/garagon_logo_formal_corners.png"; 
+
+    const ventana = window.open('', '_blank');
+    ventana.document.write(`
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="UTF-8">
+            <title>Comprobante de Compra - ${numOrden}</title>
+            <script src="https://cdn.tailwindcss.com"></script>
+            <style>
+                @page {
+                    size: letter;
+                    margin: 12mm;
+                }
+                body {
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                    color: #1a1a1a;
+                    background: #fff;
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }
+                @media print {
+                    .no-print { display: none !important; }
+                    body { padding: 0 !important; }
+                }
+            </style>
+        </head>
+        <body class="p-6">
+            <div class="max-w-3xl mx-auto border border-gray-200 rounded-3xl p-6 sm:p-8 shadow-xs">
+                
+                <!-- HEADER CON LOGO DE PERFUMERÍA GARAGON -->
+                <div class="flex justify-between items-center border-b border-gray-200 pb-5 mb-6">
+                    <div class="flex items-center gap-4">
+                        <img 
+                            src="${rutaLogo}" 
+                            alt="Perfumería Garagon" 
+                            class="w-16 h-16 rounded-2xl object-cover shadow-sm border border-amber-900/10"
+                            onerror="this.style.display='none'">
+                        <div>
+                            <h1 class="text-xl font-black tracking-wider text-gray-900 uppercase">Perfumería Garagon</h1>
+                            <p class="text-xs font-medium text-gray-500">Fragancias Exclusivas & Perfumería Fina</p>
+                            <p class="text-[11px] text-gray-400">Sistema Integrado de Gestión (SIGOP)</p>
+                        </div>
+                    </div>
+                    
+                    <div class="text-right">
+                        <span class="inline-block bg-amber-50 text-amber-900 border border-amber-200/60 px-3 py-1 rounded-full text-xs font-bold tracking-wide uppercase mb-1">
+                            Orden de Compra
+                        </span>
+                        <p class="text-base font-black text-gray-800">${numOrden}</p>
+                    </div>
+                </div>
+
+                <!-- CONTENIDO DEL COMPROBANTE -->
+                <div class="space-y-4">
+                    ${contenido}
+                </div>
+
+                <!-- FOOTER DE IMPRESIÓN / FIRMAS -->
+                <div class="mt-12 pt-6 border-t border-gray-200 grid grid-cols-2 gap-8 text-center text-xs text-gray-500">
+                    <div>
+                        <div class="border-b border-gray-300 w-48 mx-auto mb-2 pb-8"></div>
+                        <p class="font-bold text-gray-700">Recibido Conforme</p>
+                        <p class="text-[10px] text-gray-400">Firma y Sello Almacén</p>
+                    </div>
+                    <div>
+                        <div class="border-b border-gray-300 w-48 mx-auto mb-2 pb-8"></div>
+                        <p class="font-bold text-gray-700">Autorizado Por</p>
+                        <p class="text-[10px] text-gray-400">Administración / Compras</p>
+                    </div>
+                </div>
+
+            </div>
+        </body>
+        </html>
+    `);
+    
+    ventana.document.close();
+    
+    // Esperar carga de imagen antes de imprimir
+    setTimeout(() => {
+        ventana.focus();
+        ventana.print();
+        ventana.close();
+    }, 450);
+}
