@@ -3,12 +3,40 @@ include 'includes/auth.php';
 include 'includes/head.php';
 include 'includes/menu.php';
 
-// Conexión segura usando la ruta absoluta desde views/admin
+// Conexión a la base de datos
 require_once __DIR__ . '/../../config/conexion.php';
 
-// Consulta con los nombres de columnas REALES de tu base de datos
+// 1. Proveedores para el modal
 $queryProveedores = "SELECT id, nombre, contacto_nombre FROM proveedores WHERE activo = 1 ORDER BY nombre ASC";
 $resProveedores   = $conn->query($queryProveedores);
+
+// 2. Consulta directa sin filtros WHERE para asegurar que traiga todas las compras
+$queryCompras = "
+    SELECT 
+        c.id,
+        c.numero_orden,
+        c.numero_factura_proveedor,
+        c.fecha,
+        c.status,
+        c.total,
+        COALESCE(pr.nombre, 'Sin Proveedor') AS nombre_proveedor,
+        (
+            SELECT GROUP_CONCAT(DISTINCT p.nombre SEPARATOR ', ')
+            FROM detalle_compras dc
+            INNER JOIN productos p ON dc.producto_id = p.id
+            WHERE dc.compra_id = c.id
+        ) AS productos_comprados
+    FROM compras c
+    LEFT JOIN proveedores pr ON c.proveedor_id = pr.id
+    ORDER BY c.id DESC
+";
+
+$resCompras = $conn->query($queryCompras);
+
+// Depuración directa: si hay error en MySQL lo muestra de inmediato en pantalla
+if (!$resCompras) {
+  die("<div class='p-4 bg-red-100 text-red-700 font-bold'>Error MySQL: " . $conn->error . "</div>");
+}
 ?>
 
 
@@ -30,136 +58,243 @@ $resProveedores   = $conn->query($queryProveedores);
       </button>
     </div>
   </section>
+
   <!-- Search & Filters -->
-  <section class="mb-stack-md">
-    <div class="flex flex-col gap-4">
-      <div class="relative w-full">
-        <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline">search</span>
-        <input
-          class="w-full pl-12 pr-4 py-3 bg-surface-container-lowest border-outline-variant/30 rounded-xl focus:ring-2 focus:ring-primary-container focus:border-primary transition-all"
-          placeholder="Buscar por ID o Proveedor..." type="text">
-      </div>
-      <div class="flex items-center gap-3 overflow-x-auto scroll-hide pb-2">
-        <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-primary-container text-on-primary-container font-label-caps text-label-caps border border-primary/10 shadow-sm">TODOS</button>
-        <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">PENDIENTES</button>
-        <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">EN TRÁNSITO</button>
-        <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">RECIBIDOS</button>
-        <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">CANCELADOS</button>
-        <button
-          class="whitespace-nowrap px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps hover:bg-secondary-container/30 transition-colors">FECHA</button>
-      </div>
+  <div class="flex lg:flex-row flex-col gap-3 mb-stack-md">
+
+    <!-- Buscador -->
+    <div class="relative flex-grow">
+      <span class="top-1/2 left-4 absolute text-outline -translate-y-1/2 material-symbols-outlined">
+        search
+      </span>
+      <input
+        id="buscar-compras"
+        class="bg-surface-container-lowest py-3 pr-4 pl-12 border focus:border-primary rounded-xl border-outline-variant/50 focus:ring-2 focus:ring-primary-container w-full font-body-md transition-all outline-none"
+        placeholder="Buscar por #Factura o Proveedor..."
+        type="text" />
     </div>
-  </section>
-  <!-- Orders List -->
-  <section class="space-y-gutter">
-    <!-- Card 1 -->
-    <div class="glass-card p-5 rounded-2xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-shadow"
-      style="opacity: 1; transform: translateY(0px); transition: 0.6s cubic-bezier(0.22, 1, 0.36, 1);">
-      <div class="flex justify-between items-start">
-        <div class="flex flex-col">
-          <span class="text-primary font-label-caps text-label-caps tracking-widest">#PO-2024-001</span>
-          <h3 class="font-title-sm text-title-sm text-on-surface">Essence of Grasse</h3>
+
+    <!-- Contenedor de Botones de Filtro (Fecha y Estados) -->
+    <div class="flex items-center gap-3">
+
+      <!-- 1. Botón Desplegable de Fecha -->
+      <div class="relative flex-1 sm:flex-none">
+        <button
+          id="btn-filtro-fecha-compras"
+          type="button"
+          class="flex items-center justify-center gap-2 bg-surface-container-high hover:bg-surface-variant px-4 py-3 rounded-xl font-button text-button text-on-surface-variant active:scale-95 transition-all w-full">
+          <span class="material-symbols-outlined text-[20px]">
+            calendar_today
+          </span>
+          <span id="label-filtro-fecha">Fecha</span>
+          <span class="material-symbols-outlined text-[18px]">
+            expand_more
+          </span>
+        </button>
+
+        <!-- Menú Dropdown Rango de Fechas -->
+        <div
+          id="menu-filtro-fecha-compras"
+          class="hidden right-0 z-50 absolute bg-surface-bright shadow-xl mt-2 p-4 border border-outline-variant/20 rounded-2xl w-72">
+          <p class="font-semibold text-xs text-on-surface mb-3">Filtrar por rango de fecha</p>
+
+          <form id="form-filtro-fechas" method="GET" class="space-y-3">
+            <div>
+              <label class="block text-[11px] font-medium text-on-surface-variant mb-1">Desde:</label>
+              <input
+                type="date"
+                name="fecha_desde"
+                id="filtro_fecha_desde"
+                class="w-full px-3 py-2 text-xs bg-surface-container-low border border-outline-variant/30 rounded-lg outline-none focus:border-primary">
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-on-surface-variant mb-1">Hasta:</label>
+              <input
+                type="date"
+                name="fecha_hasta"
+                id="filtro_fecha_hasta"
+                class="w-full px-3 py-2 text-xs bg-surface-container-low border border-outline-variant/30 rounded-lg outline-none focus:border-primary">
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button
+                type="button"
+                id="btn-limpiar-fecha"
+                class="flex-1 py-2 text-xs font-medium text-on-surface-variant hover:bg-surface-container-high rounded-lg transition-colors">
+                Limpiar
+              </button>
+              <button
+                type="submit"
+                class="flex-1 py-2 text-xs font-medium bg-primary text-on-primary rounded-lg hover:bg-primary/90 transition-colors shadow-sm">
+                Aplicar
+              </button>
+            </div>
+          </form>
         </div>
-        <span
-          class="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-caps text-[10px] uppercase">En
-          Tránsito</span>
       </div>
-      <div class="grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-4">
-        <div>
-          <p class="text-on-surface-variant text-[11px] font-label-caps opacity-60">FECHA</p>
-          <p class="font-body-md font-medium">12 Oct 2023</p>
-        </div>
-        <div class="text-right">
-          <p class="text-on-surface-variant text-[11px] font-label-caps opacity-60">TOTAL</p>
-          <p class="font-body-md font-bold text-primary">$4,250.00</p>
+
+      <!-- 2. Botón Desplegable de Estados -->
+      <div class="relative flex-1 sm:flex-none">
+        <button
+          id="btn-filtros-compras"
+          type="button"
+          class="flex items-center justify-center gap-2 bg-secondary-container px-4 py-3 rounded-xl font-button text-button text-on-secondary-container hover:opacity-90 active:scale-95 transition-all w-full">
+          <span class="material-symbols-outlined text-[20px]">
+            filter_list
+          </span>
+          <span>Filtros</span>
+        </button>
+
+        <!-- Menú Dropdown Estados -->
+        <div
+          id="menu-filtros-compras"
+          class="hidden right-0 z-50 absolute bg-surface-bright shadow-xl mt-2 border border-outline-variant/20 rounded-2xl w-48 overflow-hidden py-1">
+
+          <a
+            href="?estado=todos"
+            class="block hover:bg-surface-container-high px-4 py-2.5 w-full text-left text-sm font-medium text-on-surface transition-colors">
+            Todos
+          </a>
+
+          <a
+            href="?estado=en_transito"
+            class="block hover:bg-surface-container-high px-4 py-2.5 w-full text-left text-sm font-medium text-on-surface transition-colors">
+            En Tránsito
+          </a>
+
+          <a
+            href="?estado=recibidos"
+            class="block hover:bg-surface-container-high px-4 py-2.5 w-full text-left text-sm font-medium text-on-surface transition-colors">
+            Recibidos
+          </a>
+
+          <a
+            href="?estado=cancelados"
+            class="block hover:bg-surface-container-high px-4 py-2.5 w-full text-left text-sm font-medium text-on-surface transition-colors">
+            Cancelados
+          </a>
+
         </div>
       </div>
-      <div class="flex items-center gap-2 mt-2">
-        <div class="flex -space-x-2">
-          <div
-            class="w-8 h-8 rounded-full bg-tertiary-container flex items-center justify-center border-2 border-white shadow-sm overflow-hidden">
-            <img class="w-full h-full object-cover"
-              data-alt="Close-up macro photography of a crystal glass perfume bottle with a golden liquid inside, captured with soft focus and bokeh light effects that evoke luxury and elegance in a light-mode aesthetic."
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuC24CjWakBiGnLyAYP58a0BeyJq_oakhT3NHhVDrtrwdZF0DyT1_pLFA2bVGblii07mxDpXJ-3g9jWDslwnL7LIjCLCJb3pM6wHk-IGU2rc1POD7VbQ4mGzNsj5H2ncelr_Jpz3HMWjvSNvT4n9QgBljX2Nh207r_qxC7SHx5v_3rNpWhV8zpX86mY4fgHfeUAKv1lE4my2m3B2JNTXo09NUYqdWUrweIWiqwnKyshk_8gTefHr_1w6lQ">
+
+    </div>
+
+  </div>
+
+
+  <!-- Contenedor de Tarjetas de Compras (4 Columnas) -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+
+    <?php if ($resCompras && $resCompras->num_rows > 0): ?>
+      <?php while ($compra = $resCompras->fetch_assoc()): ?>
+        <?php
+        $fechaFormateada = !empty($compra['fecha']) ? date("d M Y", strtotime($compra['fecha'])) : 'S/F';
+        $estado = strtoupper(trim($compra['status'] ?? 'PENDIENTE'));
+        $badgeClase = "bg-surface-container-high text-on-surface-variant";
+
+        if ($estado === 'EN TRANSITO' || $estado === 'EN TRÁNSITO') {
+          $badgeClase = "bg-secondary-container text-on-secondary-container";
+        } elseif ($estado === 'RECIBIDO' || $estado === 'COMPLETADO') {
+          $badgeClase = "bg-green-100 text-green-700";
+        } elseif ($estado === 'CANCELADO') {
+          $badgeClase = "bg-red-100 text-red-700";
+        }
+
+        $productosTexto = !empty($compra['productos_comprados']) ? $compra['productos_comprados'] : 'Sin productos asignados';
+        $esFinalizable = in_array($estado, ['PENDIENTE', 'EN TRANSITO', 'EN TRÁNSITO']);
+        ?>
+
+        <!-- Card Individual -->
+        <div class="glass-card relative p-4 rounded-xl flex flex-col justify-between gap-3 shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 border border-outline-variant/30 bg-surface-bright/90">
+
+          <!-- Header: N° Orden, Estado y Menú 3 Puntos -->
+          <div class="flex justify-between items-center gap-1.5">
+            <span class="text-primary font-label-caps text-[11px] font-bold tracking-wider truncate flex-1" title="<?= htmlspecialchars($compra['numero_orden'] ?? '') ?>">
+              #<?= htmlspecialchars($compra['numero_orden'] ?? 'S/N') ?>
+            </span>
+
+            <span class="px-2 py-0.5 rounded-full <?= $badgeClase ?> font-label-caps text-[9px] uppercase font-semibold whitespace-nowrap shadow-xs">
+              <?= htmlspecialchars($compra['status'] ?? 'PENDIENTE') ?>
+            </span>
+
+            <!-- Botón de 3 Puntos (Dropdown) -->
+            <div class="relative dropdown-compra-wrapper">
+              <button
+                type="button"
+                onclick="toggleMenuCard(event, <?= $compra['id'] ?>)"
+                class="w-7 h-7 flex items-center justify-center rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high active:scale-90 transition-all"
+                title="Opciones">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+
+              <!-- Menú Flotante de Acciones -->
+              <div
+                id="menu-card-<?= $compra['id'] ?>"
+                class="hidden menu-card-flotante absolute right-0 top-8 z-50 bg-surface-bright border border-outline-variant/30 shadow-2xl rounded-xl py-1.5 w-44 animate-fade-in">
+
+                <?php if ($esFinalizable): ?>
+                  <!-- Botón Finalizar / Recibir -->
+                  <button
+                    type="button"
+                    onclick="cambiarEstadoCompra(<?= $compra['id'] ?>, 'RECIBIDO', '<?= htmlspecialchars($compra['numero_orden']) ?>')"
+                    class="w-full px-3 py-2 text-left text-xs font-medium text-green-700 hover:bg-green-50 flex items-center gap-2 transition-colors">
+                    <span class="material-symbols-outlined text-[16px] text-green-600">check_circle</span>
+                    <span>Finalizar Compra</span>
+                  </button>
+
+                  <!-- Botón Cancelar -->
+                  <button
+                    type="button"
+                    onclick="cambiarEstadoCompra(<?= $compra['id'] ?>, 'CANCELADO', '<?= htmlspecialchars($compra['numero_orden']) ?>')"
+                    class="w-full px-3 py-2 text-left text-xs font-medium text-error hover:bg-error/10 flex items-center gap-2 transition-colors">
+                    <span class="material-symbols-outlined text-[16px] text-error">cancel</span>
+                    <span>Cancelar Compra</span>
+                  </button>
+                <?php else: ?>
+                  <div class="px-3 py-2 text-[11px] text-outline text-center italic">
+                    Orden <?= strtolower($compra['status']) ?>
+                  </div>
+                <?php endif; ?>
+
+              </div>
+            </div>
           </div>
-          <div
-            class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center border-2 border-white shadow-sm overflow-hidden">
-            <img class="w-full h-full object-cover"
-              data-alt="Artistic composition of lavender sprigs and jasmine petals on a clean white linen surface, brightly lit with natural sunlight, highlighting textures and freshness for a premium fragrance catalog."
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuAULsx9jVztiMRghyyvKkbFBKSY51XiPRm32SLvtgsPFtcrzCTn38bdVT1y4kQdjlZoJpZpCC7xPpCC0oRNcsHrlQvbp66Ze6BXjyKIIWmQOp6-8VmciBKxsRRcmhAAO6TECltpUqDx8Xv1ejfyOlo49a8TglO2oo6FgLw40D87p15XxD24RpO27JZ86mhb6ueLHXPADw0Rc_FmWmIJdb-T2GPx22Vod1J8mdXuJmnOydrn53w5M9l3lw">
+
+          <!-- Info Proveedor y Productos -->
+          <div>
+            <p class="text-on-surface-variant text-[10px] font-label-caps opacity-60 uppercase truncate">
+              <?= htmlspecialchars($compra['nombre_proveedor']) ?>
+            </p>
+            <h3 class="font-title-sm text-sm font-semibold text-on-surface line-clamp-2 mt-0.5" title="<?= htmlspecialchars($productosTexto) ?>">
+              <?= htmlspecialchars($productosTexto) ?>
+            </h3>
           </div>
-          <div
-            class="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center border-2 border-white shadow-sm text-[10px] font-bold">
-            +3</div>
+
+          <!-- Footer: Fecha y Total -->
+          <div class="grid grid-cols-2 gap-2 border-t border-outline-variant/20 pt-2.5 mt-auto">
+            <div>
+              <p class="text-on-surface-variant text-[10px] font-label-caps opacity-60">FECHA</p>
+              <p class="text-xs font-medium text-on-surface"><?= $fechaFormateada ?></p>
+            </div>
+            <div class="text-right">
+              <p class="text-on-surface-variant text-[10px] font-label-caps opacity-60">TOTAL</p>
+              <p class="text-xs font-bold text-primary">C$ <?= number_format((float)($compra['total'] ?? 0), 2) ?></p>
+            </div>
+          </div>
+
         </div>
-        <span class="text-[12px] text-on-surface-variant italic">Rose Absolute, Jasmine Sambac...</span>
+
+      <?php endwhile; ?>
+    <?php else: ?>
+      <div class="col-span-full py-16 flex flex-col items-center justify-center text-center">
+        <span class="material-symbols-outlined text-outline text-5xl mb-2">receipt_long</span>
+        <h3 class="text-base font-semibold text-on-surface">No hay órdenes de compra registradas</h3>
+        <p class="text-xs text-on-surface-variant mt-1">Registra una nueva compra desde el botón superior.</p>
       </div>
-    </div>
-    <!-- Card 2 -->
-    <div class="glass-card p-5 rounded-2xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-shadow"
-      style="opacity: 1; transform: translateY(0px); transition: 0.6s cubic-bezier(0.22, 1, 0.36, 1);">
-      <div class="flex justify-between items-start">
-        <div class="flex flex-col">
-          <span class="text-primary font-label-caps text-label-caps tracking-widest">#PO-2024-002</span>
-          <h3 class="font-title-sm text-title-sm text-on-surface">Viales de Cristal S.A.</h3>
-        </div>
-        <span
-          class="px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-[10px] uppercase">Pendiente</span>
-      </div>
-      <div class="grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-4">
-        <div>
-          <p class="text-on-surface-variant text-[11px] font-label-caps opacity-60">FECHA</p>
-          <p class="font-body-md font-medium">15 Oct 2023</p>
-        </div>
-        <div class="text-right">
-          <p class="text-on-surface-variant text-[11px] font-label-caps opacity-60">TOTAL</p>
-          <p class="font-body-md font-bold text-primary">$1,120.00</p>
-        </div>
-      </div>
-    </div>
-    <!-- Card 3 -->
-    <div class="glass-card p-5 rounded-2xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-shadow"
-      style="opacity: 1; transform: translateY(0px); transition: 0.6s cubic-bezier(0.22, 1, 0.36, 1);">
-      <div class="flex justify-between items-start">
-        <div class="flex flex-col">
-          <span class="text-primary font-label-caps text-label-caps tracking-widest">#PO-2024-003</span>
-          <h3 class="font-title-sm text-title-sm text-on-surface">Fragrance Labs UK</h3>
-        </div>
-        <span
-          class="px-3 py-1 rounded-full bg-green-100 text-green-700 font-label-caps text-[10px] uppercase">Recibido</span>
-      </div>
-      <div class="grid grid-cols-2 gap-4 border-t border-outline-variant/20 pt-4">
-        <div>
-          <p class="text-on-surface-variant text-[11px] font-label-caps opacity-60">FECHA</p>
-          <p class="font-body-md font-medium">10 Oct 2023</p>
-        </div>
-        <div class="text-right">
-          <p class="text-on-surface-variant text-[11px] font-label-caps opacity-60">TOTAL</p>
-          <p class="font-body-md font-bold text-primary">$8,900.00</p>
-        </div>
-      </div>
-    </div>
-    <!-- Fragrance Strength Indicator Micro-comp (Decorative) -->
-    <div class="p-6 bg-tertiary-container/30 rounded-3xl border border-tertiary-container/50">
-      <div class="flex items-center justify-between mb-4">
-        <h4 class="font-title-sm text-on-tertiary-container">Saturación de Inventario</h4>
-        <span class="material-symbols-outlined text-tertiary">insights</span>
-      </div>
-      <div class="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden">
-        <div class="h-full bg-primary w-[72%] rounded-full shadow-[0_0_10px_rgba(123,84,85,0.4)]"></div>
-      </div>
-      <div class="flex justify-between mt-2">
-        <span class="text-[10px] font-label-caps text-on-tertiary-container opacity-70">CRÍTICO</span>
-        <span class="text-[10px] font-label-caps text-on-tertiary-container opacity-70">72% CAPACIDAD</span>
-        <span class="text-[10px] font-label-caps text-on-tertiary-container opacity-70">OPTIMO</span>
-      </div>
-    </div>
+    <?php endif; ?>
+
   </section>
+
 </main>
 
 
@@ -180,7 +315,7 @@ $resProveedores   = $conn->query($queryProveedores);
          HEADER COMPACTO CON BANNER PANORÁMICO
     ====================================================== -->
     <div class="relative h-20 sm:h-22 shrink-0 overflow-hidden">
-      
+
       <!-- FOTO DE CABECERA -->
       <img
         src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=80"
@@ -191,9 +326,9 @@ $resProveedores   = $conn->query($queryProveedores);
       <div class="absolute inset-0 bg-gradient-to-t from-surface-bright via-surface-bright/75 to-black/35"></div>
 
       <!-- BOTÓN CERRAR SUPERIOR DERECHO -->
-      <button 
-        id="cerrar-modal-compra" 
-        type="button" 
+      <button
+        id="cerrar-modal-compra"
+        type="button"
         class="absolute top-3 right-4 z-10 flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-8 h-8 text-on-surface-variant shadow-sm active:scale-90 transition-all"
         title="Cerrar">
         <span class="material-symbols-outlined text-base">close</span>
@@ -348,7 +483,7 @@ $resProveedores   = $conn->query($queryProveedores);
           Cancelar
         </button>
 
-        <button  id="btn-registrar-compra" type="submit" class="sm:order-2 order-1 bg-primary hover:bg-primary/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-primary text-xs sm:text-sm active:scale-[0.98] transition-all">
+        <button id="btn-registrar-compra" type="submit" class="sm:order-2 order-1 bg-primary hover:bg-primary/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-primary text-xs sm:text-sm active:scale-[0.98] transition-all">
           Registrar Compra
         </button>
 
@@ -362,6 +497,239 @@ $resProveedores   = $conn->query($queryProveedores);
 
 
 
+<!-- =========================================================
+     MODAL: FINALIZAR / RECIBIR ORDEN DE COMPRA (PERFUMERÍA)
+========================================================= -->
+<div id="modal-finalizar-compra" class="hidden z-[999] fixed inset-0 justify-center items-center p-3 sm:p-4">
+
+  <!-- BACKDROP -->
+  <div onclick="cerrarModalFinalizar()" class="absolute inset-0 bg-on-background/40 backdrop-blur-sm"></div>
+
+  <!-- MODAL CONTAINER -->
+  <main class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[24px] w-full max-w-[650px] max-h-[92vh] overflow-hidden animate-slide-up">
+
+    <!-- HEADER PANORÁMICO -->
+    <div class="relative h-20 sm:h-22 shrink-0 overflow-hidden">
+      <!-- FOTO DE CABECERA (FRASCOS DE PERFUME DORADOS) -->
+      <img
+        src="https://images.unsplash.com/photo-1547887537-6158d64c35b3?auto=format&fit=crop&w=1200&q=80"
+        class="w-full h-full object-cover object-center brightness-90"
+        alt="Recepción de Fragancias">
+
+      <!-- GRADIENT OVERLAY -->
+      <div class="absolute inset-0 bg-gradient-to-t from-surface-bright via-surface-bright/75 to-black/35"></div>
+
+      <!-- BOTÓN CERRAR SUPERIOR DERECHO -->
+      <button
+        type="button"
+        onclick="cerrarModalFinalizar()"
+        class="absolute top-3 right-4 z-10 flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-8 h-8 text-on-surface-variant shadow-sm active:scale-90 transition-all"
+        title="Cerrar">
+        <span class="material-symbols-outlined text-base">close</span>
+      </button>
+
+      <!-- TEXTO Y BADGES DEL HEADER -->
+      <div class="absolute bottom-2.5 left-5 right-14 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 class="font-bold text-on-surface text-lg sm:text-xl drop-shadow-sm">Finalizar y Recibir Compra</h2>
+            <span id="badge_finalizar_orden" class="flex items-center gap-1 bg-surface-bright/90 backdrop-blur-md px-2.5 py-0.5 border border-primary/30 rounded-full font-bold text-primary text-[11px] shadow-sm tracking-wider">
+              <span class="material-symbols-outlined text-[13px]">verified</span>
+              <span id="finalizar_codigo_texto">#Cargando...</span>
+            </span>
+          </div>
+          <p class="text-on-surface-variant text-[11px] mt-0.5">Verifica la entrega física de los perfumes para ingresar el stock</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORMULARIO Y CONTENIDO -->
+    <form id="form-confirmar-recepcion" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+      <input type="hidden" id="finalizar_compra_id">
+
+      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+
+        <!-- N° FACTURA DEL PROVEEDOR (OBLIGATORIO) -->
+        <div>
+          <label class="block mb-1 font-medium text-on-surface-variant text-xs">
+            N° de Factura del Proveedor <span class="text-error">*</span>
+          </label>
+          <input type="text" id="finalizar_numero_factura" placeholder="Ej: FAC-PROV-9082"
+            class="bg-surface-container-low px-3.5 border border-outline-variant/30 focus:border-primary rounded-xl outline-none focus:ring-2 focus:ring-primary/20 w-full h-10 text-on-surface text-xs transition-all">
+          <p class="text-[10px] text-outline mt-1">Ingresa el folio o número de comprobante físico emitido por el proveedor.</p>
+        </div>
+
+        <!-- LISTA DE PRODUCTOS Y VERIFICACIÓN DE CANTIDADES -->
+        <div>
+          <label class="block mb-1 font-medium text-on-surface-variant text-xs">
+            Verificación de Productos Recibidos <span class="text-error">*</span>
+          </label>
+          <div class="border border-outline-variant/20 rounded-2xl overflow-hidden bg-surface-container-low/50">
+            <div id="lista-productos-recepcion" class="divide-y divide-outline-variant/20 max-h-52 overflow-y-auto p-2 space-y-1.5">
+              <!-- Cargado dinámicamente vía JS -->
+            </div>
+          </div>
+          <p class="text-[10px] text-outline mt-1">La cantidad recibida debe coincidir exactamente con lo solicitado.</p>
+        </div>
+
+        <!-- NOTAS U OBSERVACIONES -->
+        <div>
+          <label class="block mb-1 font-medium text-on-surface-variant text-xs">
+            Notas u Observaciones <span class="text-outline/70">(Opcional)</span>
+          </label>
+          <textarea id="finalizar_notas" rows="2" placeholder="Ej: Fragancias recibidas en perfecto estado, empaques y celofán sellados..."
+            class="bg-surface-container-low p-3 border border-outline-variant/30 focus:border-primary rounded-xl outline-none focus:ring-2 focus:ring-primary/20 w-full text-on-surface text-xs resize-none transition-all"></textarea>
+        </div>
+
+      </div>
+
+      <!-- FOOTER -->
+      <div class="flex sm:flex-row flex-col gap-2.5 bg-surface-bright px-5 py-3 border-outline-variant/20 border-t shrink-0">
+        <button type="button" onclick="cerrarModalFinalizar()" class="sm:order-1 order-2 hover:bg-surface-variant py-2 border border-outline-variant/30 rounded-xl w-full sm:w-auto sm:min-w-[120px] font-medium text-on-surface-variant text-xs sm:text-sm active:scale-[0.98] transition-all">
+          Volver
+        </button>
+        <button type="submit" id="btn-submit-finalizar" class="sm:order-2 order-1 bg-primary hover:bg-primary/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-primary text-xs sm:text-sm active:scale-[0.98] transition-all">
+          Confirmar e Ingresar Stock
+        </button>
+      </div>
+
+    </form>
+
+  </main>
+</div>
+
+
+<!-- =========================================================
+     MODAL: CANCELAR ORDEN DE COMPRA (PERFUMERÍA DARK AESTHETIC)
+========================================================= -->
+<div id="modal-cancelar-compra" class="hidden z-[999] fixed inset-0 justify-center items-center p-3 sm:p-4">
+
+  <!-- BACKDROP -->
+  <div onclick="cerrarModalCancelar()" class="absolute inset-0 bg-on-background/40 backdrop-blur-sm"></div>
+
+  <!-- MODAL CONTAINER -->
+  <main class="z-20 relative flex flex-col bg-surface-bright shadow-[0_30px_60px_rgba(123,84,85,0.12)] rounded-[24px] w-full max-w-[500px] overflow-hidden animate-slide-up">
+
+    <!-- HEADER PANORÁMICO -->
+    <div class="relative h-20 sm:h-22 shrink-0 overflow-hidden">
+      <!-- FOTO DE CABECERA (FRASCO DE PERFUME DARK/SMOKY) -->
+      <img
+        src="https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=1200&q=80"
+        class="w-full h-full object-cover object-center brightness-75"
+        alt="Cancelar Compra de Fragancias">
+
+      <!-- GRADIENT OVERLAY -->
+      <div class="absolute inset-0 bg-gradient-to-t from-surface-bright via-surface-bright/75 to-black/40"></div>
+
+      <!-- BOTÓN CERRAR SUPERIOR DERECHO -->
+      <button
+        type="button"
+        onclick="cerrarModalCancelar()"
+        class="absolute top-3 right-4 z-10 flex justify-center items-center bg-surface-bright/80 hover:bg-surface-bright backdrop-blur-md rounded-full w-8 h-8 text-on-surface-variant shadow-sm active:scale-90 transition-all"
+        title="Cerrar">
+        <span class="material-symbols-outlined text-base">close</span>
+      </button>
+
+      <!-- TEXTO Y BADGES DEL HEADER -->
+      <div class="absolute bottom-2.5 left-5 right-14 flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h2 class="font-bold text-error text-lg sm:text-xl drop-shadow-sm">Cancelar Orden</h2>
+            <span id="badge_cancelar_orden" class="flex items-center gap-1 bg-surface-bright/90 backdrop-blur-md px-2.5 py-0.5 border border-error/30 rounded-full font-bold text-error text-[11px] shadow-sm tracking-wider">
+              <span class="material-symbols-outlined text-[13px]">cancel</span>
+              <span id="cancelar_codigo_texto">#Cargando...</span>
+            </span>
+          </div>
+          <p class="text-on-surface-variant text-[11px] mt-0.5">La orden se anulará sin alterar las existencias de inventario</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORMULARIO Y CONTENIDO -->
+    <form id="form-confirmar-cancelacion" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+      <input type="hidden" id="cancelar_compra_id">
+
+      <div class="p-4 sm:p-5 space-y-3.5">
+        <p class="text-xs text-on-surface-variant">
+          Indica el motivo por el cual se cancela esta orden de compra para dejar constancia en la auditoría del sistema:
+        </p>
+
+        <div>
+          <label class="block mb-1 font-medium text-on-surface-variant text-xs">
+            Motivo de Cancelación <span class="text-error">*</span>
+          </label>
+          <textarea id="cancelar_motivo_nota" rows="3" required placeholder="Ej: Proveedor notificó falta de stock, pedido duplicado por error..."
+            class="bg-surface-container-low p-3 border border-outline-variant/30 focus:border-error rounded-xl outline-none focus:ring-2 focus:ring-error/20 w-full text-on-surface text-xs resize-none transition-all"></textarea>
+        </div>
+      </div>
+
+      <!-- FOOTER -->
+      <div class="flex sm:flex-row flex-col gap-2.5 bg-surface-bright px-5 py-3 border-outline-variant/20 border-t shrink-0">
+        <button type="button" onclick="cerrarModalCancelar()" class="sm:order-1 order-2 hover:bg-surface-variant py-2 border border-outline-variant/30 rounded-xl w-full sm:w-auto sm:min-w-[120px] font-medium text-on-surface-variant text-xs sm:text-sm active:scale-[0.98] transition-all">
+          Volver
+        </button>
+        <button type="submit" id="btn-submit-cancelar" class="sm:order-2 order-1 bg-error hover:bg-error/90 shadow-sm py-2 rounded-xl w-full sm:flex-1 font-medium text-on-error text-xs sm:text-sm active:scale-[0.98] transition-all">
+          Sí, Cancelar Orden
+        </button>
+      </div>
+
+    </form>
+
+  </main>
+</div>
+
+
+
+
+
+<script>
+  // Manejo de despliegue para ambos menús (Fecha y Estado)
+  document.addEventListener("DOMContentLoaded", function() {
+    const btnFiltros = document.getElementById("btn-filtros-compras");
+    const menuFiltros = document.getElementById("menu-filtros-compras");
+
+    const btnFecha = document.getElementById("btn-filtro-fecha-compras");
+    const menuFecha = document.getElementById("menu-filtro-fecha-compras");
+    const btnLimpiarFecha = document.getElementById("btn-limpiar-fecha");
+
+    // Toggle Menú Estados
+    if (btnFiltros && menuFiltros) {
+      btnFiltros.addEventListener("click", function(e) {
+        e.stopPropagation();
+        if (menuFecha) menuFecha.classList.add("hidden");
+        menuFiltros.classList.toggle("hidden");
+      });
+    }
+
+    // Toggle Menú Fechas
+    if (btnFecha && menuFecha) {
+      btnFecha.addEventListener("click", function(e) {
+        e.stopPropagation();
+        if (menuFiltros) menuFiltros.classList.add("hidden");
+        menuFecha.classList.toggle("hidden");
+      });
+    }
+
+    // Limpiar campos de fecha
+    if (btnLimpiarFecha) {
+      btnLimpiarFecha.addEventListener("click", function() {
+        document.getElementById("filtro_fecha_desde").value = "";
+        document.getElementById("filtro_fecha_hasta").value = "";
+        window.location.href = window.location.pathname;
+      });
+    }
+
+    // Cerrar al hacer click afuera
+    document.addEventListener("click", function(e) {
+      if (menuFiltros && !menuFiltros.contains(e.target) && !btnFiltros.contains(e.target)) {
+        menuFiltros.classList.add("hidden");
+      }
+      if (menuFecha && !menuFecha.contains(e.target) && !btnFecha.contains(e.target)) {
+        menuFecha.classList.add("hidden");
+      }
+    });
+  });
+</script>
 
 <script src="../../assets/js/compras.js"></script>
 

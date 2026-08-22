@@ -509,7 +509,6 @@ function renderizarCarrito() {
 ////////////////////////////////////////////////////////////////////////////
 
 document.addEventListener("DOMContentLoaded", function () {
-
     const formulario = document.getElementById("form-nueva-compra");
 
     if (!formulario) {
@@ -518,278 +517,476 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     formulario.addEventListener("submit", async function (e) {
-
         e.preventDefault();
 
-        // ================================================================
-        // VALIDAR CARRITO
-        // ================================================================
-
+        // 1. VALIDAR CARRITO
         if (carritoCompra.length === 0) {
-
             Swal.fire({
                 icon: "warning",
                 title: "Carrito vacío",
                 text: "Agrega al menos un producto antes de registrar la compra.",
+                confirmButtonColor: '#7b5455',
                 confirmButtonText: "Entendido"
             });
-
             return;
         }
 
-
-        // ================================================================
-        // OBTENER PROVEEDOR
-        // ================================================================
-
-        const proveedorSelect =
-            document.getElementById("compra_proveedor_id");
-
-        const proveedor_id =
-            proveedorSelect
-                ? parseInt(proveedorSelect.value)
-                : 0;
-
+        // 2. VALIDAR PROVEEDOR
+        const proveedorSelect = document.getElementById("compra_proveedor_id");
+        const proveedor_id = proveedorSelect ? parseInt(proveedorSelect.value) : 0;
+        const nombreProveedor = proveedorSelect ? proveedorSelect.options[proveedorSelect.selectedIndex].text : "Proveedor";
 
         if (!proveedor_id || proveedor_id <= 0) {
-
             Swal.fire({
                 icon: "warning",
                 title: "Proveedor requerido",
                 text: "Selecciona un proveedor antes de registrar la compra.",
+                confirmButtonColor: '#7b5455',
                 confirmButtonText: "Entendido"
             });
-
             return;
         }
 
-
-        // ================================================================
-        // OBTENER NÚMERO DE ORDEN
-        // ================================================================
-
-        const badge =
-            document.getElementById("badge_codigo_texto");
-
+        // 3. OBTENER NÚMERO DE ORDEN
+        const badge = document.getElementById("badge_codigo_texto");
         let numero_orden = "";
-
         if (badge) {
-
-            numero_orden =
-                badge.textContent.replace("#", "").trim();
-
+            numero_orden = badge.textContent.replace("#", "").trim();
         }
 
-
-        if (
-            !numero_orden ||
-            numero_orden === "Cargando..." ||
-            numero_orden === "Error"
-        ) {
-
+        if (!numero_orden || numero_orden === "Cargando..." || numero_orden === "Error") {
             Swal.fire({
                 icon: "error",
                 title: "Número de orden inválido",
                 text: "No se pudo obtener el número de orden de compra.",
+                confirmButtonColor: '#ba1a1a',
                 confirmButtonText: "Entendido"
             });
-
             return;
         }
 
+        const inputFactura = document.getElementById("compra_numero_factura");
+        const numero_factura_proveedor = inputFactura ? inputFactura.value.trim() : "";
 
-        // ================================================================
-        // NÚMERO DE FACTURA DEL PROVEEDOR
-        // ================================================================
+        // Calcular total actual
+        const totalActual = carritoCompra.reduce((acc, item) => acc + (item.cantidad * item.precio_costo), 0);
 
-        const inputFactura =
-            document.getElementById("compra_numero_factura");
+        // 4. CONFIRMACIÓN PREVIA CON SWEETALERT2
+        const confirmacion = await Swal.fire({
+            title: '¿Confirmar Orden de Compra?',
+            html: `
+                <div class="text-left text-sm space-y-1 bg-surface-container-low p-3 rounded-xl border border-outline-variant/30">
+                    <p><b>N° Orden:</b> #${numero_orden}</p>
+                    <p><b>Proveedor:</b> ${nombreProveedor}</p>
+                    <p><b>Productos:</b> ${carritoCompra.length} ítem(s)</p>
+                    <p class="text-primary font-bold text-base mt-2">Total: C$ ${totalActual.toFixed(2)}</p>
+                </div>
+                <p class="text-xs text-on-surface-variant mt-3">La orden se creará en estado <b>PENDIENTE</b> (el stock se ingresará al finalizar la compra).</p>
+            `,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#7b5455',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Sí, generar orden',
+            cancelButtonText: 'Revisar pedido',
+            reverseButtons: true
+        });
 
-        const numero_factura_proveedor =
-            inputFactura
-                ? inputFactura.value.trim()
-                : "";
+        if (!confirmacion.isConfirmed) return;
 
-
-        // ================================================================
-        // PREPARAR DATOS
-        // ================================================================
-
+        // 5. ENVIAR DATOS
         const datos = new FormData();
+        datos.append("accion", "guardar_compra");
+        datos.append("numero_orden", numero_orden);
+        datos.append("numero_factura_proveedor", numero_factura_proveedor);
+        datos.append("proveedor_id", proveedor_id);
+        datos.append("carrito", JSON.stringify(carritoCompra));
 
-        datos.append(
-            "accion",
-            "guardar_compra"
-        );
-
-        datos.append(
-            "numero_orden",
-            numero_orden
-        );
-
-        datos.append(
-            "numero_factura_proveedor",
-            numero_factura_proveedor
-        );
-
-        datos.append(
-            "proveedor_id",
-            proveedor_id
-        );
-
-        datos.append(
-            "carrito",
-            JSON.stringify(carritoCompra)
-        );
-
-
-        // ================================================================
-        // BOTÓN
-        // ================================================================
-
-        const botonGuardar =
-            document.getElementById("btn-registrar-compra");
-
+        const botonGuardar = document.getElementById("btn-registrar-compra");
         if (botonGuardar) {
-
             botonGuardar.disabled = true;
-            botonGuardar.textContent = "Registrando...";
-
+            botonGuardar.textContent = "Procesando...";
         }
 
-
         try {
+            const respuesta = await fetch("/Tienda_perfumenes/controllers/crud_compras.php", {
+                method: "POST",
+                body: datos
+            });
 
-            // ============================================================
-            // ENVIAR AL PHP
-            // ============================================================
-
-            const respuesta = await fetch(
-                "/Tienda_perfumenes/controllers/crud_compras.php",
-                {
-                    method: "POST",
-                    body: datos
-                }
-            );
-
-
-            if (!respuesta.ok) {
-
-                throw new Error(
-                    `Error HTTP: ${respuesta.status}`
-                );
-
-            }
-
+            if (!respuesta.ok) throw new Error(`Error HTTP: ${respuesta.status}`);
 
             const data = await respuesta.json();
 
-            console.log(
-                "Respuesta guardar compra:",
-                data
-            );
-
-
-            // ============================================================
-            // ÉXITO
-            // ============================================================
-
             if (data.status === "success") {
-
                 await Swal.fire({
-
                     icon: "success",
-
-                    title: "¡Compra registrada!",
-
-                    text: `La orden ${data.numero_orden} fue registrada correctamente.`,
-
+                    title: "¡Orden registrada!",
+                    text: `La orden #${data.numero_orden} quedó registrada en estado PENDIENTE.`,
+                    confirmButtonColor: '#7b5455',
                     confirmButtonText: "Aceptar"
-
                 });
 
-
-                // ========================================================
-                // LIMPIAR CARRITO
-                // ========================================================
-
-                carritoCompra = [];
-
-                proveedorActualId = null;
-
-                proveedorActualNombre = "";
-
-                renderizarCarrito();
-
-
-                // ========================================================
-                // CERRAR MODAL
-                // ========================================================
-
-                const modal =
-                    document.getElementById(
-                        "modal-compra-proveedor"
-                    );
-
-                if (modal) {
-
-                    modal.classList.add("hidden");
-                    modal.classList.remove("flex");
-
-                }
-
+                window.location.reload();
 
             } else {
-
                 Swal.fire({
-
                     icon: "error",
-
                     title: "No se pudo registrar",
-
-                    text:
-                        data.message ||
-                        "Ocurrió un error al guardar la compra.",
-
+                    text: data.message || "Ocurrió un error al guardar la compra.",
+                    confirmButtonColor: '#ba1a1a',
                     confirmButtonText: "Entendido"
-
                 });
-
             }
-
 
         } catch (error) {
-
-            console.error(
-                "Error al registrar compra:",
-                error
-            );
-
+            console.error("Error al registrar compra:", error);
             Swal.fire({
-
                 icon: "error",
-
                 title: "Error",
-
-                text:
-                    "No fue posible comunicarse con el servidor.",
-
+                text: "No fue posible comunicarse con el servidor.",
+                confirmButtonColor: '#ba1a1a',
                 confirmButtonText: "Entendido"
-
             });
-
-
         } finally {
-
             if (botonGuardar) {
-
                 botonGuardar.disabled = false;
                 botonGuardar.textContent = "Registrar Compra";
-
             }
-
         }
+    });
+});
 
+// ============================================================================
+// MENÚ DE 3 PUNTOS Y ACCIONES DE ORDEN
+// ============================================================================
+
+function toggleMenuCard(event, compraId) {
+    event.stopPropagation();
+    const menuActual = document.getElementById(`menu-card-${compraId}`);
+
+    document.querySelectorAll('.menu-card-flotante').forEach(menu => {
+        if (menu !== menuActual) menu.classList.add('hidden');
     });
 
+    if (menuActual) {
+        menuActual.classList.toggle('hidden');
+    }
+}
+
+document.addEventListener('click', function () {
+    document.querySelectorAll('.menu-card-flotante').forEach(menu => {
+        menu.classList.add('hidden');
+    });
+});
+
+// Enrutador de acciones
+function cambiarEstadoCompra(compraId, accion, numeroOrden) {
+    if (accion === 'RECIBIDO') {
+        abrirModalFinalizar(compraId, numeroOrden);
+    } else if (accion === 'CANCELADO') {
+        abrirModalCancelar(compraId, numeroOrden);
+    }
+}
+
+// ============================================================================
+// MODAL FINALIZAR / RECIBIR COMPRA (VALIDACIÓN EXACTA)
+// ============================================================================
+
+async function abrirModalFinalizar(compraId, numeroOrden) {
+    const modal = document.getElementById("modal-finalizar-compra");
+    const badgeTexto = document.getElementById("finalizar_codigo_texto");
+    const idInput = document.getElementById("finalizar_compra_id");
+    const contenedor = document.getElementById("lista-productos-recepcion");
+    const inputFactura = document.getElementById("finalizar_numero_factura");
+    const inputNotas = document.getElementById("finalizar_notas");
+
+    idInput.value = compraId;
+    if (badgeTexto) badgeTexto.textContent = `#${numeroOrden}`;
+    inputFactura.value = "";
+    inputNotas.value = "";
+    contenedor.innerHTML = `<div class="p-6 text-center text-xs text-on-surface-variant flex items-center justify-center gap-2"><span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Cargando productos...</div>`;
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+
+    try {
+        const res = await fetch(`/Tienda_perfumenes/controllers/crud_compras.php?accion=obtener_detalle_compra&compra_id=${compraId}`);
+        const data = await res.json();
+
+        if (data.status === "success") {
+            if (data.compra.numero_factura_proveedor) {
+                inputFactura.value = data.compra.numero_factura_proveedor;
+            }
+
+            contenedor.innerHTML = "";
+            data.items.forEach(it => {
+                contenedor.innerHTML += `
+                    <div class="flex items-center justify-between p-2.5 bg-surface-bright rounded-xl border border-outline-variant/20 gap-3">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-semibold text-xs text-on-surface truncate">${it.nombre}</h4>
+                            <p class="text-[10px] text-outline">Solicitado: <b class="text-primary font-bold">${it.cantidad}</b> uds | SKU: ${it.sku || 'S/N'}</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <label class="text-[11px] font-medium text-on-surface-variant">Recibido:</label>
+                            <input type="number" 
+                                   id="cant_recibida_${it.id}" 
+                                   data-detalle-id="${it.id}" 
+                                   data-prod-id="${it.producto_id}" 
+                                   data-costo="${it.precio_costo}" 
+                                   data-pedido="${it.cantidad}" 
+                                   data-nombre="${it.nombre}"
+                                   min="0" 
+                                   value="${it.cantidad}" 
+                                   class="w-16 h-8 px-2 text-xs text-center font-bold bg-surface-container-low border border-outline-variant/40 focus:border-primary rounded-lg outline-none transition-all">
+                        </div>
+                    </div>
+                `;
+            });
+        } else {
+            contenedor.innerHTML = `<div class="p-4 text-center text-xs text-error">Error al cargar productos de la orden.</div>`;
+        }
+    } catch (e) {
+        contenedor.innerHTML = `<div class="p-4 text-center text-xs text-error">Error de comunicación con el servidor.</div>`;
+    }
+}
+
+function cerrarModalFinalizar() {
+    const modal = document.getElementById("modal-finalizar-compra");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+    }
+}
+
+// Validación y envío de recepción
+document.addEventListener("DOMContentLoaded", function () {
+    const formFinalizar = document.getElementById("form-confirmar-recepcion");
+
+    if (formFinalizar) {
+        formFinalizar.addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const compraId = document.getElementById("finalizar_compra_id").value;
+            const numFactura = document.getElementById("finalizar_numero_factura").value.trim();
+            const notas = document.getElementById("finalizar_notas").value.trim();
+
+            // 1. VALIDACIÓN: N° Factura OBLIGATORIO (NO CIERRA EL MODAL)
+            if (!numFactura) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'N° de Factura Requerido',
+                    text: 'Debes ingresar el número de factura física del proveedor para poder finalizar la compra.',
+                    confirmButtonColor: '#7b5455',
+                    confirmButtonText: 'Entendido'
+                });
+                return;
+            }
+
+            // 2. VALIDACIÓN: Cantidad exacta recibida vs solicitada (NO CIERRA EL MODAL)
+            const itemsRecibidos = [];
+            const inputs = document.querySelectorAll("[id^='cant_recibida_']");
+
+            for (const inp of inputs) {
+                const detalleId = parseInt(inp.dataset.detalleId);
+                const prodId = parseInt(inp.dataset.prodId);
+                const precioCosto = parseFloat(inp.dataset.costo);
+                const cantPedida = parseInt(inp.dataset.pedido);
+                const nombreProducto = inp.dataset.nombre;
+                const cantRecibida = parseInt(inp.value);
+
+                if (isNaN(cantRecibida) || cantRecibida < 0) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Cantidad inválida',
+                        text: `Ingresa una cantidad válida para el producto "${nombreProducto}".`,
+                        confirmButtonColor: '#ba1a1a',
+                        confirmButtonText: 'Corregir'
+                    });
+                    return;
+                }
+
+                // VALIDACIÓN ESTRICTA: NI MÁS NI MENOS
+                if (cantRecibida < cantPedida) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Discrepancia en cantidades',
+                        html: `La cantidad recibida de <b>"${nombreProducto}"</b> (${cantRecibida}) es <b>menor</b> a la solicitada (${cantPedida}).<br><br>Para finalizar la compra, la cantidad debe coincidir exactamente.`,
+                        confirmButtonColor: '#ba1a1a',
+                        confirmButtonText: 'Entendido'
+                    });
+                    return;
+                }
+
+                if (cantRecibida > cantPedida) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Discrepancia en cantidades',
+                        html: `La cantidad recibida de <b>"${nombreProducto}"</b> (${cantRecibida}) <b>sobrepasa</b> la cantidad solicitada (${cantPedida}).<br><br>No puedes ingresar más unidades de las registradas en la orden de compra.`,
+                        confirmButtonColor: '#ba1a1a',
+                        confirmButtonText: 'Entendido'
+                    });
+                    return;
+                }
+
+                itemsRecibidos.push({
+                    detalle_id: detalleId,
+                    producto_id: prodId,
+                    cantidad_recibida: cantRecibida,
+                    precio_costo: precioCosto
+                });
+            }
+
+            // 3. Confirmación y Envío
+            const btn = document.getElementById("btn-submit-finalizar");
+            btn.disabled = true;
+            btn.textContent = "Ingresando stock...";
+
+            try {
+                const datos = new FormData();
+                datos.append("accion", "cambiar_estado_orden");
+                datos.append("compra_id", compraId);
+                datos.append("nuevo_estado", "RECIBIDO");
+                datos.append("numero_factura_proveedor", numFactura);
+                datos.append("motivo_nota", notas);
+                datos.append("items_recibidos", JSON.stringify(itemsRecibidos));
+
+                const res = await fetch("/Tienda_perfumenes/controllers/crud_compras.php", {
+                    method: "POST",
+                    body: datos
+                });
+
+                const data = await res.json();
+
+                if (data.status === "success") {
+                    cerrarModalFinalizar();
+                    await Swal.fire({
+                        icon: 'success',
+                        title: '¡Compra Finalizada con Éxito!',
+                        text: data.message,
+                        confirmButtonColor: '#7b5455',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    window.location.reload();
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se pudo finalizar',
+                        text: data.message || 'Error en el servidor.',
+                        confirmButtonColor: '#ba1a1a'
+                    });
+                }
+            } catch (err) {
+                console.error("Error al finalizar:", err);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No fue posible comunicarse con el servidor.',
+                    confirmButtonColor: '#ba1a1a'
+                });
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Confirmar e Ingresar Stock";
+            }
+        });
+    }
+});
+
+// ============================================================================
+// MODAL CANCELAR COMPRA
+// ============================================================================
+
+function abrirModalCancelar(compraId, numeroOrden) {
+    const modal = document.getElementById("modal-cancelar-compra");
+    const idInput = document.getElementById("cancelar_compra_id");
+    const badgeTexto = document.getElementById("cancelar_codigo_texto");
+    const txtMotivo = document.getElementById("cancelar_motivo_nota");
+
+    idInput.value = compraId;
+    if (badgeTexto) badgeTexto.textContent = `#${numeroOrden}`;
+    txtMotivo.value = "";
+
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+}
+
+function cerrarModalCancelar() {
+    const modal = document.getElementById("modal-cancelar-compra");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+    const formCancelar = document.getElementById("form-confirmar-cancelacion");
+
+    if (formCancelar) {
+        formCancelar.addEventListener("submit", async function (e) {
+            e.preventDefault();
+
+            const compraId = document.getElementById("cancelar_compra_id").value;
+            const motivo = document.getElementById("cancelar_motivo_nota").value.trim();
+
+            if (!motivo) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Motivo Requerido',
+                    text: 'Debes ingresar el motivo de cancelación para registrarlo en la auditoría.',
+                    confirmButtonColor: '#ba1a1a',
+                    confirmButtonText: 'Entendido'
+                });
+                return;
+            }
+
+            const btn = document.getElementById("btn-submit-cancelar");
+            btn.disabled = true;
+            btn.textContent = "Cancelando...";
+
+            try {
+                const datos = new FormData();
+                datos.append("accion", "cambiar_estado_orden");
+                datos.append("compra_id", compraId);
+                datos.append("nuevo_estado", "CANCELADO");
+                datos.append("motivo_nota", motivo);
+
+                const res = await fetch("/Tienda_perfumenes/controllers/crud_compras.php", {
+                    method: "POST",
+                    body: datos
+                });
+
+                const data = await res.json();
+
+                if (data.status === "success") {
+                    cerrarModalCancelar();
+                    await Swal.fire({
+                        icon: 'success',
+                        title: '¡Orden Cancelada!',
+                        text: data.message,
+                        confirmButtonColor: '#7b5455',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    window.location.reload();
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se pudo cancelar',
+                        text: data.message || 'Error en el servidor.',
+                        confirmButtonColor: '#ba1a1a'
+                    });
+                }
+            } catch (err) {
+                console.error("Error al cancelar:", err);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No fue posible comunicarse con el servidor.',
+                    confirmButtonColor: '#ba1a1a'
+                });
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Sí, Cancelar Orden";
+            }
+        });
+    }
 });

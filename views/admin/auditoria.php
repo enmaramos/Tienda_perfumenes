@@ -69,6 +69,9 @@ SELECT
         WHEN ac.tabla_afectada = 'productos'
             THEN p.nombre
 
+        WHEN ac.tabla_afectada = 'compras'
+            THEN cm.numero_orden
+
         WHEN ac.tabla_afectada = 'proveedores'
             THEN pr.nombre
 
@@ -93,6 +96,10 @@ FROM auditoria_cambios ac
 LEFT JOIN productos p
     ON ac.tabla_afectada = 'productos'
     AND ac.registro_id = p.id
+
+LEFT JOIN compras cm
+    ON ac.tabla_afectada = 'compras'
+    AND ac.registro_id = cm.id
 
 LEFT JOIN proveedores pr
     ON ac.tabla_afectada = 'proveedores'
