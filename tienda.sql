@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 22-08-2026 a las 21:08:01
+-- Tiempo de generación: 25-08-2026 a las 00:52:45
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.0.30
 
@@ -201,7 +201,62 @@ INSERT INTO `auditoria_cambios` (`id`, `tabla_afectada`, `registro_id`, `campo_m
 (156, 'productos', 12, 'Solicitud de compra (#FAC-COM-2026-0014)', '0', 'Nueva orden (+1)', 1, '2026-08-18 23:32:56'),
 (157, 'productos', 10, 'Solicitud de compra (#FAC-COM-2026-0015)', '20', 'Nueva orden (+2)', 1, '2026-08-18 23:46:42'),
 (158, 'productos', 10, 'Recepción de compra (#FAC-COM-2026-0015)', '20', '22', 1, '2026-08-18 23:46:53'),
-(159, 'compras', 17, 'status', 'PENDIENTE', 'RECIBIDO (Fac: asdasdsadasda) | Notas: sdfsfsdfsdfs', 1, '2026-08-18 23:46:53');
+(159, 'compras', 17, 'status', 'PENDIENTE', 'RECIBIDO (Fac: asdasdsadasda) | Notas: sdfsfsdfsdfs', 1, '2026-08-18 23:46:53'),
+(160, 'cajas', 1, 'APERTURA', NULL, 'Apertura de Turno #1 con Base C$ 100.00', 1, '2026-08-24 20:36:52'),
+(161, 'ventas', 3, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0003 realizada en Caja #1 | Total: C$ 45.00', 1, '2026-08-24 21:23:09'),
+(162, 'cajas', 1, 'CIERRE', NULL, 'Cierre Turno #1 | Esperado: C$ 145.00 | Real: C$ 145.00 | Dif: C$ 0.00', 1, '2026-08-24 21:29:14'),
+(163, 'cajas', 2, 'APERTURA', NULL, 'Apertura de Turno #2 con Base $ 79.57', 1, '2026-08-24 21:43:04'),
+(164, 'ventas', 4, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0004 realizada en Caja #2 | Total: $ 90.00', 1, '2026-08-24 21:43:34'),
+(165, 'cajas', 2, 'CIERRE', NULL, 'Cierre Turno #2 | Esperado: $ 169.57 | Real: $ 169.57 | Dif: $ 0.00', 1, '2026-08-24 21:45:22'),
+(166, 'cajas', 3, 'APERTURA', NULL, 'Apertura de Turno #3 con Base $ 27.29', 1, '2026-08-24 21:45:29'),
+(167, 'ventas', 5, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0005 realizada en Caja #3 | Total: $ 55.00', 1, '2026-08-24 21:45:49'),
+(168, 'cajas', 3, 'CIERRE', NULL, 'Cierre Turno #3 | Esperado: $ 82.29 | Real: $ 82.29 | Dif: $ 0.00', 1, '2026-08-24 21:47:48'),
+(169, 'cajas', 4, 'APERTURA', NULL, 'Apertura de Turno #4 con Base $ 2.73', 1, '2026-08-24 22:12:23'),
+(170, 'ventas', 6, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0006 realizada en Caja #4 | Total: $ 45.00', 1, '2026-08-24 22:13:22'),
+(171, 'cajas', 4, 'CIERRE', NULL, 'Cierre Turno #4 | Esperado: $ 47.73 | Real: $ 47.72 | Dif: $ -0.01', 1, '2026-08-24 22:16:22'),
+(172, 'cajas', 5, 'APERTURA', NULL, 'Apertura de Turno #5 con Base $ 8.19', 1, '2026-08-24 22:27:31'),
+(173, 'ventas', 7, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0007 realizada en Caja #5 | Total: $ 45.00', 1, '2026-08-24 22:28:47'),
+(174, 'ventas', 8, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0008 realizada en Caja #5 | Total: $ 190.00', 1, '2026-08-24 22:32:29'),
+(175, 'ventas', 9, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0009 realizada en Caja #5 | Total: $ 100.00', 1, '2026-08-24 22:40:11'),
+(176, 'ventas', 10, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0010 realizada en Caja #5 | Total: $ 45.00', 1, '2026-08-24 22:41:07'),
+(177, 'ventas', 11, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0011 realizada en Caja #5 | Total: $ 55.00', 1, '2026-08-24 22:43:13'),
+(178, 'ventas', 12, 'CREACIÓN', NULL, 'Venta FAC-VEN-2026-0012 realizada en Caja #5 | Total: $ 65.00', 1, '2026-08-24 22:44:07'),
+(179, 'cajas', 5, 'CIERRE', NULL, 'Cierre Turno #5 | Esperado: $ 508.19 | Real: $ 508.19 | Dif: $ 0.00', 1, '2026-08-24 22:46:08');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `cajas`
+--
+
+CREATE TABLE `cajas` (
+  `id` int(11) NOT NULL,
+  `usuario_id` int(11) NOT NULL,
+  `monto_inicial` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `fecha_apertura` timestamp NOT NULL DEFAULT current_timestamp(),
+  `monto_final` decimal(12,2) DEFAULT NULL,
+  `total_ventas_efectivo` decimal(12,2) DEFAULT 0.00,
+  `total_ventas_transferencia` decimal(12,2) DEFAULT 0.00,
+  `total_ventas_tarjeta` decimal(12,2) DEFAULT 0.00,
+  `diferencia` decimal(12,2) DEFAULT 0.00,
+  `fecha_cierre` datetime DEFAULT NULL,
+  `status` enum('ABIERTA','CERRADA') NOT NULL DEFAULT 'ABIERTA',
+  `notas_apertura` text DEFAULT NULL,
+  `desglose_apertura_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `notas_cierre` text DEFAULT NULL,
+  `desglose_cierre_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `cajas`
+--
+
+INSERT INTO `cajas` (`id`, `usuario_id`, `monto_inicial`, `fecha_apertura`, `monto_final`, `total_ventas_efectivo`, `total_ventas_transferencia`, `total_ventas_tarjeta`, `diferencia`, `fecha_cierre`, `status`, `notas_apertura`, `desglose_apertura_json`, `notas_cierre`, `desglose_cierre_json`) VALUES
+(1, 1, 100.00, '2026-08-24 20:36:52', 145.00, 45.00, 0.00, 0.00, 0.00, '2026-08-24 15:29:14', 'CERRADA', 'Encontre 10 billetes de 10 cordobas', NULL, '', NULL),
+(2, 1, 79.57, '2026-08-24 21:43:04', 169.57, 90.00, 0.00, 0.00, 0.00, '2026-08-24 15:45:22', 'CERRADA', '', '{\"cordobas\":{\"10\":0,\"20\":0,\"50\":0,\"100\":10,\"200\":0,\"500\":0,\"1000\":1},\"dolares\":{\"1\":0,\"5\":1,\"10\":2,\"20\":0,\"50\":0,\"100\":0},\"monedas_nio\":0,\"subtotal_nio\":2000,\"subtotal_usd\":25,\"total_consolidado_usd\":79.57025920873124}', '', '{\"cordobas\":{\"10\":0,\"20\":0,\"50\":0,\"100\":10,\"200\":0,\"500\":0,\"1000\":1},\"dolares\":{\"1\":0,\"5\":1,\"10\":1,\"20\":0,\"50\":0,\"100\":1},\"monedas_nio\":0,\"subtotal_nio\":2000,\"subtotal_usd\":115,\"total_real_usd\":169.57025920873124,\"diferencia\":0.0002592087312507374}'),
+(3, 1, 27.29, '2026-08-24 21:45:29', 82.29, 55.00, 0.00, 0.00, 0.00, '2026-08-24 15:47:48', 'CERRADA', '', '{\"cordobas\":{\"10\":0,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":1},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"monedas_nio\":0,\"subtotal_nio\":1000,\"subtotal_usd\":0,\"total_consolidado_usd\":27.285129604365622}', '', '{\"cordobas\":{\"10\":1,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":4,\"1000\":1},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"monedas_nio\":6,\"subtotal_nio\":3016,\"subtotal_usd\":0,\"total_real_usd\":82.29195088676671,\"diferencia\":0.0019508867667212826}'),
+(4, 1, 2.73, '2026-08-24 22:12:23', 47.72, 45.00, 0.00, 0.00, -0.01, '2026-08-24 16:16:21', 'CERRADA', '', '{\"cordobas\":{\"1\":0,\"5\":0,\"10\":10,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":0,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"subtotal_nio\":100,\"subtotal_usd\":0,\"total_consolidado_usd\":2.728512960436562}', '', '{\"cordobas\":{\"1\":4,\"5\":1,\"10\":12,\"20\":1,\"50\":0,\"100\":1,\"200\":0,\"500\":1,\"1000\":1,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"subtotal_nio\":1749,\"subtotal_usd\":0,\"total_real_usd\":47.72169167803547,\"diferencia\":-0.008308321964527465}'),
+(5, 1, 8.19, '2026-08-24 22:27:31', 508.19, 500.00, 0.00, 0.00, 0.00, '2026-08-24 16:46:08', 'CERRADA', '', '{\"cordobas\":{\"1\":0,\"5\":0,\"10\":30,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":0,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"subtotal_nio\":300,\"subtotal_usd\":0,\"total_consolidado_usd\":8.185538881309686}', '', '{\"cordobas\":{\"1\":2,\"5\":1,\"10\":0,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":0,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":3,\"5\":1,\"10\":10,\"20\":5,\"50\":2,\"100\":2},\"subtotal_nio\":7,\"subtotal_usd\":508,\"total_real_usd\":508.19099590723056,\"diferencia\":0.0009959072305605332}');
 
 -- --------------------------------------------------------
 
@@ -233,6 +288,30 @@ INSERT INTO `categorias` (`id`, `nombre`, `descripcion`, `activo`) VALUES
 (10, 'Maderados', 'Maderados', 1),
 (11, 'prueba #500', '#500', 0),
 (12, 'Rebicion #2', '#2', 1);
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `clientes`
+--
+
+CREATE TABLE `clientes` (
+  `id` int(11) NOT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `cedula_ruc` varchar(50) DEFAULT NULL,
+  `email` varchar(100) DEFAULT NULL,
+  `direccion` text DEFAULT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT 1,
+  `fecha_creacion` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `clientes`
+--
+
+INSERT INTO `clientes` (`id`, `nombre`, `telefono`, `cedula_ruc`, `email`, `direccion`, `activo`, `fecha_creacion`) VALUES
+(1, 'Cliente General', 'N/A', 'N/A', NULL, 'Venta en Mostrador', 1, '2026-08-24 19:46:06');
 
 -- --------------------------------------------------------
 
@@ -338,7 +417,19 @@ INSERT INTO `detalle_ventas` (`id`, `venta_id`, `producto_id`, `cantidad`, `prec
 (1, 1, 1, 1, 145.00),
 (2, 1, 4, 1, 60.00),
 (3, 2, 1, 1, 145.00),
-(4, 2, 4, 2, 120.00);
+(4, 2, 4, 2, 120.00),
+(5, 3, 8, 1, 45.00),
+(6, 4, 8, 2, 45.00),
+(7, 5, 5, 1, 55.00),
+(8, 6, 8, 1, 45.00),
+(9, 7, 8, 1, 45.00),
+(10, 8, 8, 3, 45.00),
+(11, 8, 5, 1, 55.00),
+(12, 9, 8, 1, 45.00),
+(13, 9, 5, 1, 55.00),
+(14, 10, 8, 1, 45.00),
+(15, 11, 5, 1, 55.00),
+(16, 12, 4, 1, 65.00);
 
 -- --------------------------------------------------------
 
@@ -404,7 +495,19 @@ INSERT INTO `movimientos_productos` (`id`, `producto_id`, `usuario_id`, `tipo_mo
 (13, 13, 1, 'COMPRA', 1, 'Entrada por compra orden: FAC-COM-2026-0011 (Fac: 12345678936) | producto completo y en buen estado', '2026-08-18 23:23:39'),
 (14, 14, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0012 (Fac: adada654951615) | asdadas', '2026-08-18 23:24:42'),
 (15, 14, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0013 (Fac: adasdadsad)', '2026-08-18 23:25:26'),
-(16, 10, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0015 (Fac: asdasdsadasda) | sdfsfsdfsdfs', '2026-08-18 23:46:53');
+(16, 10, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0015 (Fac: asdasdsadasda) | sdfsfsdfsdfs', '2026-08-18 23:46:53'),
+(17, 8, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0003 (Caja #1)', '2026-08-24 21:23:09'),
+(18, 8, 1, 'VENTA', -2, 'Salida por Venta: FAC-VEN-2026-0004 (Caja #2)', '2026-08-24 21:43:34'),
+(19, 5, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0005 (Caja #3)', '2026-08-24 21:45:49'),
+(20, 8, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0006 (Caja #4)', '2026-08-24 22:13:22'),
+(21, 8, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0007 (Caja #5)', '2026-08-24 22:28:47'),
+(22, 8, 1, 'VENTA', -3, 'Salida por Venta: FAC-VEN-2026-0008 (Caja #5)', '2026-08-24 22:32:29'),
+(23, 5, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0008 (Caja #5)', '2026-08-24 22:32:29'),
+(24, 8, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0009 (Caja #5)', '2026-08-24 22:40:11'),
+(25, 5, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0009 (Caja #5)', '2026-08-24 22:40:11'),
+(26, 8, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0010 (Caja #5)', '2026-08-24 22:41:07'),
+(27, 5, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0011 (Caja #5)', '2026-08-24 22:43:13'),
+(28, 4, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0012 (Caja #5)', '2026-08-24 22:44:07');
 
 -- --------------------------------------------------------
 
@@ -435,11 +538,11 @@ INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `
 (1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 10, 40, 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, 1, 0),
 (2, 'DIOR-MIS-02', 'Dior - Miss Dior (Eau de Parfum)', 'Floral elegante con notas de Rosa de Grasse.', 130.00, 15, 3, 30, 'uploads/productos/producto_1779221628_6a0cc47ceaa02.jpeg', 1, 2, 0),
 (3, 'DIOR-FAH-03', 'Dior - Fahrenheit (Eau de Toilette)', 'Clásico amaderado con notas de violeta y cuero.', 110.00, 10, 2, 20, 'uploads/productos/producto_1779221594_6a0cc45a86213.png', 1, 3, 1),
-(4, 'LAT-KHA-04', 'Lattafa - Khamrah (Eau de Parfum)', 'Gourmand viral con canela y dátiles.', 65.00, 25, 5, 40, 'uploads/productos/Lattafa - Khamrah (Eau de Parfum).png', 2, 1, 1),
-(5, 'ARM-CDN-05', 'Armaf - Club de Nuit Intense Man (Eau de Parfum)', 'Cítrico ahumado de alta proyección.', 55.00, 30, 10, 60, 'uploads/productos/Armaf - Club de Nuit Intense Man (Eau de Parfum).png', 2, 1, 1),
+(4, 'LAT-KHA-04', 'Lattafa - Khamrah (Eau de Parfum)', 'Gourmand viral con canela y dátiles.', 65.00, 24, 5, 40, 'uploads/productos/Lattafa - Khamrah (Eau de Parfum).png', 2, 1, 1),
+(5, 'ARM-CDN-05', 'Armaf - Club de Nuit Intense Man (Eau de Parfum)', 'Cítrico ahumado de alta proyección.', 55.00, 26, 10, 60, 'uploads/productos/Armaf - Club de Nuit Intense Man (Eau de Parfum).png', 2, 1, 1),
 (6, 'LAT-ASA-06', 'Lattafa - Asad (Eau de Parfum)', 'Inspirado en Sauvage Elixir, especiado y cálido.', 50.00, 18, 5, 35, 'uploads/productos/Lattafa - Asad (Eau de Parfum).png', 2, 2, 1),
 (7, 'ALH-AOU-07', 'Al Haramain - Amber Oud Gold Edition (Eau de Parfum)', 'Frutal dulce con una duración extrema.', 85.00, 12, 3, 25, 'uploads/productos/Al Haramain - Amber Oud Gold Edition (Eau de Parfum).png', 2, 2, 1),
-(8, 'LAT-YAR-08', 'Lattafa - Yara (Eau de Parfum)', 'Aroma rosado, dulce y tropical.', 45.00, 40, 10, 80, 'uploads/productos/Lattafa - Yara (Eau de Parfum).png', 2, 3, 1),
+(8, 'LAT-YAR-08', 'Lattafa - Yara (Eau de Parfum)', 'Aroma rosado, dulce y tropical.', 45.00, 30, 10, 80, 'uploads/productos/Lattafa - Yara (Eau de Parfum).png', 2, 3, 1),
 (9, 'GA-ADG-09', 'Giorgio Armani - Acqua di Giò (Eau de Toilette)', 'Acuático fresco ideal para climas cálidos.', 120.00, 20, 5, 30, 'uploads/productos/Giorgio Armani - Acqua di Giò (Eau de Toilette).png', 3, 3, 1),
 (10, 'CH-GGI-10', 'Carolina Herrera - Good Girl (Eau de Parfum)', 'Icónico frasco de tacón, aroma audaz.', 135.00, 22, 2, 20, 'uploads/productos/Carolina Herrera - Good Girl (Eau de Parfum).png', 3, 3, 1),
 (11, 'PERF-NA-007', 'Nasomatto Black Afgano', 'Fragancia nicho intensa y misteriosa con acordes amaderados, resinosos y ahumados. Reconocida por su carácter oscuro y larga duración.', 235.00, 0, 3, 20, 'uploads/productos/producto_1779305417_6a0e0bc9b9248.webp', 2, 1, 1),
@@ -594,19 +697,39 @@ INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `fot
 
 CREATE TABLE `ventas` (
   `id` int(11) NOT NULL,
+  `numero_factura` varchar(50) DEFAULT NULL,
   `usuario_id` int(11) DEFAULT NULL,
+  `caja_id` int(11) DEFAULT NULL,
+  `cliente_id` int(11) DEFAULT 1,
   `fecha` timestamp NOT NULL DEFAULT current_timestamp(),
   `cliente_nombre` varchar(150) DEFAULT NULL,
-  `status` varchar(20) DEFAULT 'COMPLETADO'
+  `status` varchar(20) DEFAULT 'COMPLETADO',
+  `subtotal` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `descuento` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `total` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `metodo_pago` enum('EFECTIVO','TRANSFERENCIA','TARJETA','MIXTO') NOT NULL DEFAULT 'EFECTIVO',
+  `monto_recibido` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `cambio_devuelto` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `notas` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `ventas`
 --
 
-INSERT INTO `ventas` (`id`, `usuario_id`, `fecha`, `cliente_nombre`, `status`) VALUES
-(1, 1, '2026-05-14 16:29:09', 'Juan Perez', 'COMPLETADO'),
-(2, 1, '2026-05-14 16:29:09', 'Maria Lopez', 'COMPLETADO');
+INSERT INTO `ventas` (`id`, `numero_factura`, `usuario_id`, `caja_id`, `cliente_id`, `fecha`, `cliente_nombre`, `status`, `subtotal`, `descuento`, `total`, `metodo_pago`, `monto_recibido`, `cambio_devuelto`, `notas`) VALUES
+(1, NULL, 1, NULL, 1, '2026-05-14 16:29:09', 'Juan Perez', 'COMPLETADO', 0.00, 0.00, 0.00, 'EFECTIVO', 0.00, 0.00, NULL),
+(2, NULL, 1, NULL, 1, '2026-05-14 16:29:09', 'Maria Lopez', 'COMPLETADO', 0.00, 0.00, 0.00, 'EFECTIVO', 0.00, 0.00, NULL),
+(3, 'FAC-VEN-2026-0003', 1, 1, 1, '2026-08-24 21:23:09', NULL, 'COMPLETADO', 45.00, 0.00, 45.00, 'EFECTIVO', 50.00, 5.00, NULL),
+(4, 'FAC-VEN-2026-0004', 1, 2, 1, '2026-08-24 21:43:34', NULL, 'COMPLETADO', 90.00, 0.00, 90.00, 'EFECTIVO', 100.00, 10.00, NULL),
+(5, 'FAC-VEN-2026-0005', 1, 3, 1, '2026-08-24 21:45:49', NULL, 'COMPLETADO', 55.00, 0.00, 55.00, 'EFECTIVO', 68.21, 13.21, NULL),
+(6, 'FAC-VEN-2026-0006', 1, 4, 1, '2026-08-24 22:13:21', NULL, 'COMPLETADO', 45.00, 0.00, 45.00, 'EFECTIVO', 54.57, 9.57, NULL),
+(7, 'FAC-VEN-2026-0007', 1, 5, 1, '2026-08-24 22:28:47', NULL, 'COMPLETADO', 45.00, 0.00, 45.00, 'EFECTIVO', 50.00, 5.00, NULL),
+(8, 'FAC-VEN-2026-0008', 1, 5, 1, '2026-08-24 22:32:29', NULL, 'COMPLETADO', 190.00, 0.00, 190.00, 'EFECTIVO', 200.00, 10.00, NULL),
+(9, 'FAC-VEN-2026-0009', 1, 5, 1, '2026-08-24 22:40:11', NULL, 'COMPLETADO', 100.00, 0.00, 100.00, 'EFECTIVO', 100.00, 0.00, NULL),
+(10, 'FAC-VEN-2026-0010', 1, 5, 1, '2026-08-24 22:41:07', NULL, 'COMPLETADO', 45.00, 0.00, 45.00, 'EFECTIVO', 45.00, 0.00, NULL),
+(11, 'FAC-VEN-2026-0011', 1, 5, 1, '2026-08-24 22:43:13', NULL, 'COMPLETADO', 55.00, 0.00, 55.00, 'EFECTIVO', 55.00, 0.00, NULL),
+(12, 'FAC-VEN-2026-0012', 1, 5, 1, '2026-08-24 22:44:07', NULL, 'COMPLETADO', 65.00, 0.00, 65.00, 'EFECTIVO', 65.00, 0.00, NULL);
 
 --
 -- Índices para tablas volcadas
@@ -620,9 +743,22 @@ ALTER TABLE `auditoria_cambios`
   ADD KEY `usuario_id` (`usuario_id`);
 
 --
+-- Indices de la tabla `cajas`
+--
+ALTER TABLE `cajas`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `fk_cajas_usuario` (`usuario_id`);
+
+--
 -- Indices de la tabla `categorias`
 --
 ALTER TABLE `categorias`
+  ADD PRIMARY KEY (`id`);
+
+--
+-- Indices de la tabla `clientes`
+--
+ALTER TABLE `clientes`
   ADD PRIMARY KEY (`id`);
 
 --
@@ -714,7 +850,9 @@ ALTER TABLE `usuarios`
 --
 ALTER TABLE `ventas`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `usuario_id` (`usuario_id`);
+  ADD KEY `usuario_id` (`usuario_id`),
+  ADD KEY `fk_ventas_cliente` (`cliente_id`),
+  ADD KEY `fk_ventas_caja` (`caja_id`);
 
 --
 -- AUTO_INCREMENT de las tablas volcadas
@@ -724,13 +862,25 @@ ALTER TABLE `ventas`
 -- AUTO_INCREMENT de la tabla `auditoria_cambios`
 --
 ALTER TABLE `auditoria_cambios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=160;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=180;
+
+--
+-- AUTO_INCREMENT de la tabla `cajas`
+--
+ALTER TABLE `cajas`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT de la tabla `categorias`
 --
 ALTER TABLE `categorias`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+
+--
+-- AUTO_INCREMENT de la tabla `clientes`
+--
+ALTER TABLE `clientes`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `compras`
@@ -748,7 +898,7 @@ ALTER TABLE `detalle_compras`
 -- AUTO_INCREMENT de la tabla `detalle_ventas`
 --
 ALTER TABLE `detalle_ventas`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT de la tabla `lotes`
@@ -760,7 +910,7 @@ ALTER TABLE `lotes`
 -- AUTO_INCREMENT de la tabla `movimientos_productos`
 --
 ALTER TABLE `movimientos_productos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=29;
 
 --
 -- AUTO_INCREMENT de la tabla `productos`
@@ -802,7 +952,7 @@ ALTER TABLE `usuarios`
 -- AUTO_INCREMENT de la tabla `ventas`
 --
 ALTER TABLE `ventas`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- Restricciones para tablas volcadas
@@ -813,6 +963,12 @@ ALTER TABLE `ventas`
 --
 ALTER TABLE `auditoria_cambios`
   ADD CONSTRAINT `auditoria_cambios_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL;
+
+--
+-- Filtros para la tabla `cajas`
+--
+ALTER TABLE `cajas`
+  ADD CONSTRAINT `fk_cajas_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE;
 
 --
 -- Filtros para la tabla `compras`
@@ -873,6 +1029,8 @@ ALTER TABLE `usuarios`
 -- Filtros para la tabla `ventas`
 --
 ALTER TABLE `ventas`
+  ADD CONSTRAINT `fk_ventas_caja` FOREIGN KEY (`caja_id`) REFERENCES `cajas` (`id`) ON DELETE SET NULL,
+  ADD CONSTRAINT `fk_ventas_cliente` FOREIGN KEY (`cliente_id`) REFERENCES `clientes` (`id`) ON DELETE SET NULL,
   ADD CONSTRAINT `ventas_ibfk_1` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE SET NULL;
 COMMIT;
 

@@ -61,7 +61,7 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 
         <!-- CAJA -->
         <a
-            href="facturacion.php"
+            href="ventas.php"
             class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
             <?= ($pagina_actual == 'facturacion' || $pagina_actual == 'detalles_fac')
                 ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'

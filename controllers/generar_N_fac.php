@@ -6,7 +6,7 @@ session_start();
 require_once __DIR__ . '/../config/conexion.php'; 
 
 /**
- * Función que busca el último número del AÑO ACTUAL y calcula el siguiente
+ * Función que busca el último número del AÑO ACTUAL y calcula el siguiente para COMPRAS
  */
 function obtenerSiguienteNumeroFactura() {
     global $conn;
@@ -37,8 +37,40 @@ function obtenerSiguienteNumeroFactura() {
     return $prefix . str_pad($siguiente_numero, 4, "0", STR_PAD_LEFT);
 }
 
+/**
+ * Función que busca el último número del AÑO ACTUAL y calcula el siguiente para VENTAS (FAC-VEN)
+ */
+function obtenerSiguienteNumeroVenta() {
+    global $conn;
+
+    if (!$conn) {
+        return "FAC-VEN-" . date("Y") . "-0001";
+    }
+
+    $anio_actual = date("Y");
+    $prefix = "FAC-VEN-" . $anio_actual . "-";
+
+    // Búsqueda del correlativo de venta más alto creado en este año
+    $sql = "SELECT numero_factura 
+            FROM ventas 
+            WHERE YEAR(fecha) = '$anio_actual' AND numero_factura LIKE '$prefix%' 
+            ORDER BY id DESC LIMIT 1";
+
+    $resultado = $conn->query($sql);
+
+    if ($resultado && $resultado->num_rows > 0) {
+        $row = $resultado->fetch_assoc();
+        $ultimo_numero = intval(substr($row['numero_factura'], -4));
+        $siguiente_numero = $ultimo_numero + 1;
+    } else {
+        $siguiente_numero = 1;
+    }
+
+    return $prefix . str_pad($siguiente_numero, 4, "0", STR_PAD_LEFT);
+}
+
 // ============================================================================
-// 1. PETICIÓN GET: Obtener el código de factura para mostrar en el Modal
+// 1. PETICIÓN GET: Obtener el código de factura de COMPRAS (Modal Compras)
 // ============================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['accion']) && $_GET['accion'] === 'obtener_codigo') {
     if (ob_get_length()) ob_clean();
@@ -46,6 +78,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['accion']) && $_GET['acc
 
     $codigo_siguiente = obtenerSiguienteNumeroFactura();
     echo json_encode(['status' => 'success', 'codigo' => $codigo_siguiente]);
+    exit;
+}
+
+// ============================================================================
+// 1.1 PETICIÓN GET: Obtener el código de factura de VENTAS (POS / Facturación)
+// ============================================================================
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['accion']) && $_GET['accion'] === 'obtener_codigo_venta') {
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json');
+
+    $codigo_venta = obtenerSiguienteNumeroVenta();
+    echo json_encode(['status' => 'success', 'codigo' => $codigo_venta]);
     exit;
 }
 
