@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 30-07-2026 a las 20:53:51
+-- Tiempo de generación: 22-08-2026 a las 21:08:01
 -- Versión del servidor: 10.4.32-MariaDB
--- Versión de PHP: 8.2.12
+-- Versión de PHP: 8.0.30
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -171,7 +171,37 @@ INSERT INTO `auditoria_cambios` (`id`, `tabla_afectada`, `registro_id`, `campo_m
 (126, 'proveedores', 16, 'Estado', 'Activo', 'Inactivo', 1, '2026-07-01 23:46:17'),
 (127, 'proveedores', 16, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-01 23:46:23'),
 (128, 'productos', 3, 'Estado', 'Activo', 'Inactivo', 1, '2026-07-29 00:18:55'),
-(129, 'productos', 3, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-29 00:19:24');
+(129, 'productos', 3, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-29 00:19:24'),
+(130, 'compras', 6, 'CREACIÓN', NULL, 'Orden: FAC-COM-2026-0004 | Total: C$ 70.00 | Proveedor ID: 3', 1, '2026-08-18 18:02:15'),
+(131, 'productos', 13, 'stock_actual', '0', '2', 1, '2026-08-18 18:02:15'),
+(132, 'productos', 13, 'Stock (Compra #FAC-COM-2026-0005)', '2', '4', 1, '2026-08-18 18:18:33'),
+(133, 'productos', 14, 'Stock (Compra #FAC-COM-2026-0006)', '10', '11', 1, '2026-08-18 19:40:47'),
+(134, 'productos', 10, 'Stock (Compra #FAC-COM-2026-0007)', '10', '15', 1, '2026-08-18 19:41:00'),
+(135, 'productos', 12, 'Stock (Cancelación #FAC-COM-2026-0002)', '10', '0', 1, '2026-08-18 19:47:13'),
+(136, 'compras', 4, 'status', 'PENDIENTE', 'CANCELADO (Orden #FAC-COM-2026-0002)', 1, '2026-08-18 19:47:13'),
+(137, 'usuarios', 2, 'EDICIÓN', 'Email: DerekSomoza9@hotmil.com | Rol: 2 | Contraseña: Anterior', 'Email: jamesonsomoza@gmail.com | Rol: 1 | Contraseña: Actualizada', NULL, '2026-08-18 19:56:12'),
+(138, 'usuarios', 2, 'ESTADO', 'Activo', 'Inactivo', NULL, '2026-08-18 20:00:29'),
+(139, 'usuarios', 17, 'CREACIÓN', NULL, 'Usuario: Derek Jamenson Somoza Chavarria (jamesonsomoza@gmail.com) | Rol ID: 1 | Foto: Sin foto', NULL, '2026-08-18 20:03:18'),
+(140, 'productos', 13, 'Stock (Compra #FAC-COM-2026-0008)', '4', '5', 1, '2026-08-18 22:40:09'),
+(141, 'compras', 11, 'CREACIÓN', NULL, 'Orden creada: #FAC-COM-2026-0009 | Total: C$ 675.00 | Unidades: 5', 1, '2026-08-18 22:47:24'),
+(142, 'productos', 9, 'Solicitud de compra (#FAC-COM-2026-0010)', '15', 'Nueva orden (+5)', 1, '2026-08-18 22:58:11'),
+(143, 'productos', 10, 'Recepción de compra (#FAC-COM-2026-0009)', '15', '20', 1, '2026-08-18 22:59:23'),
+(144, 'compras', 11, 'status', 'PENDIENTE', 'RECIBIDO (Orden #FAC-COM-2026-0009)', 1, '2026-08-18 22:59:23'),
+(145, 'productos', 9, 'Recepción de compra (#FAC-COM-2026-0010)', '15', '20', 1, '2026-08-18 23:00:11'),
+(146, 'compras', 12, 'status', 'PENDIENTE', 'RECIBIDO (Orden #FAC-COM-2026-0010)', 1, '2026-08-18 23:00:11'),
+(147, 'productos', 13, 'Solicitud de compra (#FAC-COM-2026-0011)', '5', 'Nueva orden (+1)', 1, '2026-08-18 23:23:01'),
+(148, 'productos', 13, 'Recepción de compra (#FAC-COM-2026-0011)', '5', '6', 1, '2026-08-18 23:23:39'),
+(149, 'compras', 13, 'status', 'PENDIENTE', 'RECIBIDO (Fac: 12345678936) | Notas: producto completo y en buen estado', 1, '2026-08-18 23:23:39'),
+(150, 'productos', 14, 'Solicitud de compra (#FAC-COM-2026-0012)', '6', 'Nueva orden (+1)', 1, '2026-08-18 23:24:10'),
+(151, 'productos', 14, 'Recepción de compra (#FAC-COM-2026-0012)', '6', '8', 1, '2026-08-18 23:24:42'),
+(152, 'compras', 14, 'status', 'PENDIENTE', 'RECIBIDO (Fac: adada654951615) | Notas: asdadas', 1, '2026-08-18 23:24:42'),
+(153, 'productos', 14, 'Solicitud de compra (#FAC-COM-2026-0013)', '8', 'Nueva orden (+1)', 1, '2026-08-18 23:25:16'),
+(154, 'productos', 14, 'Recepción de compra (#FAC-COM-2026-0013)', '8', '10', 1, '2026-08-18 23:25:26'),
+(155, 'compras', 15, 'status', 'PENDIENTE', 'RECIBIDO (Fac: adasdadsad)', 1, '2026-08-18 23:25:26'),
+(156, 'productos', 12, 'Solicitud de compra (#FAC-COM-2026-0014)', '0', 'Nueva orden (+1)', 1, '2026-08-18 23:32:56'),
+(157, 'productos', 10, 'Solicitud de compra (#FAC-COM-2026-0015)', '20', 'Nueva orden (+2)', 1, '2026-08-18 23:46:42'),
+(158, 'productos', 10, 'Recepción de compra (#FAC-COM-2026-0015)', '20', '22', 1, '2026-08-18 23:46:53'),
+(159, 'compras', 17, 'status', 'PENDIENTE', 'RECIBIDO (Fac: asdasdsadasda) | Notas: sdfsfsdfsdfs', 1, '2026-08-18 23:46:53');
 
 -- --------------------------------------------------------
 
@@ -217,21 +247,35 @@ CREATE TABLE `compras` (
   `usuario_id` int(11) DEFAULT NULL,
   `proveedor_id` int(11) DEFAULT NULL,
   `fecha` timestamp NOT NULL DEFAULT current_timestamp(),
-  `fecha_en_camino` datetime DEFAULT NULL,
   `fecha_entrega` datetime DEFAULT NULL,
   `fecha_cancelacion` datetime DEFAULT NULL,
-  `proveedor` varchar(150) DEFAULT NULL,
   `status` varchar(20) DEFAULT 'PENDIENTE',
-  `total` decimal(12,2) NOT NULL DEFAULT 0.00
+  `total` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `notas` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `compras`
 --
 
-INSERT INTO `compras` (`id`, `numero_orden`, `numero_factura_proveedor`, `usuario_id`, `proveedor_id`, `fecha`, `fecha_en_camino`, `fecha_entrega`, `fecha_cancelacion`, `proveedor`, `status`, `total`) VALUES
-(1, 'ORD-2026-001', 'FAC-PROV-101', 1, 1, '2026-05-14 16:29:09', NULL, NULL, NULL, 'Distribuidora Global Perfumes', 'COMPLETADO', 1350.00),
-(2, 'ORD-2026-002', 'FAC-PROV-102', 1, 2, '2026-05-14 16:29:09', NULL, NULL, NULL, 'Dubai Fragrance Nicaragua', 'COMPLETADO', 1715.00);
+INSERT INTO `compras` (`id`, `numero_orden`, `numero_factura_proveedor`, `usuario_id`, `proveedor_id`, `fecha`, `fecha_entrega`, `fecha_cancelacion`, `status`, `total`, `notas`) VALUES
+(1, 'ORD-2026-001', 'FAC-PROV-101', 1, 1, '2026-05-14 16:29:09', NULL, NULL, 'COMPLETADO', 1350.00, NULL),
+(2, 'ORD-2026-002', 'FAC-PROV-102', 1, 2, '2026-05-14 16:29:09', NULL, NULL, 'COMPLETADO', 1715.00, NULL),
+(3, 'FAC-COM-2026-0001', NULL, 1, 2, '2026-08-18 17:42:58', NULL, '2026-08-18 13:42:23', 'CANCELADO', 150.00, NULL),
+(4, 'FAC-COM-2026-0002', NULL, 1, 2, '2026-08-18 17:47:39', NULL, '2026-08-18 13:47:13', 'CANCELADO', 3950.00, NULL),
+(5, 'FAC-COM-2026-0003', NULL, 1, 2, '2026-08-18 17:57:29', NULL, NULL, 'PENDIENTE', 150.00, NULL),
+(6, 'FAC-COM-2026-0004', NULL, 1, 3, '2026-08-18 18:02:15', NULL, NULL, 'PENDIENTE', 70.00, NULL),
+(7, 'FAC-COM-2026-0005', NULL, 1, 3, '2026-08-18 18:18:33', NULL, NULL, 'PENDIENTE', 70.00, NULL),
+(8, 'FAC-COM-2026-0006', NULL, 1, 2, '2026-08-18 19:40:47', NULL, NULL, 'PENDIENTE', 30.00, NULL),
+(9, 'FAC-COM-2026-0007', NULL, 1, 3, '2026-08-18 19:41:00', NULL, NULL, 'PENDIENTE', 675.00, NULL),
+(10, 'FAC-COM-2026-0008', NULL, 1, 3, '2026-08-18 22:38:57', '2026-08-18 16:40:09', NULL, 'RECIBIDO', 35.00, NULL),
+(11, 'FAC-COM-2026-0009', NULL, 1, 3, '2026-08-18 22:47:24', '2026-08-18 16:59:23', NULL, 'RECIBIDO', 675.00, NULL),
+(12, 'FAC-COM-2026-0010', NULL, 1, 3, '2026-08-18 22:58:11', '2026-08-18 17:00:11', NULL, 'RECIBIDO', 600.00, NULL),
+(13, 'FAC-COM-2026-0011', '12345678936', 1, 3, '2026-08-18 23:23:01', '2026-08-18 17:23:39', NULL, 'RECIBIDO', 35.00, 'producto completo y en buen estado'),
+(14, 'FAC-COM-2026-0012', 'adada654951615', 1, 2, '2026-08-18 23:24:10', '2026-08-18 17:24:42', NULL, 'RECIBIDO', 60.00, 'asdadas'),
+(15, 'FAC-COM-2026-0013', 'adasdadsad', 1, 2, '2026-08-18 23:25:16', '2026-08-18 17:25:26', NULL, 'RECIBIDO', 60.00, ''),
+(16, 'FAC-COM-2026-0014', NULL, 1, 2, '2026-08-18 23:32:56', NULL, NULL, 'PENDIENTE', 395.00, NULL),
+(17, 'FAC-COM-2026-0015', 'asdasdsadasda', 1, 3, '2026-08-18 23:46:42', '2026-08-18 17:46:53', NULL, 'RECIBIDO', 0.00, 'sdfsfsdfsdfs');
 
 -- --------------------------------------------------------
 
@@ -255,7 +299,22 @@ INSERT INTO `detalle_compras` (`id`, `compra_id`, `producto_id`, `cantidad`, `pr
 (1, 1, 1, 10, 95.00),
 (2, 1, 9, 5, 80.00),
 (3, 2, 4, 25, 35.00),
-(4, 2, 5, 30, 28.00);
+(4, 2, 5, 30, 28.00),
+(5, 3, 14, 5, 30.00),
+(6, 4, 12, 10, 395.00),
+(7, 5, 14, 5, 30.00),
+(8, 6, 13, 2, 35.00),
+(9, 7, 13, 2, 35.00),
+(10, 8, 14, 1, 30.00),
+(11, 9, 10, 5, 135.00),
+(12, 10, 13, 1, 35.00),
+(13, 11, 10, 5, 135.00),
+(14, 12, 9, 5, 120.00),
+(15, 13, 13, 1, 35.00),
+(16, 14, 14, 2, 30.00),
+(17, 15, 14, 2, 30.00),
+(18, 16, 12, 1, 395.00),
+(19, 17, 10, 2, 0.00);
 
 -- --------------------------------------------------------
 
@@ -325,6 +384,28 @@ CREATE TABLE `movimientos_productos` (
   `fecha` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Volcado de datos para la tabla `movimientos_productos`
+--
+
+INSERT INTO `movimientos_productos` (`id`, `producto_id`, `usuario_id`, `tipo_movimiento`, `cantidad_cambio`, `notas`, `fecha`) VALUES
+(1, 14, 1, 'COMPRA', 5, 'Entrada por compra orden: FAC-COM-2026-0001', '2026-08-18 17:42:58'),
+(2, 12, 1, 'COMPRA', 10, 'Entrada por compra orden: FAC-COM-2026-0002', '2026-08-18 17:47:39'),
+(3, 14, 1, 'COMPRA', 5, 'Entrada por compra orden: FAC-COM-2026-0003', '2026-08-18 17:57:29'),
+(4, 13, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0004', '2026-08-18 18:02:15'),
+(5, 13, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0005', '2026-08-18 18:18:33'),
+(6, 14, 1, 'COMPRA', 1, 'Entrada por compra orden: FAC-COM-2026-0006', '2026-08-18 19:40:47'),
+(7, 10, 1, 'COMPRA', 5, 'Entrada por compra orden: FAC-COM-2026-0007', '2026-08-18 19:41:00'),
+(8, 14, 1, 'AJUSTE', -5, 'Reversión de stock por cancelación de orden: FAC-COM-2026-0001', '2026-08-18 19:42:23'),
+(9, 12, 1, 'AJUSTE', -10, 'Reversión de stock por cancelación de orden: FAC-COM-2026-0002', '2026-08-18 19:47:13'),
+(10, 13, 1, 'COMPRA', 1, 'Entrada por recepción de orden: FAC-COM-2026-0008', '2026-08-18 22:40:09'),
+(11, 10, 1, 'COMPRA', 5, 'Entrada por recepción de orden: FAC-COM-2026-0009', '2026-08-18 22:59:23'),
+(12, 9, 1, 'COMPRA', 5, 'Entrada por recepción de orden: FAC-COM-2026-0010', '2026-08-18 23:00:11'),
+(13, 13, 1, 'COMPRA', 1, 'Entrada por compra orden: FAC-COM-2026-0011 (Fac: 12345678936) | producto completo y en buen estado', '2026-08-18 23:23:39'),
+(14, 14, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0012 (Fac: adada654951615) | asdadas', '2026-08-18 23:24:42'),
+(15, 14, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0013 (Fac: adasdadsad)', '2026-08-18 23:25:26'),
+(16, 10, 1, 'COMPRA', 2, 'Entrada por compra orden: FAC-COM-2026-0015 (Fac: asdasdsadasda) | sdfsfsdfsdfs', '2026-08-18 23:46:53');
+
 -- --------------------------------------------------------
 
 --
@@ -351,23 +432,23 @@ CREATE TABLE `productos` (
 --
 
 INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `imagen_url`, `categoria_id`, `proveedor_id`, `activo`) VALUES
-(1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 10, 40, 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, NULL, 0),
-(2, 'DIOR-MIS-02', 'Dior - Miss Dior (Eau de Parfum)', 'Floral elegante con notas de Rosa de Grasse.', 130.00, 15, 3, 30, 'uploads/productos/producto_1779221628_6a0cc47ceaa02.jpeg', 1, NULL, 0),
-(3, 'DIOR-FAH-03', 'Dior - Fahrenheit (Eau de Toilette)', 'Clásico amaderado con notas de violeta y cuero.', 110.00, 10, 2, 20, 'uploads/productos/producto_1779221594_6a0cc45a86213.png', 1, NULL, 1),
-(4, 'LAT-KHA-04', 'Lattafa - Khamrah (Eau de Parfum)', 'Gourmand viral con canela y dátiles.', 65.00, 25, 5, 40, 'uploads/productos/Lattafa - Khamrah (Eau de Parfum).png', 2, NULL, 1),
-(5, 'ARM-CDN-05', 'Armaf - Club de Nuit Intense Man (Eau de Parfum)', 'Cítrico ahumado de alta proyección.', 55.00, 30, 10, 60, 'uploads/productos/Armaf - Club de Nuit Intense Man (Eau de Parfum).png', 2, NULL, 1),
-(6, 'LAT-ASA-06', 'Lattafa - Asad (Eau de Parfum)', 'Inspirado en Sauvage Elixir, especiado y cálido.', 50.00, 18, 5, 35, 'uploads/productos/Lattafa - Asad (Eau de Parfum).png', 2, NULL, 1),
-(7, 'ALH-AOU-07', 'Al Haramain - Amber Oud Gold Edition (Eau de Parfum)', 'Frutal dulce con una duración extrema.', 85.00, 12, 3, 25, 'uploads/productos/Al Haramain - Amber Oud Gold Edition (Eau de Parfum).png', 2, NULL, 1),
-(8, 'LAT-YAR-08', 'Lattafa - Yara (Eau de Parfum)', 'Aroma rosado, dulce y tropical.', 45.00, 40, 10, 80, 'uploads/productos/Lattafa - Yara (Eau de Parfum).png', 2, NULL, 1),
-(9, 'GA-ADG-09', 'Giorgio Armani - Acqua di Giò (Eau de Toilette)', 'Acuático fresco ideal para climas cálidos.', 120.00, 15, 5, 30, 'uploads/productos/Giorgio Armani - Acqua di Giò (Eau de Toilette).png', 3, NULL, 1),
-(10, 'CH-GGI-10', 'Carolina Herrera - Good Girl (Eau de Parfum)', 'Icónico frasco de tacón, aroma audaz.', 135.00, 10, 2, 20, 'uploads/productos/Carolina Herrera - Good Girl (Eau de Parfum).png', 3, NULL, 1),
-(11, 'PERF-NA-007', 'Nasomatto Black Afgano', 'Fragancia nicho intensa y misteriosa con acordes amaderados, resinosos y ahumados. Reconocida por su carácter oscuro y larga duración.', 235.00, 0, 3, 20, 'uploads/productos/producto_1779305417_6a0e0bc9b9248.webp', 2, NULL, 1),
-(12, 'DIO-AN-125-EDP', 'Dior Ambre Nuit', 'Fragancia intensa y elegante con notas de ámbar, rosa turca y matices especiados. Parte de la colección exclusiva Maison Christian Dior.', 395.00, 0, 3, 20, 'uploads/productos/producto_1779310054_6a0e1de68fde2.jpeg', 1, NULL, 1),
-(13, 'ARM-OMS-100ML', 'Mandarin SKY', 'wfsfdsfsdfdsdsfsdffds', 35.00, 0, 5, 10, 'uploads/productos/producto_1779407615_6a0f9aff494df.jpg', 3, NULL, 1),
-(14, 'Prueba', 'Prueba', 'prueba', 30.00, 0, 5, 20, 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 3, NULL, 1),
-(15, 'prueba final', 'prueba final', 'prueba final', 51651.00, 0, 5, 10, 'uploads/productos/producto_1781989648_6a370110a3710.jpeg', 11, NULL, 1),
-(16, 'sasasasas', 'ñpñpñp', 'gfgffgfgfg', 110.00, 0, 20, 60, 'uploads/productos/producto_1781994326_6a371356590ab.png', 12, NULL, 0),
-(17, 'modal', 'modal', 'modal', 2.00, 0, 2, 10, 'uploads/productos/producto_1781996089_6a371a3960a0a.jpg', 12, NULL, 1);
+(1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 10, 40, 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, 1, 0),
+(2, 'DIOR-MIS-02', 'Dior - Miss Dior (Eau de Parfum)', 'Floral elegante con notas de Rosa de Grasse.', 130.00, 15, 3, 30, 'uploads/productos/producto_1779221628_6a0cc47ceaa02.jpeg', 1, 2, 0),
+(3, 'DIOR-FAH-03', 'Dior - Fahrenheit (Eau de Toilette)', 'Clásico amaderado con notas de violeta y cuero.', 110.00, 10, 2, 20, 'uploads/productos/producto_1779221594_6a0cc45a86213.png', 1, 3, 1),
+(4, 'LAT-KHA-04', 'Lattafa - Khamrah (Eau de Parfum)', 'Gourmand viral con canela y dátiles.', 65.00, 25, 5, 40, 'uploads/productos/Lattafa - Khamrah (Eau de Parfum).png', 2, 1, 1),
+(5, 'ARM-CDN-05', 'Armaf - Club de Nuit Intense Man (Eau de Parfum)', 'Cítrico ahumado de alta proyección.', 55.00, 30, 10, 60, 'uploads/productos/Armaf - Club de Nuit Intense Man (Eau de Parfum).png', 2, 1, 1),
+(6, 'LAT-ASA-06', 'Lattafa - Asad (Eau de Parfum)', 'Inspirado en Sauvage Elixir, especiado y cálido.', 50.00, 18, 5, 35, 'uploads/productos/Lattafa - Asad (Eau de Parfum).png', 2, 2, 1),
+(7, 'ALH-AOU-07', 'Al Haramain - Amber Oud Gold Edition (Eau de Parfum)', 'Frutal dulce con una duración extrema.', 85.00, 12, 3, 25, 'uploads/productos/Al Haramain - Amber Oud Gold Edition (Eau de Parfum).png', 2, 2, 1),
+(8, 'LAT-YAR-08', 'Lattafa - Yara (Eau de Parfum)', 'Aroma rosado, dulce y tropical.', 45.00, 40, 10, 80, 'uploads/productos/Lattafa - Yara (Eau de Parfum).png', 2, 3, 1),
+(9, 'GA-ADG-09', 'Giorgio Armani - Acqua di Giò (Eau de Toilette)', 'Acuático fresco ideal para climas cálidos.', 120.00, 20, 5, 30, 'uploads/productos/Giorgio Armani - Acqua di Giò (Eau de Toilette).png', 3, 3, 1),
+(10, 'CH-GGI-10', 'Carolina Herrera - Good Girl (Eau de Parfum)', 'Icónico frasco de tacón, aroma audaz.', 135.00, 22, 2, 20, 'uploads/productos/Carolina Herrera - Good Girl (Eau de Parfum).png', 3, 3, 1),
+(11, 'PERF-NA-007', 'Nasomatto Black Afgano', 'Fragancia nicho intensa y misteriosa con acordes amaderados, resinosos y ahumados. Reconocida por su carácter oscuro y larga duración.', 235.00, 0, 3, 20, 'uploads/productos/producto_1779305417_6a0e0bc9b9248.webp', 2, 1, 1),
+(12, 'DIO-AN-125-EDP', 'Dior Ambre Nuit', 'Fragancia intensa y elegante con notas de ámbar, rosa turca y matices especiados. Parte de la colección exclusiva Maison Christian Dior.', 395.00, 0, 3, 20, 'uploads/productos/producto_1779310054_6a0e1de68fde2.jpeg', 1, 2, 1),
+(13, 'ARM-OMS-100ML', 'Mandarin SKY', 'wfsfdsfsdfdsdsfsdffds', 35.00, 6, 5, 10, 'uploads/productos/producto_1779407615_6a0f9aff494df.jpg', 3, 3, 1),
+(14, 'Prueba', 'Prueba', 'prueba', 30.00, 10, 5, 20, 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 3, 2, 1),
+(15, 'prueba final', 'prueba final', 'prueba final', 51651.00, 0, 5, 10, 'uploads/productos/producto_1781989648_6a370110a3710.jpeg', 11, 1, 1),
+(16, 'sasasasas', 'ñpñpñp', 'gfgffgfgfg', 110.00, 0, 20, 60, 'uploads/productos/producto_1781994326_6a371356590ab.png', 12, 3, 0),
+(17, 'modal', 'modal', 'modal', 2.00, 0, 2, 10, 'uploads/productos/producto_1781996089_6a371a3960a0a.jpg', 12, 1, 1);
 
 -- --------------------------------------------------------
 
@@ -495,7 +576,6 @@ CREATE TABLE `usuarios` (
 
 INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `foto_url`, `activo`) VALUES
 (1, 'Enmanuel Serrano', 'mcdavo1309@gmail.com', 'Ramos13$', 1, 'uploads/usuarios/usuario_6a2c95207a6b1.jfif', 1),
-(2, 'Derek Jamenson Somoza Chavarria', 'DerekSomoza9@hotmil.com', '$2y$10$8r2HrXKwbpPYkGIXq5CY8.HThEOJKritkp7T/zuk1XRXI/02fGbXK', 2, 'uploads/usuarios/usuario_6a2c7ea081573.jfif', 1),
 (3, 'Prueba Usuario', 'pruebausuario@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, 'uploads/usuarios/usuario_6a2c96dc6ccfe.jfif', 1),
 (4, 'prueba 2', 'pruebausuario3@gmail.com', '', 2, NULL, 1),
 (5, 'preuba 4', 'pruebausuario4@gmail.com', '', 2, NULL, 1),
@@ -503,7 +583,8 @@ INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `fot
 (13, 'prueba 2', 'pruebausuario2jh@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1),
 (14, 'preuba 4', 'pruebausuario4gg@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 0),
 (15, 'prueba 3', 'pruebausuario3a@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 0),
-(16, 'preuba 4', 'pruebausuario5c@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1);
+(16, 'preuba 4', 'pruebausuario5c@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1),
+(17, 'Derek Jamenson Somoza Chavarria', 'jamesonsomoza@gmail.com', '$2y$10$3G8BcQ2iHE7D5zUOTPMhrODzL7XRtOjcjzqxs8GxWwZch/RsJbcG2', 1, NULL, 1);
 
 -- --------------------------------------------------------
 
@@ -643,7 +724,7 @@ ALTER TABLE `ventas`
 -- AUTO_INCREMENT de la tabla `auditoria_cambios`
 --
 ALTER TABLE `auditoria_cambios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=130;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=160;
 
 --
 -- AUTO_INCREMENT de la tabla `categorias`
@@ -655,13 +736,13 @@ ALTER TABLE `categorias`
 -- AUTO_INCREMENT de la tabla `compras`
 --
 ALTER TABLE `compras`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
 
 --
 -- AUTO_INCREMENT de la tabla `detalle_compras`
 --
 ALTER TABLE `detalle_compras`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=20;
 
 --
 -- AUTO_INCREMENT de la tabla `detalle_ventas`
@@ -679,7 +760,7 @@ ALTER TABLE `lotes`
 -- AUTO_INCREMENT de la tabla `movimientos_productos`
 --
 ALTER TABLE `movimientos_productos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT de la tabla `productos`
@@ -715,7 +796,7 @@ ALTER TABLE `roles`
 -- AUTO_INCREMENT de la tabla `usuarios`
 --
 ALTER TABLE `usuarios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
 
 --
 -- AUTO_INCREMENT de la tabla `ventas`
