@@ -3,7 +3,11 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
+<<<<<<< HEAD
 -- Tiempo de generación: 25-08-2026 a las 00:52:45
+=======
+-- Tiempo de generación: 24-08-2026 a las 22:53:25
+>>>>>>> origin/main
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.2.12
 
