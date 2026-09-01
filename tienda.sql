@@ -5,7 +5,7 @@
 -- Servidor: 127.0.0.1
 -- Tiempo de generación: 25-08-2026 a las 00:52:45
 -- Versión del servidor: 10.4.32-MariaDB
--- Versión de PHP: 8.0.30
+-- Versión de PHP: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -172,6 +172,7 @@ INSERT INTO `auditoria_cambios` (`id`, `tabla_afectada`, `registro_id`, `campo_m
 (127, 'proveedores', 16, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-01 23:46:23'),
 (128, 'productos', 3, 'Estado', 'Activo', 'Inactivo', 1, '2026-07-29 00:18:55'),
 (129, 'productos', 3, 'Estado', 'Inactivo', 'Activo', 1, '2026-07-29 00:19:24'),
+<<<<<<< HEAD
 (130, 'compras', 6, 'CREACIÓN', NULL, 'Orden: FAC-COM-2026-0004 | Total: C$ 70.00 | Proveedor ID: 3', 1, '2026-08-18 18:02:15'),
 (131, 'productos', 13, 'stock_actual', '0', '2', 1, '2026-08-18 18:02:15'),
 (132, 'productos', 13, 'Stock (Compra #FAC-COM-2026-0005)', '2', '4', 1, '2026-08-18 18:18:33'),
@@ -257,6 +258,9 @@ INSERT INTO `cajas` (`id`, `usuario_id`, `monto_inicial`, `fecha_apertura`, `mon
 (3, 1, 27.29, '2026-08-24 21:45:29', 82.29, 55.00, 0.00, 0.00, 0.00, '2026-08-24 15:47:48', 'CERRADA', '', '{\"cordobas\":{\"10\":0,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":1},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"monedas_nio\":0,\"subtotal_nio\":1000,\"subtotal_usd\":0,\"total_consolidado_usd\":27.285129604365622}', '', '{\"cordobas\":{\"10\":1,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":4,\"1000\":1},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"monedas_nio\":6,\"subtotal_nio\":3016,\"subtotal_usd\":0,\"total_real_usd\":82.29195088676671,\"diferencia\":0.0019508867667212826}'),
 (4, 1, 2.73, '2026-08-24 22:12:23', 47.72, 45.00, 0.00, 0.00, -0.01, '2026-08-24 16:16:21', 'CERRADA', '', '{\"cordobas\":{\"1\":0,\"5\":0,\"10\":10,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":0,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"subtotal_nio\":100,\"subtotal_usd\":0,\"total_consolidado_usd\":2.728512960436562}', '', '{\"cordobas\":{\"1\":4,\"5\":1,\"10\":12,\"20\":1,\"50\":0,\"100\":1,\"200\":0,\"500\":1,\"1000\":1,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"subtotal_nio\":1749,\"subtotal_usd\":0,\"total_real_usd\":47.72169167803547,\"diferencia\":-0.008308321964527465}'),
 (5, 1, 8.19, '2026-08-24 22:27:31', 508.19, 500.00, 0.00, 0.00, 0.00, '2026-08-24 16:46:08', 'CERRADA', '', '{\"cordobas\":{\"1\":0,\"5\":0,\"10\":30,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":0,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":0,\"5\":0,\"10\":0,\"20\":0,\"50\":0,\"100\":0},\"subtotal_nio\":300,\"subtotal_usd\":0,\"total_consolidado_usd\":8.185538881309686}', '', '{\"cordobas\":{\"1\":2,\"5\":1,\"10\":0,\"20\":0,\"50\":0,\"100\":0,\"200\":0,\"500\":0,\"1000\":0,\"0.50\":0,\"0.25\":0,\"0.10\":0},\"dolares\":{\"1\":3,\"5\":1,\"10\":10,\"20\":5,\"50\":2,\"100\":2},\"subtotal_nio\":7,\"subtotal_usd\":508,\"total_real_usd\":508.19099590723056,\"diferencia\":0.0009959072305605332}');
+=======
+(130, 'productos', 1, 'Estado', 'Inactivo', 'Activo', 1, '2026-08-13 21:43:55');
+>>>>>>> origin/main
 
 -- --------------------------------------------------------
 
@@ -326,35 +330,40 @@ CREATE TABLE `compras` (
   `usuario_id` int(11) DEFAULT NULL,
   `proveedor_id` int(11) DEFAULT NULL,
   `fecha` timestamp NOT NULL DEFAULT current_timestamp(),
+  `fecha_en_camino` datetime DEFAULT NULL,
   `fecha_entrega` datetime DEFAULT NULL,
   `fecha_cancelacion` datetime DEFAULT NULL,
+  `proveedor` varchar(150) DEFAULT NULL,
   `status` varchar(20) DEFAULT 'PENDIENTE',
-  `total` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `notas` text DEFAULT NULL
+  `total` decimal(12,2) NOT NULL DEFAULT 0.00
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `compras`
 --
 
-INSERT INTO `compras` (`id`, `numero_orden`, `numero_factura_proveedor`, `usuario_id`, `proveedor_id`, `fecha`, `fecha_entrega`, `fecha_cancelacion`, `status`, `total`, `notas`) VALUES
-(1, 'ORD-2026-001', 'FAC-PROV-101', 1, 1, '2026-05-14 16:29:09', NULL, NULL, 'COMPLETADO', 1350.00, NULL),
-(2, 'ORD-2026-002', 'FAC-PROV-102', 1, 2, '2026-05-14 16:29:09', NULL, NULL, 'COMPLETADO', 1715.00, NULL),
-(3, 'FAC-COM-2026-0001', NULL, 1, 2, '2026-08-18 17:42:58', NULL, '2026-08-18 13:42:23', 'CANCELADO', 150.00, NULL),
-(4, 'FAC-COM-2026-0002', NULL, 1, 2, '2026-08-18 17:47:39', NULL, '2026-08-18 13:47:13', 'CANCELADO', 3950.00, NULL),
-(5, 'FAC-COM-2026-0003', NULL, 1, 2, '2026-08-18 17:57:29', NULL, NULL, 'PENDIENTE', 150.00, NULL),
-(6, 'FAC-COM-2026-0004', NULL, 1, 3, '2026-08-18 18:02:15', NULL, NULL, 'PENDIENTE', 70.00, NULL),
-(7, 'FAC-COM-2026-0005', NULL, 1, 3, '2026-08-18 18:18:33', NULL, NULL, 'PENDIENTE', 70.00, NULL),
-(8, 'FAC-COM-2026-0006', NULL, 1, 2, '2026-08-18 19:40:47', NULL, NULL, 'PENDIENTE', 30.00, NULL),
-(9, 'FAC-COM-2026-0007', NULL, 1, 3, '2026-08-18 19:41:00', NULL, NULL, 'PENDIENTE', 675.00, NULL),
-(10, 'FAC-COM-2026-0008', NULL, 1, 3, '2026-08-18 22:38:57', '2026-08-18 16:40:09', NULL, 'RECIBIDO', 35.00, NULL),
-(11, 'FAC-COM-2026-0009', NULL, 1, 3, '2026-08-18 22:47:24', '2026-08-18 16:59:23', NULL, 'RECIBIDO', 675.00, NULL),
-(12, 'FAC-COM-2026-0010', NULL, 1, 3, '2026-08-18 22:58:11', '2026-08-18 17:00:11', NULL, 'RECIBIDO', 600.00, NULL),
-(13, 'FAC-COM-2026-0011', '12345678936', 1, 3, '2026-08-18 23:23:01', '2026-08-18 17:23:39', NULL, 'RECIBIDO', 35.00, 'producto completo y en buen estado'),
-(14, 'FAC-COM-2026-0012', 'adada654951615', 1, 2, '2026-08-18 23:24:10', '2026-08-18 17:24:42', NULL, 'RECIBIDO', 60.00, 'asdadas'),
-(15, 'FAC-COM-2026-0013', 'adasdadsad', 1, 2, '2026-08-18 23:25:16', '2026-08-18 17:25:26', NULL, 'RECIBIDO', 60.00, ''),
-(16, 'FAC-COM-2026-0014', NULL, 1, 2, '2026-08-18 23:32:56', NULL, NULL, 'PENDIENTE', 395.00, NULL),
-(17, 'FAC-COM-2026-0015', 'asdasdsadasda', 1, 3, '2026-08-18 23:46:42', '2026-08-18 17:46:53', NULL, 'RECIBIDO', 0.00, 'sdfsfsdfsdfs');
+INSERT INTO `compras` (`id`, `numero_orden`, `numero_factura_proveedor`, `usuario_id`, `proveedor_id`, `fecha`, `fecha_en_camino`, `fecha_entrega`, `fecha_cancelacion`, `proveedor`, `status`, `total`) VALUES
+(1, 'ORD-2026-001', 'FAC-PROV-101', 1, 1, '2026-05-14 16:29:09', NULL, NULL, NULL, 'Distribuidora Global Perfumes', 'COMPLETADO', 1350.00),
+(2, 'ORD-2026-002', 'FAC-PROV-102', 1, 2, '2026-05-14 16:29:09', NULL, NULL, NULL, 'Dubai Fragrance Nicaragua', 'COMPLETADO', 1715.00);
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `configuracion_web`
+--
+
+CREATE TABLE `configuracion_web` (
+  `id` int(11) NOT NULL,
+  `modo_bestsellers` enum('manual','automatico') NOT NULL DEFAULT 'manual',
+  `minimo_ventas_bestseller` int(11) NOT NULL DEFAULT 3
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `configuracion_web`
+--
+
+INSERT INTO `configuracion_web` (`id`, `modo_bestsellers`, `minimo_ventas_bestseller`) VALUES
+(1, 'manual', 3);
 
 -- --------------------------------------------------------
 
@@ -378,22 +387,7 @@ INSERT INTO `detalle_compras` (`id`, `compra_id`, `producto_id`, `cantidad`, `pr
 (1, 1, 1, 10, 95.00),
 (2, 1, 9, 5, 80.00),
 (3, 2, 4, 25, 35.00),
-(4, 2, 5, 30, 28.00),
-(5, 3, 14, 5, 30.00),
-(6, 4, 12, 10, 395.00),
-(7, 5, 14, 5, 30.00),
-(8, 6, 13, 2, 35.00),
-(9, 7, 13, 2, 35.00),
-(10, 8, 14, 1, 30.00),
-(11, 9, 10, 5, 135.00),
-(12, 10, 13, 1, 35.00),
-(13, 11, 10, 5, 135.00),
-(14, 12, 9, 5, 120.00),
-(15, 13, 13, 1, 35.00),
-(16, 14, 14, 2, 30.00),
-(17, 15, 14, 2, 30.00),
-(18, 16, 12, 1, 395.00),
-(19, 17, 10, 2, 0.00);
+(4, 2, 5, 30, 28.00);
 
 -- --------------------------------------------------------
 
@@ -414,6 +408,7 @@ CREATE TABLE `detalle_ventas` (
 --
 
 INSERT INTO `detalle_ventas` (`id`, `venta_id`, `producto_id`, `cantidad`, `precio_venta_final`) VALUES
+<<<<<<< HEAD
 (1, 1, 1, 1, 145.00),
 (2, 1, 4, 1, 60.00),
 (3, 2, 1, 1, 145.00),
@@ -430,6 +425,10 @@ INSERT INTO `detalle_ventas` (`id`, `venta_id`, `producto_id`, `cantidad`, `prec
 (14, 10, 8, 1, 45.00),
 (15, 11, 5, 1, 55.00),
 (16, 12, 4, 1, 65.00);
+=======
+(9, 500, 6, 4, 50.00),
+(10, 600, 8, 6, 45.00);
+>>>>>>> origin/main
 
 -- --------------------------------------------------------
 
@@ -475,6 +474,7 @@ CREATE TABLE `movimientos_productos` (
   `fecha` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+<<<<<<< HEAD
 --
 -- Volcado de datos para la tabla `movimientos_productos`
 --
@@ -509,6 +509,8 @@ INSERT INTO `movimientos_productos` (`id`, `producto_id`, `usuario_id`, `tipo_mo
 (27, 5, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0011 (Caja #5)', '2026-08-24 22:43:13'),
 (28, 4, 1, 'VENTA', -1, 'Salida por Venta: FAC-VEN-2026-0012 (Caja #5)', '2026-08-24 22:44:07');
 
+=======
+>>>>>>> origin/main
 -- --------------------------------------------------------
 
 --
@@ -527,13 +529,17 @@ CREATE TABLE `productos` (
   `imagen_url` varchar(500) DEFAULT NULL,
   `categoria_id` int(11) DEFAULT NULL,
   `proveedor_id` int(11) DEFAULT NULL,
-  `activo` tinyint(1) NOT NULL DEFAULT 1
+  `activo` tinyint(1) NOT NULL DEFAULT 1,
+  `destacado_nuevo` tinyint(1) NOT NULL DEFAULT 0,
+  `destacado_bestseller` tinyint(1) NOT NULL DEFAULT 0,
+  `ocultar_bestseller_auto` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `productos`
 --
 
+<<<<<<< HEAD
 INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `imagen_url`, `categoria_id`, `proveedor_id`, `activo`) VALUES
 (1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 10, 40, 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, 1, 0),
 (2, 'DIOR-MIS-02', 'Dior - Miss Dior (Eau de Parfum)', 'Floral elegante con notas de Rosa de Grasse.', 130.00, 15, 3, 30, 'uploads/productos/producto_1779221628_6a0cc47ceaa02.jpeg', 1, 2, 0),
@@ -552,6 +558,26 @@ INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `
 (15, 'prueba final', 'prueba final', 'prueba final', 51651.00, 0, 5, 10, 'uploads/productos/producto_1781989648_6a370110a3710.jpeg', 11, 1, 1),
 (16, 'sasasasas', 'ñpñpñp', 'gfgffgfgfg', 110.00, 0, 20, 60, 'uploads/productos/producto_1781994326_6a371356590ab.png', 12, 3, 0),
 (17, 'modal', 'modal', 'modal', 2.00, 0, 2, 10, 'uploads/productos/producto_1781996089_6a371a3960a0a.jpg', 12, 1, 1);
+=======
+INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `imagen_url`, `categoria_id`, `proveedor_id`, `activo`, `destacado_nuevo`, `destacado_bestseller`, `ocultar_bestseller_auto`) VALUES
+(1, 'DIOR-SAU-01', 'Dior - Sauvage (Eau de Parfum)', 'Fragancia fresca y noble con notas de Bergamota.', 145.00, 20, 10, 40, 'uploads/productos/producto_1781299603_6a2c7993ac730.png', 1, NULL, 1, 1, 0, 0),
+(2, 'DIOR-MIS-02', 'Dior - Miss Dior (Eau de Parfum)', 'Floral elegante con notas de Rosa de Grasse.', 130.00, 15, 3, 30, 'uploads/productos/producto_1779221628_6a0cc47ceaa02.jpeg', 1, NULL, 0, 0, 0, 0),
+(3, 'DIOR-FAH-03', 'Dior - Fahrenheit (Eau de Toilette)', 'Clásico amaderado con notas de violeta y cuero.', 110.00, 10, 2, 20, 'uploads/productos/producto_1779221594_6a0cc45a86213.png', 1, NULL, 1, 1, 0, 0),
+(4, 'LAT-KHA-04', 'Lattafa - Khamrah (Eau de Parfum)', 'Gourmand viral con canela y dátiles.', 65.00, 25, 5, 40, 'uploads/productos/Lattafa - Khamrah (Eau de Parfum).png', 2, NULL, 1, 1, 0, 0),
+(5, 'ARM-CDN-05', 'Armaf - Club de Nuit Intense Man (Eau de Parfum)', 'Cítrico ahumado de alta proyección.', 55.00, 30, 10, 60, 'uploads/productos/Armaf - Club de Nuit Intense Man (Eau de Parfum).png', 2, NULL, 1, 0, 1, 0),
+(6, 'LAT-ASA-06', 'Lattafa - Asad (Eau de Parfum)', 'Inspirado en Sauvage Elixir, especiado y cálido.', 50.00, 18, 5, 35, 'uploads/productos/Lattafa - Asad (Eau de Parfum).png', 2, NULL, 1, 1, 0, 1),
+(7, 'ALH-AOU-07', 'Al Haramain - Amber Oud Gold Edition (Eau de Parfum)', 'Frutal dulce con una duración extrema.', 85.00, 12, 3, 25, 'uploads/productos/Al Haramain - Amber Oud Gold Edition (Eau de Parfum).png', 2, NULL, 1, 1, 1, 0),
+(8, 'LAT-YAR-08', 'Lattafa - Yara (Eau de Parfum)', 'Aroma rosado, dulce y tropical.', 45.00, 40, 10, 80, 'uploads/productos/Lattafa - Yara (Eau de Parfum).png', 2, NULL, 1, 1, 0, 0),
+(9, 'GA-ADG-09', 'Giorgio Armani - Acqua di Giò (Eau de Toilette)', 'Acuático fresco ideal para climas cálidos.', 120.00, 15, 5, 30, 'uploads/productos/Giorgio Armani - Acqua di Giò (Eau de Toilette).png', 3, NULL, 1, 1, 0, 0),
+(10, 'CH-GGI-10', 'Carolina Herrera - Good Girl (Eau de Parfum)', 'Icónico frasco de tacón, aroma audaz.', 135.00, 10, 2, 20, 'uploads/productos/Carolina Herrera - Good Girl (Eau de Parfum).png', 3, NULL, 1, 0, 0, 0),
+(11, 'PERF-NA-007', 'Nasomatto Black Afgano', 'Fragancia nicho intensa y misteriosa con acordes amaderados, resinosos y ahumados. Reconocida por su carácter oscuro y larga duración.', 235.00, 0, 3, 20, 'uploads/productos/producto_1779305417_6a0e0bc9b9248.webp', 2, NULL, 1, 1, 0, 0),
+(12, 'DIO-AN-125-EDP', 'Dior Ambre Nuit', 'Fragancia intensa y elegante con notas de ámbar, rosa turca y matices especiados. Parte de la colección exclusiva Maison Christian Dior.', 395.00, 0, 3, 20, 'uploads/productos/producto_1779310054_6a0e1de68fde2.jpeg', 1, NULL, 1, 1, 0, 0),
+(13, 'ARM-OMS-100ML', 'Mandarin SKY', 'wfsfdsfsdfdsdsfsdffds', 35.00, 0, 5, 10, 'uploads/productos/producto_1779407615_6a0f9aff494df.jpg', 3, NULL, 1, 1, 0, 0),
+(14, 'Prueba', 'Prueba', 'prueba', 30.00, 0, 5, 20, 'uploads/productos/producto_1780605165_6a21e0ed2288b.avif', 3, NULL, 1, 1, 0, 0),
+(15, 'prueba final', 'prueba final', 'prueba final', 51651.00, 0, 5, 10, 'uploads/productos/producto_1781989648_6a370110a3710.jpeg', 11, NULL, 1, 1, 0, 0),
+(16, 'sasasasas', 'ñpñpñp', 'gfgffgfgfg', 110.00, 0, 20, 60, 'uploads/productos/producto_1781994326_6a371356590ab.png', 12, NULL, 0, 0, 0, 0),
+(17, 'modal', 'modal', 'modal', 2.00, 0, 2, 10, 'uploads/productos/producto_1781996089_6a371a3960a0a.jpg', 12, NULL, 1, 1, 0, 0);
+>>>>>>> origin/main
 
 -- --------------------------------------------------------
 
@@ -679,6 +705,7 @@ CREATE TABLE `usuarios` (
 
 INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `foto_url`, `activo`) VALUES
 (1, 'Enmanuel Serrano', 'mcdavo1309@gmail.com', 'Ramos13$', 1, 'uploads/usuarios/usuario_6a2c95207a6b1.jfif', 1),
+(2, 'Derek Jamenson Somoza Chavarria', 'DerekSomoza9@hotmil.com', '$2y$10$8r2HrXKwbpPYkGIXq5CY8.HThEOJKritkp7T/zuk1XRXI/02fGbXK', 2, 'uploads/usuarios/usuario_6a2c7ea081573.jfif', 1),
 (3, 'Prueba Usuario', 'pruebausuario@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, 'uploads/usuarios/usuario_6a2c96dc6ccfe.jfif', 1),
 (4, 'prueba 2', 'pruebausuario3@gmail.com', '', 2, NULL, 1),
 (5, 'preuba 4', 'pruebausuario4@gmail.com', '', 2, NULL, 1),
@@ -686,8 +713,7 @@ INSERT INTO `usuarios` (`id`, `nombre`, `email`, `password_hash`, `rol_id`, `fot
 (13, 'prueba 2', 'pruebausuario2jh@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1),
 (14, 'preuba 4', 'pruebausuario4gg@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 0),
 (15, 'prueba 3', 'pruebausuario3a@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 0),
-(16, 'preuba 4', 'pruebausuario5c@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1),
-(17, 'Derek Jamenson Somoza Chavarria', 'jamesonsomoza@gmail.com', '$2y$10$3G8BcQ2iHE7D5zUOTPMhrODzL7XRtOjcjzqxs8GxWwZch/RsJbcG2', 1, NULL, 1);
+(16, 'preuba 4', 'pruebausuario5c@gmail.com', '$2y$10$0VuCJvBvQZH2rhVLR8fd2OBs3P4306Qa0gkWa5mUEGusZgcTkqR0W', 2, NULL, 1);
 
 -- --------------------------------------------------------
 
@@ -717,6 +743,7 @@ CREATE TABLE `ventas` (
 -- Volcado de datos para la tabla `ventas`
 --
 
+<<<<<<< HEAD
 INSERT INTO `ventas` (`id`, `numero_factura`, `usuario_id`, `caja_id`, `cliente_id`, `fecha`, `cliente_nombre`, `status`, `subtotal`, `descuento`, `total`, `metodo_pago`, `monto_recibido`, `cambio_devuelto`, `notas`) VALUES
 (1, NULL, 1, NULL, 1, '2026-05-14 16:29:09', 'Juan Perez', 'COMPLETADO', 0.00, 0.00, 0.00, 'EFECTIVO', 0.00, 0.00, NULL),
 (2, NULL, 1, NULL, 1, '2026-05-14 16:29:09', 'Maria Lopez', 'COMPLETADO', 0.00, 0.00, 0.00, 'EFECTIVO', 0.00, 0.00, NULL),
@@ -730,6 +757,11 @@ INSERT INTO `ventas` (`id`, `numero_factura`, `usuario_id`, `caja_id`, `cliente_
 (10, 'FAC-VEN-2026-0010', 1, 5, 1, '2026-08-24 22:41:07', NULL, 'COMPLETADO', 45.00, 0.00, 45.00, 'EFECTIVO', 45.00, 0.00, NULL),
 (11, 'FAC-VEN-2026-0011', 1, 5, 1, '2026-08-24 22:43:13', NULL, 'COMPLETADO', 55.00, 0.00, 55.00, 'EFECTIVO', 55.00, 0.00, NULL),
 (12, 'FAC-VEN-2026-0012', 1, 5, 1, '2026-08-24 22:44:07', NULL, 'COMPLETADO', 65.00, 0.00, 65.00, 'EFECTIVO', 65.00, 0.00, NULL);
+=======
+INSERT INTO `ventas` (`id`, `usuario_id`, `fecha`, `cliente_nombre`, `status`) VALUES
+(500, 1, '2026-08-18 23:04:39', 'Cliente VIP', 'COMPLETADO'),
+(600, 1, '2026-08-18 23:36:18', 'Cliente Frecuente', 'COMPLETADO');
+>>>>>>> origin/main
 
 --
 -- Índices para tablas volcadas
@@ -769,6 +801,12 @@ ALTER TABLE `compras`
   ADD UNIQUE KEY `numero_orden` (`numero_orden`),
   ADD KEY `usuario_id` (`usuario_id`),
   ADD KEY `fk_compras_proveedor` (`proveedor_id`);
+
+--
+-- Indices de la tabla `configuracion_web`
+--
+ALTER TABLE `configuracion_web`
+  ADD PRIMARY KEY (`id`);
 
 --
 -- Indices de la tabla `detalle_compras`
@@ -862,6 +900,7 @@ ALTER TABLE `ventas`
 -- AUTO_INCREMENT de la tabla `auditoria_cambios`
 --
 ALTER TABLE `auditoria_cambios`
+<<<<<<< HEAD
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=180;
 
 --
@@ -869,6 +908,9 @@ ALTER TABLE `auditoria_cambios`
 --
 ALTER TABLE `cajas`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+=======
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=131;
+>>>>>>> origin/main
 
 --
 -- AUTO_INCREMENT de la tabla `categorias`
@@ -886,19 +928,29 @@ ALTER TABLE `clientes`
 -- AUTO_INCREMENT de la tabla `compras`
 --
 ALTER TABLE `compras`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
+-- AUTO_INCREMENT de la tabla `configuracion_web`
+--
+ALTER TABLE `configuracion_web`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `detalle_compras`
 --
 ALTER TABLE `detalle_compras`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=20;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT de la tabla `detalle_ventas`
 --
 ALTER TABLE `detalle_ventas`
+<<<<<<< HEAD
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
+=======
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+>>>>>>> origin/main
 
 --
 -- AUTO_INCREMENT de la tabla `lotes`
@@ -910,7 +962,11 @@ ALTER TABLE `lotes`
 -- AUTO_INCREMENT de la tabla `movimientos_productos`
 --
 ALTER TABLE `movimientos_productos`
+<<<<<<< HEAD
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=29;
+=======
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+>>>>>>> origin/main
 
 --
 -- AUTO_INCREMENT de la tabla `productos`
@@ -946,13 +1002,17 @@ ALTER TABLE `roles`
 -- AUTO_INCREMENT de la tabla `usuarios`
 --
 ALTER TABLE `usuarios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=17;
 
 --
 -- AUTO_INCREMENT de la tabla `ventas`
 --
 ALTER TABLE `ventas`
+<<<<<<< HEAD
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
+=======
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=601;
+>>>>>>> origin/main
 
 --
 -- Restricciones para tablas volcadas
