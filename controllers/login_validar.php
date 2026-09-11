@@ -50,11 +50,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $usuario = $resultado->fetch_assoc();
 
 
-        // ======================================
+       // ======================================
         // CONTRASEÑA CORRECTA
         // ======================================
 
-        if ($password == $usuario['password_hash']) {
+        if (password_verify($password, $usuario['password_hash'])) {
 
             // REINICIAR INTENTOS
             $_SESSION['intentos'] = 0;
