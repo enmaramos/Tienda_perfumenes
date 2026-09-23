@@ -16,3 +16,4 @@ if ($conn->connect_error) {
 // Configurar caracteres UTF-8 (recomendado)
 $conn->set_charset("utf8");
 ?>
+

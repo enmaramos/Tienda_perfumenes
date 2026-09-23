@@ -113,12 +113,11 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
-
-        <!-- Compras -->
+        <!-- COMPRAS (CORREGIDO A 'compras') -->
         <a
             href="compras.php"
             class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'descuentos')
+            <?= ($pagina_actual == 'compras')
                 ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
                 : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
             ?>">
@@ -169,7 +168,6 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
-
         <!-- PROVEEDORES -->
         <a
             href="proveedor.php"
@@ -207,8 +205,7 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
             </span>
         </a>
 
-
-        <!-- Usuarios -->
+        <!-- USUARIOS -->
         <a
             href="usuarios.php"
             class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
@@ -249,8 +246,6 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
     </nav>
 
 </aside>
-
-
 
 <!-- MODAL PERFIL -->
 <div id="profile-modal"
@@ -359,7 +354,6 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 
 </div>
 
-
 <script>
     // MODAL PERFIL
     const profileModal = document.getElementById('profile-modal');
@@ -395,7 +389,6 @@ $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
         window.history.pushState(null, "", window.location.href);
     };
 </script>
-
 
 <!-- Script para el menú lateral -->
 <script>
