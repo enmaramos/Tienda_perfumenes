@@ -50,7 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $usuario = $resultado->fetch_assoc();
 
 
-       // ======================================
+        // ======================================
         // CONTRASEÑA CORRECTA
         // ======================================
 
@@ -89,6 +89,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if ($_SESSION['intentos'] >= 3) {
 
                 $_SESSION['bloqueado'] = true;
+                $_SESSION['intentos'] = 0; // REINICIAR CONTADOR PARA EL PRÓXIMO CICLO
 
                 header("Location: ../views/admin/login.php");
                 exit();
@@ -124,6 +125,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         if ($_SESSION['intentos'] >= 3) {
 
             $_SESSION['bloqueado'] = true;
+            $_SESSION['intentos'] = 0; // REINICIAR CONTADOR PARA EL PRÓXIMO CICLO
 
             header("Location: ../views/admin/login.php");
             exit();

@@ -1,420 +1,348 @@
 <?php
 $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
+
+// Mapeo dinámico de títulos según la página activa
+$titulos_paginas = [
+    'dashboard'     => 'Dashboard Principal',
+    'pos'           => 'Punto de Venta (POS)',
+    'ventas'        => 'Control de Caja & Arqueo',
+    'historial_fac' => 'Historial de Facturas',
+    'detalles_fac'  => 'Detalle de Factura',
+    'descuentos'    => 'Promociones & Descuentos',
+    'promociones'   => 'Promociones & Descuentos',
+    'compras'       => 'Gestión de Compras',
+    'inventario'    => 'Inventario / Perfumes',
+    'categoria'     => 'Gestión de Categorías',
+    'proveedor'     => 'Directorio de Proveedores',
+    'confi_web'     => 'Configuración Web',
+    'usuarios'      => 'Gestión de Usuarios',
+    'auditoria'     => 'Auditorías y Logs'
+];
+
+$titulo_seccion = $titulos_paginas[$pagina_actual] ?? 'Panel Administrativo';
+
+// Datos reales de sesión
+$nombre_usuario = $_SESSION['nombre_usuario'] ?? 'Usuario';
+$email_usuario  = $_SESSION['email'] ?? ($_SESSION['email_usuario'] ?? 'usuario@garagon.com');
+$rol_id         = $_SESSION['rol_id'] ?? 1; // 1: Admin, 2: Vendedor
+
+// Normalización de nombre de Rol
+if (isset($_SESSION['rol_usuario'])) {
+    $rol_usuario = $_SESSION['rol_usuario'];
+} else {
+    $rol_usuario = ($rol_id == 1) ? 'Administrador' : 'Vendedor';
+}
+
+$es_admin = ($rol_id == 1 || strtolower($rol_usuario) === 'administrador');
+
+// Generar Iniciales para el Avatar (Ej: "Enmanuel Serrano" -> "ES")
+$palabras = explode(' ', trim($nombre_usuario));
+$iniciales = '';
+if (count($palabras) >= 2) {
+    $iniciales = mb_strtoupper(mb_substr($palabras[0], 0, 1) . mb_substr($palabras[1], 0, 1));
+} else {
+    $iniciales = mb_strtoupper(mb_substr($nombre_usuario, 0, 2));
+}
 ?>
 
-<!-- TopAppBar -->
-<header
-    class="fixed top-0 w-full flex justify-between items-center px-6 h-16 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md border-b border-rose-100/50 dark:border-rose-900/30 shadow-sm shadow-rose-200/10 z-40">
+<!-- ======================= TOP APP BAR ======================= -->
+<header class="fixed top-0 w-full flex justify-between items-center px-6 h-20 bg-white/70 backdrop-blur-md border-b border-rose-200/80 shadow-sm shadow-rose-200/20 z-40">
     <div class="flex items-center gap-4">
-        <span
-            class="material-symbols-outlined text-rose-300 dark:text-rose-200 cursor-pointer hover:opacity-80 transition-opacity"
-            id="menu-toggle">menu</span>
-        <span class="text-2xl font-serif italic text-rose-400 dark:text-rose-300">Lumina</span>
-    </div>
-    <div class="flex items-center gap-4">
-        <div id="open-profile-modal"
-            class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center overflow-hidden cursor-pointer">
-            <img alt="Admin Profile" class="w-full h-full object-cover"
-                data-alt="A professional headshot of a sophisticated woman with a warm expression, set against a minimalist studio background with soft pink ambient lighting. The style is clean and high-end editorial, matching the Lumina brand aesthetic of soft vitality and luxury. The lighting is diffused and flattering, emphasizing a modern professional identity."
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBACTZy7csIr83Rx_-Ys1j7oSFBXgkbG7ZnskiWMdD7aOKJpekGp413K7VG_oBGFnWL15LQMg2A76dE_uw6lPGpU7gGVspm6vP_0-MASFl6zStd3xRwGekYmLW5c47xyyWFbaCXEqWBoRKUqxf38hNbqAUHKWsGeTOWMpm37MeIAZZxL6HYZG6U6W-uwDAmxfva15coG_TQK4Bv2dCog9F9YKKnLWUIitEyTmieh5d8uUY-nJbwEc4geDDZo6eGZwWRMQgUNDUWYSXq" />
+        <!-- Botón Hamburguesa -->
+        <button id="menu-toggle" type="button" class="w-10 h-10 rounded-xl bg-rose-100/60 border border-rose-200/60 flex items-center justify-center text-rose-700 hover:bg-rose-200/50 transition-all active:scale-95">
+            <i class="ph-bold ph-list text-2xl"></i>
+        </button>
+        <!-- Título Dinámico -->
+        <div class="flex items-center gap-2.5">
+            <h1 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-noir">
+                <?= $titulo_seccion; ?>
+            </h1>
         </div>
+    </div>
+
+    <!-- Perfil de Usuario & Botón Cerrar Sesión en Header -->
+    <div class="flex items-center gap-3">
+
+        <!-- Tarjeta Informativa del Perfil (Abre el modal con los datos) -->
+        <div id="open-profile-modal" class="flex items-center gap-3 p-1.5 pl-3 rounded-2xl bg-white/80 border border-rose-200/80 shadow-sm cursor-pointer hover:bg-rose-50 transition-all">
+            <div class="text-right hidden sm:block">
+                <p class="text-xs font-bold text-noir leading-none"><?= htmlspecialchars($nombre_usuario); ?></p>
+                <p class="text-[10px] text-rose-600 font-semibold uppercase mt-0.5"><?= htmlspecialchars($rol_usuario); ?></p>
+            </div>
+            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white font-bold flex items-center justify-center text-xs shadow-sm shadow-rose-300">
+                <?= $iniciales; ?>
+            </div>
+        </div>
+
+        <!-- Botón Destacado para Cerrar Sesión Directo -->
+        <button id="btn-logout-header" type="button" title="Cerrar Sesión" class="w-10 h-10 rounded-2xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 flex items-center justify-center transition-all duration-200 shadow-sm hover:shadow-md hover:shadow-rose-600/20 active:scale-95 cursor-pointer group">
+            <i class="ph-bold ph-sign-out text-lg transition-transform group-hover:scale-110"></i>
+        </button>
+
     </div>
 </header>
 
+<!-- ======================= SIDEBAR (ROSE LUXE DESLIZANTE) ======================= -->
+<aside id="side-drawer" class="fixed left-0 top-0 h-full w-80 bg-gradient-to-br from-rose-50 via-pink-50 to-rose-100 frosted-sidebar flex flex-col justify-between shrink-0 shadow-xl shadow-rose-200/50 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out">
+    <div class="flex flex-col h-full">
 
-<!-- NavigationDrawer -->
-<aside
-    class="fixed left-0 top-0 h-full w-72 bg-white dark:bg-zinc-900 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out shadow-2xl border-r border-stone-200/50"
-    id="side-drawer">
-
-    <div class="flex justify-end p-4 md:hidden">
-        <button class="material-symbols-outlined text-zinc-500" id="close-drawer">
-            close
-        </button>
-    </div>
-
-    <div class="px-6 mb-8 transition-opacity duration-300">
-        <h2 class="font-serif text-sm uppercase tracking-widest text-rose-400">
-            Lumina Essence
-        </h2>
-    </div>
-
-    <nav class="flex flex-col gap-2 px-3">
-
-        <!-- INICIO -->
-        <a
-            href="dashboard.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'dashboard')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                dashboard
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Inicio
-            </span>
-        </a>
-
-        <!-- CAJA -->
-        <a
-            href="ventas.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'facturacion' || $pagina_actual == 'detalles_fac')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                point_of_sale
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Caja
-            </span>
-        </a>
-
-        <!-- FACTURAS -->
-        <a
-            href="historial_fac.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'historial_fac')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                receipt_long
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Facturas
-            </span>
-        </a>
-
-        <!-- PROMOCIONES -->
-        <a
-            href="descuentos.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'descuentos')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                local_offer
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Promociones
-            </span>
-        </a>
-
-        <!-- COMPRAS (CORREGIDO A 'compras') -->
-        <a
-            href="compras.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'compras')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                shopping_cart
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Compras
-            </span>
-        </a>
-
-        <!-- CATEGORÍAS -->
-        <a
-            href="categoria.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-                <?= ($pagina_actual == 'categoria')
-                    ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-                ?>">
-
-            <span class="material-symbols-outlined">
-                category
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Categorías
-            </span>
-
-        </a>
-
-        <!-- INVENTARIO -->
-        <a
-            href="inventario.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'inventario')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                inventory_2
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Inventario
-            </span>
-        </a>
-
-        <!-- PROVEEDORES -->
-        <a
-            href="proveedor.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'proveedor')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                local_shipping
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Proveedores
-            </span>
-
-        </a>
-
-        <!-- TIENDA WEB -->
-        <a
-            href="confi_web.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'confi_web')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                storefront
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Tienda Web
-            </span>
-        </a>
-
-        <!-- USUARIOS -->
-        <a
-            href="usuarios.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'usuarios')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                group
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Usuarios
-            </span>
-
-        </a>
-
-        <!-- AUDITORÍAS -->
-        <a
-            href="auditoria.php"
-            class="flex items-center gap-4 p-3 rounded-lg transition-all duration-300
-            <?= ($pagina_actual == 'auditoria')
-                ? 'bg-rose-100/50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-300 border-r-2 border-rose-400'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-rose-400 hover:bg-white/40'
-            ?>">
-
-            <span class="material-symbols-outlined">
-                history
-            </span>
-
-            <span class="font-serif text-sm uppercase tracking-widest whitespace-nowrap">
-                Auditorías
-            </span>
-
-        </a>
-
-    </nav>
-
-</aside>
-
-<!-- MODAL PERFIL -->
-<div id="profile-modal"
-    class="fixed inset-0 z-50 hidden items-center justify-center p-6 sm:p-12 backdrop-blur-xl bg-black/20">
-
-    <div
-        class="relative w-full max-w-lg bg-white/90 rounded-3xl overflow-hidden border border-white/50 shadow-2xl">
-
-        <!-- BOTÓN CERRAR -->
-        <button id="close-profile-modal"
-            class="absolute top-6 right-6 p-2 rounded-full text-outline hover:bg-primary-container transition-all">
-
-            <span class="material-symbols-outlined text-[28px]">close</span>
-        </button>
-
-        <!-- CONTENIDO -->
-        <div class="p-12 flex flex-col items-center text-center">
-
-            <!-- FOTO -->
-            <div class="relative mb-8 group">
-
-                <div
-                    class="absolute inset-0 bg-primary-container/20 rounded-full scale-110 blur-xl group-hover:scale-125 transition-transform duration-500">
+        <!-- Header del Menú Lateral -->
+        <div class="h-20 flex items-center justify-between px-4 sm:px-5 border-b border-rose-200/80 bg-white/60">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-12 h-12 rounded-2xl bg-white border border-rose-200/80 flex items-center justify-center p-0.5 shadow-md shadow-rose-500/10 overflow-hidden shrink-0">
+                    <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain">
                 </div>
-
-                <div
-                    class="relative w-40 h-40 rounded-full border-4 border-white shadow-md overflow-hidden bg-surface-container">
-
-                    <img class="w-full h-full object-cover"
-                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuAi_ZuRGh82Xj72D-3tF6x4VfriSNdpB9DK-2V42XphJGkm0vhRoh0P7vBdW0nSrHpBFFt8cGmeGz7tgKQDwGLU1iwsv4TBwgsTSrgPX9iiT7L8zc3NkdsI3C99CLN7zyGsScus6gk3Owl0E1sXryTjyj2Tgtxpu3TW25T5mAxV_N1s3gMICJqb6aq0Qnm3srb40UrkDsTvUukXEkZARjpIKxTBJE6_McynQs-P_bN0lylAv3swE2f0h5CKLR8PNP9X09A6ZkOl7Lub" />
+                <div class="min-w-0">
+                    <span class="font-serif text-lg sm:text-xl font-extrabold tracking-tight text-noir block leading-none whitespace-nowrap">
+                        Perfumería <span class="text-rose-600">Garagon</span>
+                    </span>
                 </div>
             </div>
-
-            <!-- DATOS -->
-            <div class="space-y-2 mb-12">
-
-                <h2 class="font-headline-md text-headline-md text-on-surface">
-                    Administrador
-                </h2>
-
-                <div class="flex flex-col items-center gap-1">
-
-                    <span
-                        class="font-label-caps text-label-caps text-primary tracking-[0.15em] uppercase">
-                        Panel Administrativo
-                    </span>
-
-                    <div class="flex items-center gap-2 text-outline mt-1">
-
-                        <span class="material-symbols-outlined text-sm">mail</span>
-
-                        <span class="font-body-md text-body-md">
-                            admin@lumina.com
-                        </span>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <!-- OPCIONES -->
-            <div class="w-full grid grid-cols-2 gap-4 mb-10">
-
-                <div
-                    class="p-4 rounded-2xl bg-surface-container-low border border-rose-50 flex flex-col items-center gap-1 cursor-pointer hover:bg-primary-container/20 transition-colors">
-
-                    <span class="material-symbols-outlined text-primary">
-                        manage_accounts
-                    </span>
-
-                    <span class="font-label-caps text-[10px] text-outline">
-                        Mi Perfil
-                    </span>
-
-                </div>
-
-                <div
-                    class="p-4 rounded-2xl bg-surface-container-low border border-rose-50 flex flex-col items-center gap-1 cursor-pointer hover:bg-primary-container/20 transition-colors">
-
-                    <span class="material-symbols-outlined text-primary">
-                        security
-                    </span>
-
-                    <span class="font-label-caps text-[10px] text-outline">
-                        Privacidad
-                    </span>
-
-                </div>
-
-            </div>
-
-            <!-- BOTÓN CERRAR SESIÓN -->
-            <a href="../../controllers/logout.php"
-                class="w-full py-5 bg-primary text-on-primary rounded-2xl font-button text-button shadow-lg hover:opacity-90 transition-all flex items-center justify-center gap-3">
-
-                <span class="material-symbols-outlined text-lg">logout</span>
-
-                Cerrar Sesión
-
-            </a>
-
+            <button id="close-drawer" class="w-8 h-8 rounded-xl flex items-center justify-center text-rose-700 hover:bg-rose-100 transition-colors shrink-0 ml-2">
+                <i class="ph-bold ph-x text-xl"></i>
+            </button>
         </div>
 
-    </div>
+        <!-- Links de Navegación PHP con Filtro de Rol -->
+        <nav class="flex-1 p-4 space-y-2 overflow-y-auto text-sm font-semibold hide-scrollbar">
 
+            <!-- DASHBOARD (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="dashboard.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'dashboard') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-chart-polar text-xl <?= ($pagina_actual == 'dashboard') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Dashboard (Inicio)</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- PUNTO DE VENTA POS (Todos) -->
+            <a href="pos.php"
+                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'pos') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                <i class="ph-duotone ph-shopping-cart-simple text-xl <?= ($pagina_actual == 'pos') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                <span>Punto de Venta (POS)</span>
+            </a>
+
+            <!-- CAJA & ARQUEO (Todos) -->
+            <a href="ventas.php"
+                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'ventas' || $pagina_actual == 'facturacion') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                <i class="ph-duotone ph-cash-register text-xl <?= ($pagina_actual == 'ventas' || $pagina_actual == 'facturacion') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                <span>Caja & Arqueo</span>
+            </a>
+
+            <!-- HISTORIAL DE FACTURAS (Todos) -->
+            <a href="historial_fac.php"
+                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                <i class="ph-duotone ph-receipt text-xl <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                <span>Historial de Facturas</span>
+            </a>
+
+            <!-- PROMOCIONES / DESCUENTOS (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="descuentos.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-tag-chevron text-xl <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Promociones & Descuentos</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- INVENTARIO / PERFUMES (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="inventario.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'inventario') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-spray-bottle text-xl <?= ($pagina_actual == 'inventario') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Inventario / Perfumes</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- CATEGORÍAS (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="categoria.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'categoria') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-circles-three-plus text-xl <?= ($pagina_actual == 'categoria') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Categorías</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- COMPRAS (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="compras.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'compras') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-shopping-bag-open text-xl <?= ($pagina_actual == 'compras') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Compras</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- PROVEEDORES (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="proveedor.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'proveedor') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-truck text-xl <?= ($pagina_actual == 'proveedor') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Proveedores</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- CONFIGURACIÓN WEB (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="confi_web.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'confi_web') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-storefront text-xl <?= ($pagina_actual == 'confi_web') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Configuración Web</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- USUARIOS (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="usuarios.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'usuarios') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-users-three text-xl <?= ($pagina_actual == 'usuarios') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Usuarios</span>
+                </a>
+            <?php endif; ?>
+
+            <!-- AUDITORÍAS / LOGS (Solo Administrador) -->
+            <?php if ($es_admin): ?>
+                <a href="auditoria.php"
+                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'auditoria') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
+                    <i class="ph-duotone ph-shield-check text-xl <?= ($pagina_actual == 'auditoria') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
+                    <span>Auditorías (Logs)</span>
+                </a>
+            <?php endif; ?>
+
+        </nav>
+    </div>
+</aside>
+
+<!-- ======================= MODAL PERFIL (HAUTE PARFUMERIE STYLE) ======================= -->
+<div id="profile-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-6 backdrop-blur-md bg-noir/40 transition-all duration-300">
+    <div class="relative w-full max-w-sm bg-white rounded-3xl overflow-hidden border border-rose-200/80 shadow-2xl shadow-rose-950/20 transform transition-all">
+
+        <!-- Banner de Encabezado Decorativo -->
+        <div class="h-24 bg-gradient-to-r from-rose-950 via-noir to-rose-900 relative flex items-start justify-between p-4 overflow-hidden">
+            <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-rose-500/10 rounded-full blur-xl pointer-events-none"></div>
+            <div class="flex items-center gap-2 relative z-10">
+                <div class="w-6 h-6 rounded-lg bg-white/10 backdrop-blur-xs p-0.5 border border-white/20 flex items-center justify-center">
+                    <img src="../../assets/img/logo_sin _fondo.png" alt="Garagon" class="w-full h-full object-contain filter brightness-200">
+                </div>
+                <span class="text-[10px] font-bold uppercase tracking-widest text-rose-300">Perfumería Garagon</span>
+            </div>
+
+            <!-- Botón Cerrar Modal -->
+            <button id="close-profile-modal" type="button" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer relative z-10 border border-white/10">
+                <i class="ph-bold ph-x text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Cuerpo del Modal -->
+        <div class="px-6 pb-7 pt-0 flex flex-col items-center text-center relative z-10">
+
+            <!-- Avatar Superpuesto -->
+            <div class="-mt-11 mb-3">
+                <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-rose-600 via-pink-600 to-rose-500 text-white font-serif text-2xl font-bold flex items-center justify-center shadow-lg shadow-rose-900/30 border-4 border-white">
+                    <?= $iniciales; ?>
+                </div>
+            </div>
+
+            <!-- Nombre de Usuario -->
+            <h3 class="font-serif text-xl font-bold text-noir leading-snug">
+                <?= htmlspecialchars($nombre_usuario); ?>
+            </h3>
+
+            <!-- Insignia de Rol -->
+            <div class="mt-1.5 mb-4">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/80 text-[10px] font-bold text-rose-700 uppercase tracking-wider">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>
+                    <?= htmlspecialchars($rol_usuario); ?>
+                </span>
+            </div>
+
+            <!-- Tarjeta con Correo Electrónico -->
+            <div class="w-full p-3.5 rounded-2xl bg-rose-50/40 border border-rose-100 flex items-center gap-3 text-left">
+                <div class="w-9 h-9 rounded-xl bg-white border border-rose-200/60 text-rose-600 flex items-center justify-center text-lg shrink-0 shadow-xs">
+                    <i class="ph-duotone ph-envelope-simple"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <p class="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Correo Electrónico</p>
+                    <p class="text-xs font-semibold text-noir truncate"><?= htmlspecialchars($email_usuario); ?></p>
+                </div>
+            </div>
+
+        </div>
+    </div>
 </div>
 
+<!-- ======================= SCRIPTS MENÚ & PERFIL ======================= -->
 <script>
-    // MODAL PERFIL
-    const profileModal = document.getElementById('profile-modal');
-    const openProfileModal = document.getElementById('open-profile-modal');
-    const closeProfileModal = document.getElementById('close-profile-modal');
-
-    // Abrir modal
-    openProfileModal.addEventListener('click', () => {
-        profileModal.classList.remove('hidden');
-        profileModal.classList.add('flex');
-    });
-
-    // Cerrar modal
-    closeProfileModal.addEventListener('click', () => {
-        profileModal.classList.add('hidden');
-        profileModal.classList.remove('flex');
-    });
-
-    // Cerrar al hacer click afuera
-    profileModal.addEventListener('click', (e) => {
-        if (e.target === profileModal) {
-            profileModal.classList.add('hidden');
-            profileModal.classList.remove('flex');
-        }
-    });
-</script>
-
-<script>
-    // Bloquear botón atrás después del logout
-    window.history.pushState(null, "", window.location.href);
-
-    window.onpopstate = function() {
-        window.history.pushState(null, "", window.location.href);
-    };
-</script>
-
-<!-- Script para el menú lateral -->
-<script>
+    // Control del Drawer (Menú Lateral)
     const menuToggle = document.getElementById('menu-toggle');
     const closeDrawer = document.getElementById('close-drawer');
     const sideDrawer = document.getElementById('side-drawer');
-    const drawerLinks = sideDrawer.querySelectorAll('nav a');
 
     const toggleDrawer = () => {
         sideDrawer.classList.toggle('-translate-x-full');
     };
 
-    menuToggle.addEventListener('click', toggleDrawer);
+    if (menuToggle) menuToggle.addEventListener('click', toggleDrawer);
     if (closeDrawer) closeDrawer.addEventListener('click', toggleDrawer);
 
-    drawerLinks.forEach(link => {
-        link.addEventListener('click', () => {
-            sideDrawer.classList.add('-translate-x-full');
-        });
-    });
-
-    // Close drawer when clicking outside on content
+    // Cerrar menú lateral al hacer clic afuera
     document.addEventListener('click', (e) => {
-        if (!sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains(
-                '-translate-x-full')) {
+        if (sideDrawer && menuToggle && !sideDrawer.contains(e.target) && !menuToggle.contains(e.target) && !sideDrawer.classList.contains('-translate-x-full')) {
             sideDrawer.classList.add('-translate-x-full');
         }
     });
+
+    // Control Modal Perfil (Solo se cierra con la X)
+    const profileModal = document.getElementById('profile-modal');
+    const openProfileModal = document.getElementById('open-profile-modal');
+    const closeProfileModal = document.getElementById('close-profile-modal');
+
+    if (openProfileModal && profileModal) {
+        openProfileModal.addEventListener('click', () => {
+            profileModal.classList.remove('hidden');
+            profileModal.classList.add('flex');
+        });
+    }
+
+    if (closeProfileModal && profileModal) {
+        closeProfileModal.addEventListener('click', () => {
+            profileModal.classList.add('hidden');
+            profileModal.classList.remove('flex');
+        });
+    }
+
+    // CONFIRMACIÓN DE CERRAR SESIÓN DESDE EL HEADER
+    const btnLogoutHeader = document.getElementById('btn-logout-header');
+
+    if (btnLogoutHeader) {
+        btnLogoutHeader.addEventListener('click', () => {
+            Swal.fire({
+                title: '¿Cerrar Sesión?',
+                text: '¿Está seguro de que desea salir del sistema?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48', // Color Rose
+                cancelButtonColor: '#181114',  // Color Noir
+                confirmButtonText: '<i class="ph-bold ph-sign-out mr-1"></i> Sí, Cerrar Sesión',
+                cancelButtonText: 'Cancelar',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                customClass: {
+                    popup: 'rounded-3xl border border-rose-200/80 shadow-2xl',
+                    title: 'font-serif text-xl font-bold text-noir',
+                    confirmButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-4 py-3',
+                    cancelButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-4 py-3'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.href = "../../controllers/logout.php";
+                }
+            });
+        });
+    }
+
+    // Bloqueo de navegación del botón atrás tras logout
+    window.history.pushState(null, "", window.location.href);
+    window.onpopstate = function() {
+        window.history.pushState(null, "", window.location.href);
+    };
 </script>

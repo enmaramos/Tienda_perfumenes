@@ -25,75 +25,57 @@ if (isset($_SESSION['bloqueado'])) {
 <head>
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>Perfumería Garagon - Panel Administrativo</title>
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+    <title>SIGOP – Perfumería Garagon | Acceso</title>
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="../../assets/img/logo_sin _fondo.png">
+
+    <!-- Fonts: Inter, Playfair Display & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Tailwind CSS CDN con Plugins -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
 
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
             theme: {
                 extend: {
-                    "colors": {
-                        "primary": "#7b5455",
-                        "on-primary-container": "#734e4e",
-                        "surface-container": "#fff0f0",
-                        "error-container": "#ffdad6",
-                        "on-tertiary": "#ffffff",
-                        "on-error-container": "#93000a",
-                        "secondary-container": "#c7e7fa",
-                        "outline-variant": "#e6cbd0",
-                        "primary-container": "#fce4e4",
-                        "on-surface": "#2d2324",
-                        "outline": "#9c8283",
-                        "surface": "#fffbfa",
-                        "error": "#ba1a1a"
+                    fontFamily: {
+                        sans: ['Inter', 'Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
                     },
-                    "fontFamily": {
-                        "headline-md": ["Noto Serif"],
-                        "body-md": ["Plus Jakarta Sans"],
-                        "display-lg": ["Noto Serif"],
-                        "title-sm": ["Noto Serif"],
-                        "button": ["Plus Jakarta Sans"]
+                    colors: {
+                        rosebase: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                            700: '#be123c',
+                            800: '#9f1239',
+                            900: '#4c0519',
+                        },
+                        noir: {
+                            DEFAULT: '#181114',
+                            surface: '#22181c',
+                            muted: '#524349',
+                        }
                     }
-                },
-            },
+                }
+            }
         }
     </script>
-
-    <style>
-        .material-symbols-outlined {
-            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-        }
-
-        .bg-login-gradient {
-            background: linear-gradient(135deg, #fff5f5 0%, #fce4e4 50%, #f4d0d2 100%);
-        }
-
-        .bg-login-pattern {
-            background-image: radial-gradient(rgba(123, 84, 85, 0.1) 1px, transparent 1px);
-            background-size: 24px 24px;
-        }
-
-        /* Bloquear el scroll por completo para que encaje exacto en la vista */
-        html,
-        body {
-            height: 100vh;
-            overflow: hidden;
-        }
-
-        .perfume-glass-card {
-            background: rgba(255, 255, 255, 0.94);
-            border: 5px solid rgba(123, 84, 85, 0.25);
-            box-shadow:
-                0 0 0 8px rgba(255, 255, 255, 0.4),
-                0 30px 60px rgba(123, 84, 85, 0.25),
-                inset 0 0 35px rgba(255, 255, 255, 0.9);
-            border-radius: 2.2rem;
-        }
-    </style>
 </head>
 
 <body
@@ -106,115 +88,152 @@ if (isset($_SESSION['bloqueado'])) {
                         unset($_SESSION['success']);
                     } ?>"
     data-bloqueado="<?= $bloqueado ?>"
-    class="bg-login-gradient font-body-md text-on-surface selection:bg-primary-container">
+    class="bg-gradient-to-br from-rose-50 via-pink-50 to-rose-100 text-noir font-sans antialiased min-h-screen flex flex-col justify-between selection:bg-rosebase-300 selection:text-rosebase-900">
 
-    <main class="relative h-screen flex flex-col items-center justify-center py-4 px-4 overflow-hidden">
-        <div class="absolute inset-0 bg-login-pattern -z-20"></div>
-        <div class="absolute -top-32 -right-32 w-[450px] h-[450px] bg-rose-300/30 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-32 -left-32 w-[450px] h-[450px] bg-amber-100/40 rounded-full blur-3xl pointer-events-none"></div>
+    <!-- CONTENEDOR PRINCIPAL PANTALLA COMPLETA -->
+    <main class="w-full flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
+        
+        <div class="w-full max-w-5xl bg-white rounded-3xl shadow-2xl shadow-rose-900/10 border border-rose-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
 
-        <!-- DISEÑO EN DOS COLUMNAS -->
-        <div class="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <!-- SECCIÓN IZQUIERDA: BRANDING CORPORATIVO -->
+            <div class="lg:col-span-5 bg-gradient-to-br from-rose-950 via-noir to-rose-900 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+                
+                <div class="absolute -top-20 -left-20 w-64 h-64 bg-rose-600/30 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -bottom-20 -right-20 w-64 h-64 bg-pink-500/20 rounded-full blur-3xl pointer-events-none"></div>
+                
+                <i class="ph-duotone ph-drop absolute top-12 right-8 text-white/5 text-7xl pointer-events-none"></i>
+                <i class="ph-duotone ph-flower-tulip absolute bottom-24 right-10 text-white/5 text-8xl pointer-events-none"></i>
+                <i class="ph-duotone ph-sparkle absolute top-1/2 left-4 text-white/10 text-5xl pointer-events-none"></i>
+                <i class="ph-duotone ph-crown absolute bottom-12 left-10 text-white/5 text-6xl pointer-events-none"></i>
 
-            <!-- COLUMNA IZQUIERDA: Detalle de la Perfumería (Oculto en móvil) -->
-            <div class="hidden md:block space-y-6 text-left px-4">
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-container/60 border border-primary/20 text-primary text-xs font-semibold tracking-wider uppercase">
-                    <span class="material-symbols-outlined text-sm">auto_awesome</span>
-                    <span>Colección de Lujo Exclusiva</span>
+                <!-- Header de Marca -->
+                <div class="relative z-10 space-y-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-1.5 flex items-center justify-center shrink-0 shadow-lg shadow-rose-950/50">
+                            <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain filter drop-shadow">
+                        </div>
+                        <div>
+                            <span class="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight block leading-none text-white">
+                                Perfumería <span class="text-rose-400">Garagon</span>
+                            </span>
+                            <span class="text-xs tracking-widest uppercase font-bold text-rose-300/90 block mt-1.5">&bull; SIGOP</span>
+                        </div>
+                    </div>
                 </div>
-                <h1 class="font-headline-md text-4xl sm:text-5xl text-primary font-bold leading-tight">
-                    El Arte de la <br><span class="italic font-normal">Alta Perfumería</span>
-                </h1>
-                <p class="text-outline text-sm sm:text-base leading-relaxed max-w-md">
-                    Bienvenido al núcleo de Perfumería Garagon. Controla inventarios, compras y operaciones con una interfaz diseñada para evocar la máxima elegancia y distinción.
-                </p>
-                <div class="flex items-center gap-6 pt-4 text-xs font-semibold text-primary/80">
-                    <div class="flex items-center gap-2">
-                        <span class="material-symbols-outlined text-primary">verified</span>
-                        <span>Autenticidad</span>
+
+                <!-- Mensaje Institucional Central -->
+                <div class="relative z-10 my-8 space-y-5">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/30 text-rose-300 text-xs font-bold tracking-wider uppercase backdrop-blur-xs">
+                        <i class="ph-bold ph-shield-check text-rose-400 text-sm"></i>
+                        <span>Panel de Control de Lujo</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="material-symbols-outlined text-primary">local_mall</span>
-                        <span>Control Total</span>
+
+                    <h1 class="font-serif text-3xl sm:text-4xl font-bold leading-tight">
+                        Gestión Operativa de <span class="italic text-rose-300 font-normal">Alta Perfumería</span>
+                    </h1>
+
+                    <p class="text-white/75 text-xs sm:text-sm leading-relaxed font-normal">
+                        Acceso exclusivo para la administración de inventario, terminal punto de venta (POS), proveedores y analítica en tiempo real.
+                    </p>
+
+                    <div class="pt-2 flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-rose-300 text-lg shadow-xs" title="Esencias & Fragancias">
+                            <i class="ph-bold ph-drop"></i>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-rose-300 text-lg shadow-xs" title="Notas Florales">
+                            <i class="ph-bold ph-flower-tulip"></i>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-rose-300 text-lg shadow-xs" title="Colección Exclusiva">
+                            <i class="ph-bold ph-diamonds-four"></i>
+                        </div>
+                        <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-rose-300 text-lg shadow-xs" title="Haute Parfumerie">
+                            <i class="ph-bold ph-sparkle"></i>
+                        </div>
                     </div>
+                </div>
+
+                <!-- Footer Izquierdo -->
+                <div class="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-white/60 font-medium">
+                    <span>SIGOP v1.0</span>
+                    
                 </div>
             </div>
 
-            <!-- COLUMNA DERECHA: Formulario con la botella de perfume por debajo -->
-            <div class="w-full max-w-sm mx-auto relative flex flex-col items-center py-6 mt-4">
-
-                <!-- IMAGEN DE LA BOTELLA DE PERFUME DE FONDO -->
-                <div class="absolute inset-0 -z-10 flex items-center justify-center pointer-events-none -top-2">
-                    <img src="../../assets/img/Empty_glass_perfume_bottle_2K_20260910174139-removebg-preview.png" alt="Frasco de Perfume" class="w-[380px] sm:w-[420px] h-auto object-contain drop-shadow-2xl opacity-90">
-                </div>
-
-                <!-- TAPA / ATOMIZADOR SUPERIOR CON ORIFICIO (Bajado proporcionalmente) -->
-                <div class="absolute -top-6 z-20 flex flex-col items-center">
-                    <div class="w-22 h-8 bg-gradient-to-r from-amber-200 via-rose-200 to-amber-300 rounded-t-xl shadow-[0_6px_15px_rgba(123,84,85,0.25)] border-2 border-amber-300/80 flex flex-col items-center justify-between py-1 relative">
-                        <div class="w-2 h-2 bg-amber-900/60 rounded-full shadow-inner mb-0.5"></div>
-                        <div class="w-7 h-0.5 bg-amber-600/40 rounded-full"></div>
-                    </div>
-                    <div class="w-11 h-5 bg-gradient-to-r from-amber-300 via-rose-300 to-amber-400 border-x-2 border-amber-500/40 shadow-inner"></div>
-                </div>
-
-                <!-- CONTENEDOR PRINCIPAL DEL FORMULARIO -->
-                <div class="w-full perfume-glass-card pt-10 pb-8 px-6 sm:px-8 relative overflow-hidden transition-all duration-300">
-
-                    <div class="text-center mb-6 mt-1">
-                        <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary-container text-primary mb-2 shadow-inner border border-rose-200 overflow-hidden">
-                            <img src="../../assets/img/image.png_2K_20260910171504.jpeg" alt="Logo" class="w-full h-full object-cover">
+            <!-- SECCIÓN DERECHA: FORMULARIO -->
+            <div class="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center bg-white">
+                
+                <div class="max-w-md w-full mx-auto space-y-6">
+                    
+                    <div>
+                        <div class="flex items-center gap-2 mb-1 lg:hidden">
+                            <div class="w-8 h-8 rounded-lg bg-rose-100 p-1 flex items-center justify-center">
+                                <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain">
+                            </div>
+                            <span class="font-serif text-lg font-bold text-noir">Perfumería Garagon</span>
                         </div>
-                        <h2 class="font-display-lg text-2xl text-primary font-bold mb-0.5">Acceso</h2>
-                        <p class="font-body-md text-xs text-outline">Inicia sesión en tu panel</p>
+                        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-noir">Iniciar Sesión</h2>
+                        <p class="text-xs sm:text-sm text-rose-700 font-medium mt-1">
+                            Ingrese sus credenciales para acceder al sistema.
+                        </p>
                     </div>
 
+                    <!-- Formulario de Acceso -->
                     <form action="../../controllers/login_validar.php" method="POST" class="space-y-4">
-                        <!-- Email Input -->
-                        <div class="space-y-1">
-                            <label class="text-[11px] font-bold text-on-surface uppercase tracking-wider block ml-1" for="email">Correo Electrónico</label>
+                        
+                        <!-- Correo Electrónico -->
+                        <div class="space-y-1.5">
+                            <label class="text-xs font-bold text-noir/80 uppercase tracking-wider block ml-0.5" for="email">
+                                Correo Electrónico
+                            </label>
                             <div class="relative group">
-                                <input class="w-full h-11 px-4 pl-10 rounded-xl border border-rose-200/80 bg-rose-50/30 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary focus:bg-white placeholder:text-outline/40 font-body-md text-xs shadow-xs" id="email" name="email" placeholder="ejemplo@garagon.com" required="" type="email" />
-                                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline/50 group-focus-within:text-primary transition-colors text-[18px]">mail</span>
+                                <input class="w-full h-12 px-4 pl-11 rounded-xl border border-rose-200 bg-rose-50/20 text-xs font-medium text-noir placeholder:text-noir/30 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rose-600/20 focus:border-rose-600 focus:bg-white shadow-xs" 
+                                       id="email" name="email" placeholder="usuario@garagon.com" required type="email" />
+                                <i class="ph-bold ph-envelope-simple absolute left-3.5 top-1/2 -translate-y-1/2 text-rose-400 group-focus-within:text-rose-600 transition-colors text-lg"></i>
                             </div>
                         </div>
 
-                        <!-- Password Input -->
-                        <div class="space-y-1">
-                            <div class="flex justify-between items-center ml-1">
-                                <label class="text-[11px] font-bold text-on-surface uppercase tracking-wider block" for="password">Contraseña</label>
-                                <a class="text-[10px] font-semibold text-primary hover:underline" href="#">¿Olvidé mi contraseña?</a>
+                        <!-- Contraseña -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center ml-0.5">
+                                <label class="text-xs font-bold text-noir/80 uppercase tracking-wider block" for="password">
+                                    Contraseña
+                                </label>
+                                <a class="text-xs font-semibold text-rose-600 hover:text-rose-800 hover:underline transition-colors" href="recuperar_contraseña.php">
+                                    ¿Olvidó su contraseña?
+                                </a>
                             </div>
                             <div class="relative group">
-                                <input class="w-full h-11 px-4 pl-10 pr-10 rounded-xl border border-rose-200/80 bg-rose-50/30 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary focus:bg-white placeholder:text-outline/40 font-body-md text-xs shadow-xs" id="password" name="password" placeholder="••••••••" required="" type="password" />
-                                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline/50 group-focus-within:text-primary transition-colors text-[18px]">lock</span>
-                                <span id="togglePassword" class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline/50 group-hover:text-primary transition-colors cursor-pointer text-[18px]">
-                                    visibility
-                                </span>
+                                <input class="w-full h-12 px-4 pl-11 pr-11 rounded-xl border border-rose-200 bg-rose-50/20 text-xs font-medium text-noir placeholder:text-noir/30 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rose-600/20 focus:border-rose-600 focus:bg-white shadow-xs" 
+                                       id="password" name="password" placeholder="••••••••" required type="password" />
+                                <i class="ph-bold ph-lock-key absolute left-3.5 top-1/2 -translate-y-1/2 text-rose-400 group-focus-within:text-rose-600 transition-colors text-lg"></i>
+                                <button type="button" id="togglePassword" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-400 hover:text-rose-600 transition-colors text-lg flex items-center justify-center">
+                                    <i class="ph-bold ph-eye"></i>
+                                </button>
                             </div>
                         </div>
 
-                        <!-- Botón de Acceso -->
-                        <button class="w-full h-12 mt-4 bg-gradient-to-r from-[#7b5455] via-[#8c6061] to-[#7b5455] text-white font-button text-xs font-bold tracking-wider rounded-xl shadow-[0_8px_20px_rgba(123,84,85,0.3)] hover:from-[#6b4849] hover:to-[#7b5455] transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2.5 group" type="submit">
-                            <span>Acceder al Sistema</span>
-                            <span class="material-symbols-outlined text-[16px] transition-transform duration-300 group-hover:translate-x-1">arrow_forward</span>
+                        <!-- Botón Submit -->
+                        <button class="w-full h-12 mt-2 bg-gradient-to-r from-rose-600 via-pink-600 to-rose-600 hover:from-rose-700 hover:to-rose-700 active:scale-[0.99] text-white text-xs font-bold tracking-wider uppercase rounded-xl shadow-md shadow-rose-600/25 transition-all duration-200 flex items-center justify-center gap-2 group cursor-pointer" type="submit">
+                            <span>Acceder al Panel</span>
+                            <i class="ph-bold ph-arrow-right text-sm transition-transform duration-200 group-hover:translate-x-1"></i>
                         </button>
                     </form>
 
-                    <div class="mt-6 pt-4 border-t border-rose-100 flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-outlined text-primary text-xs">verified</span>
-                        <p class="text-[10px] text-outline tracking-wider uppercase font-semibold">Perfumería Garagon &bull; Alta Seguridad</p>
+                    <!-- Pie Informativo -->
+                    <div class="pt-4 border-t border-rose-100 flex items-center justify-between text-xs text-noir/50">
+                        <span class="font-medium">Perfumería Garagon © <?= date('Y'); ?></span>
+                        <span class="font-medium">Todos los derechos reservados.</span>
                     </div>
+
                 </div>
+
             </div>
 
         </div>
 
-        <!-- Copyright centrado con estilo elegante -->
-        <div class="text-center text-xs text-outline font-medium tracking-wide pb-2 mt-4">
-            <p>© 2026 Perfumería Garagon. Todos los derechos reservados.</p>
-        </div>
     </main>
 
+    <!-- SCRIPT MOSTRAR / OCULTAR CONTRASEÑA -->
     <script>
         const passwordInput = document.getElementById('password');
         const togglePassword = document.getElementById('togglePassword');
@@ -222,7 +241,9 @@ if (isset($_SESSION['bloqueado'])) {
         togglePassword.addEventListener('click', () => {
             const isPassword = passwordInput.type === 'password';
             passwordInput.type = isPassword ? 'text' : 'password';
-            togglePassword.textContent = isPassword ? 'visibility_off' : 'visibility';
+            togglePassword.innerHTML = isPassword 
+                ? '<i class="ph-bold ph-eye-slash"></i>' 
+                : '<i class="ph-bold ph-eye"></i>';
         });
     </script>
 

@@ -1,264 +1,330 @@
 <?php
 include 'includes/auth.php';
-
 include 'includes/head.php';
 include 'includes/menu.php';
+include '../../config/conexion.php';
+
+// Configuración de zona horaria y moneda
+date_default_timezone_set('America/Managua');
+$moneda = '$';
+$hoy = date('Y-m-d');
+
+// 1. VENTAS DE HOY
+$sql_ventas_hoy = "SELECT COALESCE(SUM(total), 0) AS total_hoy, COUNT(id) AS cant_clientes 
+                   FROM ventas 
+                   WHERE DATE(fecha) = '$hoy' AND estado = 'completada'";
+$res_ventas_hoy = $conn->query($sql_ventas_hoy);
+$datos_hoy = $res_ventas_hoy ? $res_ventas_hoy->fetch_assoc() : ['total_hoy' => 0, 'cant_clientes' => 0];
+
+$ventas_hoy = floatval($datos_hoy['total_hoy']);
+$clientes_hoy = intval($datos_hoy['cant_clientes']);
+
+// 2. VENTAS DE LA SEMANA PASADA (Para porcentaje de comparación)
+$hace_una_semana = date('Y-m-d', strtotime('-7 days'));
+$sql_ventas_pasadas = "SELECT COALESCE(SUM(total), 0) AS total_pasado 
+                        FROM ventas 
+                        WHERE DATE(fecha) = '$hace_una_semana' AND estado = 'completada'";
+$res_pasado = $conn->query($sql_ventas_pasadas);
+$total_pasado = $res_pasado ? floatval($res_pasado->fetch_assoc()['total_pasado']) : 0;
+
+$porcentaje_crecimiento = 0;
+if ($total_pasado > 0) {
+    $porcentaje_crecimiento = (($ventas_hoy - $total_pasado) / $total_pasado) * 100;
+} else {
+    $porcentaje_crecimiento = $ventas_hoy > 0 ? 100 : 0;
+}
+
+// 3. CAJA ABIERTA ACTUAL
+$sql_caja = "SELECT monto_inicial, total_ventas_efectivo 
+             FROM caja 
+             WHERE estado = 'abierta' 
+             ORDER BY id DESC LIMIT 1";
+$res_caja = $conn->query($sql_caja);
+if ($res_caja && $res_caja->num_rows > 0) {
+    $caja_row = $res_caja->fetch_assoc();
+    $saldo_caja = floatval($caja_row['monto_inicial']) + floatval($caja_row['total_ventas_efectivo']);
+    $estado_caja_txt = "Turno activo en caja";
+} else {
+    $saldo_caja = 0.00;
+    $estado_caja_txt = "Caja cerrada";
+}
+
+// 4. PERFUMES ACTIVOS Y STOCK BAJO (Bajo umbral <= 5)
+$sql_perfumes = "SELECT COUNT(id) AS total_activos, 
+                        SUM(CASE WHEN stock_actual <= 5 THEN 1 ELSE 0 END) AS bajo_umbral 
+                 FROM productos 
+                 WHERE activo = 1";
+$res_perfumes = $conn->query($sql_perfumes);
+$datos_perfumes = $res_perfumes ? $res_perfumes->fetch_assoc() : ['total_activos' => 0, 'bajo_umbral' => 0];
+
+$total_perfumes = intval($datos_perfumes['total_activos']);
+$bajo_umbral = intval($datos_perfumes['bajo_umbral']);
+
+// 5. MOVIMIENTO SEMANAL DE VENTAS (Lunes a Domingo)
+$dias_semana = [
+    'Lun' => date('Y-m-d', strtotime('monday this week')),
+    'Mar' => date('Y-m-d', strtotime('tuesday this week')),
+    'Mié' => date('Y-m-d', strtotime('wednesday this week')),
+    'Jue' => date('Y-m-d', strtotime('thursday this week')),
+    'Vie' => date('Y-m-d', strtotime('friday this week')),
+    'Sáb' => date('Y-m-d', strtotime('saturday this week')),
+    'Dom' => date('Y-m-d', strtotime('sunday this week'))
+];
+
+$ventas_semana = [];
+$max_venta_dia = 1; // Prevenir división por cero
+
+foreach ($dias_semana as $label => $fecha_dia) {
+    $q_dia = "SELECT COALESCE(SUM(total), 0) AS total_dia FROM ventas WHERE DATE(fecha) = '$fecha_dia' AND estado = 'completada'";
+    $r_dia = $conn->query($q_dia);
+    $val = $r_dia ? floatval($r_dia->fetch_assoc()['total_dia']) : 0;
+    $ventas_semana[$label] = [
+        'monto' => $val,
+        'fecha' => $fecha_dia,
+        'es_hoy' => ($fecha_dia === $hoy)
+    ];
+    if ($val > $max_venta_dia) {
+        $max_venta_dia = $val;
+    }
+}
+
+// 6. TOP 3 FRAGANCIAS MÁS VENDIDAS
+$sql_top = "SELECT p.nombre, SUM(dv.cantidad) AS total_vendidos, SUM(dv.subtotal) AS total_recaudado
+            FROM detalle_ventas dv
+            INNER JOIN productos p ON dv.producto_id = p.id
+            INNER JOIN ventas v ON dv.venta_id = v.id
+            WHERE v.estado = 'completada'
+            GROUP BY p.id
+            ORDER BY total_vendidos DESC
+            LIMIT 3";
+$res_top = $conn->query($sql_top);
+$top_fragancias = [];
+if ($res_top) {
+    while ($r = $res_top->fetch_assoc()) {
+        $top_fragancias[] = $r;
+    }
+}
+
+// 7. PRODUCTOS CON STOCK CRÍTICO (Para la nueva caja de alertas)
+$sql_alertas = "SELECT nombre, stock_actual, stock_minimo 
+                FROM productos 
+                WHERE activo = 1 AND stock_actual <= 5 
+                ORDER BY stock_actual ASC 
+                LIMIT 3";
+$res_alertas = $conn->query($sql_alertas);
+$productos_alerta = [];
+if ($res_alertas) {
+    while ($r = $res_alertas->fetch_assoc()) {
+        $productos_alerta[] = $r;
+    }
+}
 ?>
 
+<main class="pt-24 pb-32 px-4 sm:px-6 md:px-8 w-full transition-all">
 
+    <!-- 1. VISTA: DASHBOARD (INICIO) -->
+    <div id="vista-inicio" class="space-y-6">
+        
+        <!-- 4 Stat Cards in Rose & White Elegance -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            
+            <!-- Ventas de Hoy -->
+            <div class="frosted-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-xs uppercase font-bold text-rose-800 tracking-wider">Ventas de Hoy</span>
+                        <h3 class="text-2xl font-extrabold text-noir mt-1"><?= $moneda . number_format($ventas_hoy, 2); ?></h3>
+                        <p class="text-xs font-semibold <?= $porcentaje_crecimiento >= 0 ? 'text-emerald-600' : 'text-rose-600'; ?> flex items-center gap-1 mt-1">
+                            <i class="ph-bold <?= $porcentaje_crecimiento >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i> 
+                            <?= ($porcentaje_crecimiento >= 0 ? '+' : '') . number_format($porcentaje_crecimiento, 1); ?>% vs semana previa
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-rose-100 flex items-center justify-center text-rose-600 text-2xl shadow-sm flex-shrink-0">
+                        <i class="ph-duotone ph-currency-dollar-simple"></i>
+                    </div>
+                </div>
+            </div>
 
-    
+            <!-- Saldo en Caja -->
+            <div class="frosted-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-xs uppercase font-bold text-rose-800 tracking-wider">Saldo en Caja</span>
+                        <h3 class="text-2xl font-extrabold text-rose-600 mt-1"><?= $moneda . number_format($saldo_caja, 2); ?></h3>
+                        <p class="text-xs font-semibold text-rose-700 mt-1"><?= $estado_caja_txt; ?></p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-pink-100 flex items-center justify-center text-pink-600 text-2xl shadow-sm flex-shrink-0">
+                        <i class="ph-duotone ph-wallet"></i>
+                    </div>
+                </div>
+            </div>
 
-    <main class="pt-24 pb-28 px-margin-mobile md:ml-20 lg:mx-auto lg:max-w-7xl">
-        <!-- Summary Section -->
-        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter mb-stack-lg">
-            <div class="glass-card p-6 rounded-xl shadow-[0_10px_30px_rgba(244,194,194,0.1)]">
-                <p class="font-label-caps text-label-caps text-on-surface-variant mb-2 uppercase">Ventas del Mes</p>
-                <div class="flex items-end gap-2">
-                    <span class="font-display-lg text-display-lg text-primary">$42.850,00</span>
-                    <span class="flex items-center text-green-600 text-sm font-bold mb-2">
-                        <span class="material-symbols-outlined text-xs">trending_up</span>
-                        12%
-                    </span>
+            <!-- Perfumes Activos -->
+            <div class="frosted-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-xs uppercase font-bold text-rose-800 tracking-wider">Perfumes Activos</span>
+                        <h3 class="text-2xl font-extrabold text-noir mt-1"><?= $total_perfumes; ?></h3>
+                        <p class="text-xs font-semibold <?= $bajo_umbral > 0 ? 'text-amber-700' : 'text-emerald-600'; ?> mt-1">
+                            <?= $bajo_umbral; ?> unidades bajo umbral
+                        </p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-700 text-2xl shadow-sm flex-shrink-0">
+                        <i class="ph-duotone ph-package"></i>
+                    </div>
                 </div>
             </div>
-            <div class="glass-card p-6 rounded-xl shadow-[0_10px_30px_rgba(244,194,194,0.1)]">
-                <p class="font-label-caps text-label-caps text-on-surface-variant mb-2 uppercase">Pedidos Nuevos</p>
-                <div class="flex items-end gap-2">
-                    <span class="font-display-lg text-display-lg text-primary">128</span>
-                    <span class="flex items-center text-rose-400 text-sm font-bold mb-2">
-                        <span class="material-symbols-outlined text-xs">remove</span>
-                        2%
-                    </span>
-                </div>
-            </div>
-            <div class="glass-card p-6 rounded-xl shadow-[0_10px_30px_rgba(244,194,194,0.1)]">
-                <p class="font-label-caps text-label-caps text-on-surface-variant mb-2 uppercase">Visitantes</p>
-                <div class="flex items-end gap-2">
-                    <span class="font-display-lg text-display-lg text-primary">8.4k</span>
-                    <span class="flex items-center text-green-600 text-sm font-bold mb-2">
-                        <span class="material-symbols-outlined text-xs">trending_up</span>
-                        24%
-                    </span>
-                </div>
-            </div>
-            <div class="glass-card p-6 rounded-xl shadow-[0_10px_30_rgba(244,194,194,0.1)]">
-                <p class="font-label-caps text-label-caps text-on-surface-variant mb-2 uppercase">Conversion Rate</p>
-                <div class="flex items-end gap-2">
-                    <span class="font-display-lg text-display-lg text-primary">3.2%</span>
-                    <span class="flex items-center text-green-600 text-sm font-bold mb-2">
-                        <span class="material-symbols-outlined text-xs">trending_up</span>
-                        0.5%
-                    </span>
-                </div>
-            </div>
-        </section>
-        <!-- Main Bento Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter items-start">
-            <!-- Performance Chart -->
-            <div class="lg:col-span-2 glass-card p-8 rounded-xl min-h-[400px]">
-                <div class="flex justify-between items-center mb-8">
-                    <h2 class="font-headline-md text-headline-md text-primary">Rendimiento Mensual</h2>
-                    <div class="flex gap-2">
-                        <button
-                            class="px-4 py-1 rounded-full text-xs font-bold bg-primary-container text-on-primary-container">6
-                            Meses</button>
-                        <button class="px-4 py-1 rounded-full text-xs font-bold text-outline">Anual</button>
+
+            <!-- Clientes Atendidos -->
+            <div class="frosted-card rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-xs uppercase font-bold text-rose-800 tracking-wider">Clientes Atendidos</span>
+                        <h3 class="text-2xl font-extrabold text-noir mt-1"><?= $clientes_hoy; ?></h3>
+                        <p class="text-xs font-semibold text-emerald-600 mt-1">Ticket promedio en crecimiento</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl bg-purple-100 flex items-center justify-center text-purple-700 text-2xl shadow-sm flex-shrink-0">
+                        <i class="ph-duotone ph-sparkle"></i>
                     </div>
                 </div>
-                <div class="relative h-64 w-full flex items-end justify-between gap-2">
-                    <!-- Faux Bar Chart with visual gradients -->
-                    <div
-                        class="w-full bg-tertiary-fixed/30 rounded-t-lg h-[40%] transition-all hover:bg-primary-container">
-                    </div>
-                    <div
-                        class="w-full bg-tertiary-fixed/30 rounded-t-lg h-[65%] transition-all hover:bg-primary-container">
-                    </div>
-                    <div
-                        class="w-full bg-tertiary-fixed/30 rounded-t-lg h-[50%] transition-all hover:bg-primary-container">
-                    </div>
-                    <div
-                        class="w-full bg-tertiary-fixed/30 rounded-t-lg h-[85%] transition-all hover:bg-primary-container">
-                    </div>
-                    <div
-                        class="w-full bg-primary-container rounded-t-lg h-[95%] shadow-[0_0_20px_rgba(244,194,194,0.5)]">
-                    </div>
-                    <div
-                        class="w-full bg-tertiary-fixed/30 rounded-t-lg h-[60%] transition-all hover:bg-primary-container">
-                    </div>
-                </div>
-                <div class="flex justify-between mt-4 text-xs font-label-caps text-outline uppercase">
-                    <span>Ene</span><span>Feb</span><span>Mar</span><span>Abr</span><span>May</span><span>Jun</span>
-                </div>
-            </div>
-            <!-- Critical Stock -->
-            <div class="glass-card p-8 rounded-xl">
-                <div class="flex items-center justify-between mb-6">
-                    <h2 class="font-title-sm text-title-sm text-primary">Stock Crítico</h2>
-                    <span class="material-symbols-outlined text-error">warning</span>
-                </div>
-                <div class="space-y-4">
-                    <div class="flex items-center gap-4 p-3 bg-error-container/20 rounded-lg">
-                        <div class="w-12 h-12 rounded-lg bg-white p-1 overflow-hidden">
-                            <img class="w-full h-full object-contain"
-                                data-alt="A high-end luxury perfume bottle with a soft pink liquid and a gold cap, isolated against a clean white background. The bottle reflects soft, ambient studio lighting with delicate highlights on the glass facets, conveying a sense of premium fragrance and feminine elegance."
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuBNLDyew_VWIOoAi4RphVh9IikO-AHK5mEyeN1mK5KIH3Qs9KqDKCzYwMAPF9rj-JaJaeM9Oe9LvTA-H9Btq60eyMZON09Iu1bCC2epIFvh_Z2F9eoFdiM-FMsqfYJeW9js8how6jisM1aBH3y1pbiy-KdYkw3hqocWIz9ZX--hyDgNBh8u3x36j99tBQm9ntF-L_t82OHZINqFsaDnZ5VBBKF2tImNzcX1-twqdH23Ogoz0UOMPDkSpJKw-7NHdz0l-fZdQDYZh8tj" />
-                        </div>
-                        <div class="flex-1">
-                            <p class="font-bold text-sm">Rose Essence EDP</p>
-                            <p class="text-xs text-on-surface-variant">Quedan: 3 unidades</p>
-                        </div>
-                        <span class="text-error font-bold text-xs">PEDIR</span>
-                    </div>
-                    <div class="flex items-center gap-4 p-3 bg-secondary-container/20 rounded-lg">
-                        <div class="w-12 h-12 rounded-lg bg-white p-1 overflow-hidden">
-                            <img class="w-full h-full object-contain"
-                                data-alt="An elegant crystal perfume bottle featuring a light blue tinted fragrance. The scene is illuminated by soft, diffused morning light creating ethereal shadows, reinforcing a weightless and sophisticated minimalist aesthetic characteristic of high-end perfume branding."
-                                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCeHdVtke8qTl7yrfAXOaRZSZbFk1Vkv9XK8aTIXIgmSuvunyllUYcM7A6JzgMHY7C2YeDwQSyZkA4bZEZXX9xownN3y1Osz_l7D78AWj_XSN6dFBfioZVI2q82S3fBWeLqRp9Ca_hF9KDv-k1KdyoWpGuV0u0erOXnP8hu2nui_961WBpA4VOk-gOtOnwyGYuiam17iWoeK4fS7Yrg0qLdWGiOycy8eUz2o0ZCpHm9QtqCIIdACPQw5ZvR0rdR4jpd_TA8TTXzL2vh" />
-                        </div>
-                        <div class="flex-1">
-                            <p class="font-bold text-sm">Azure Breeze</p>
-                            <p class="text-xs text-on-surface-variant">Quedan: 8 unidades</p>
-                        </div>
-                        <span class="text-secondary font-bold text-xs">VIGILAR</span>
-                    </div>
-                </div>
-                <button
-                    class="w-full mt-6 py-3 border border-outline-variant text-primary font-button text-button rounded-full hover:bg-primary-container/10 transition-colors">
-                    Ver Inventario Completo
-                </button>
             </div>
         </div>
-        <!-- Best Sellers Section -->
-        <section class="mt-stack-lg">
-            <div class="flex justify-between items-end mb-6">
+
+        <!-- Dashboard Charts & Activity Layout (3 Column Grid) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Columna Izquierda (2 espacios): Movimiento Semanal de Ventas -->
+            <div class="lg:col-span-2 frosted-card rounded-2xl p-6 shadow-sm flex flex-col justify-between">
                 <div>
-                    <p class="font-label-caps text-label-caps text-secondary mb-1">CATÁLOGO</p>
-                    <h2 class="font-headline-md text-headline-md text-primary">Productos Más Vendidos</h2>
-                </div>
-                <button
-                    class="text-primary font-button text-button flex items-center gap-1 border-b border-primary/20 pb-1">
-                    Exportar Reporte <span class="material-symbols-outlined text-sm">download</span>
-                </button>
-            </div>
-            <div class="flex gap-gutter overflow-x-auto pb-6 -mx-margin-mobile px-margin-mobile scrollbar-hide">
-                <!-- Product Card 1 -->
-                <div
-                    class="min-w-[280px] bg-white rounded-2xl overflow-hidden shadow-[0_15px_35px_rgba(0,0,0,0.03)] border border-rose-50/50">
-                    <div class="h-48 relative bg-white">
-                        <img class="w-full h-full object-contain"
-                            data-alt="A close-up shot of a minimalist perfume bottle with a black matte cap sitting on a polished cream-colored stone surface. Soft daylight illuminates the bottle, creating clean highlights and deep, velvety shadows that emphasize its sleek, modern design and premium quality."
-                            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDWKdfdhHIaeKs5eSuxafq13lufMxb8d57QgA3dS_fmf4NQm1QL-NjIVHe1-dRhQQzNQGZsLYSbmTtNM9_9GUJzwUE1WzylHPdz7dsYods6M8ZBb03WaUfh1f9VClgOheu7Noz1pwXWiCsxpbyw6VGUVzJEtkFRa6YlllQH6dBcKMYruELokKK_0UWTI4vfoqtG9nPSuMhLQXRkOSWZ1iL5aam8nv-S1W5WlNHflAygsZl1LrbsRWHEXClrufkPdqvY-7aY8d3ilq6k" />
-                        <div
-                            class="absolute top-4 left-4 bg-primary text-on-primary px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase">
-                            #1 Ventas
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-rose-100 pb-4 mb-4 gap-2">
+                        <div>
+                            <h2 class="font-serif text-lg font-bold text-noir">Movimiento Semanal de Ventas</h2>
+                            <p class="text-xs text-rose-700 font-medium">Comparativa de ingresos registrados en la semana</p>
                         </div>
+                        <span class="text-xs bg-rose-100 font-bold text-rose-700 px-3 py-1 rounded-full whitespace-nowrap">Actualizado hoy</span>
                     </div>
-                    <div class="p-6 bg-tertiary-fixed/10">
-                        <div class="flex justify-between items-start mb-2">
-                            <h3 class="font-title-sm text-title-sm text-on-background">Midnight Velvet</h3>
-                            <span class="font-bold text-primary">$120</span>
-                        </div>
-                        <div class="flex gap-1 mb-4">
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-secondary-container/30 text-[10px] font-label-caps text-secondary uppercase">Musk</span>
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-primary-container/30 text-[10px] font-label-caps text-primary uppercase">Nocturno</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-on-surface-variant">420 unidades vendidas</span>
-                            <div class="flex items-center text-green-600 text-xs font-bold">
-                                <span class="material-symbols-outlined text-xs">arrow_upward</span>
-                                18%
+
+                    <!-- Gráfico de Barras -->
+                    <div class="h-60 sm:h-64 flex items-end justify-between gap-2 sm:gap-4 pt-6 px-2">
+                        <?php foreach ($ventas_semana as $dia => $data): 
+                            $porcentaje_altura = $max_venta_dia > 0 ? max(10, round(($data['monto'] / $max_venta_dia) * 100)) : 10;
+                        ?>
+                            <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                                <div class="w-full <?= $data['es_hoy'] ? 'bg-gradient-to-t from-rose-500 to-pink-500 shadow-md shadow-rose-300' : 'bg-rose-200/70 hover:bg-rose-300' ?> rounded-t-xl transition-all cursor-pointer relative group" 
+                                     style="height: <?= $porcentaje_altura; ?>%;">
+                                    <span class="absolute -top-7 left-1/2 -translate-x-1/2 bg-noir text-white text-[10px] px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                                        <?= $moneda . number_format($data['monto'], 2); ?>
+                                    </span>
+                                </div>
+                                <span class="text-[11px] sm:text-xs <?= $data['es_hoy'] ? 'font-extrabold text-rose-600' : 'font-bold text-noir/70' ?>">
+                                    <?= $dia; ?>
+                                </span>
                             </div>
-                        </div>
-                    </div>
-                </div>
-                <!-- Product Card 2 -->
-                <div
-                    class="min-w-[280px] bg-white rounded-2xl overflow-hidden shadow-[0_15px_35px_rgba(0,0,0,0.03)] border border-rose-50/50">
-                    <div class="h-48 relative bg-white">
-                        <img class="w-full h-full object-contain"
-                            data-alt="A designer perfume bottle with a golden gradient liquid inside, standing on a white pedestal. The background is a soft, warm peach tone, lit with dramatic top-down lighting that makes the gold elements sparkle, reflecting a luxurious and energetic brand identity."
-                            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDchAfzOJywVkTCKtaG24CZdlDwK_YEP2YRSOnTPCnCrYES49Fchqy76hjhEOW-BtqC-GCdBvSuKU8TESo6J0D_Das_Lw15quJBfjye_T_8lVM3mt-92cLYkjPrGs79euQJR5ZIYaUoK20zOnSQ4_W3PIueXLOe_z1RAEfLvZlxMt7DmgPd4qaQzT917RFRUWx9pOGNFnoijylVNVxoaSKu_CcxoKuTqhruubF1VSWzJ0NI2D1GlA4b7zoEHuU2JcFwWdM-YfbjJA_P" />
-                    </div>
-                    <div class="p-6 bg-tertiary-fixed/10">
-                        <div class="flex justify-between items-start mb-2">
-                            <h3 class="font-title-sm text-title-sm text-on-background">Golden Aura</h3>
-                            <span class="font-bold text-primary">$145</span>
-                        </div>
-                        <div class="flex gap-1 mb-4">
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-secondary-container/30 text-[10px] font-label-caps text-secondary uppercase">Citrus</span>
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-primary-container/30 text-[10px] font-label-caps text-primary uppercase">Day</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-on-surface-variant">385 unidades vendidas</span>
-                            <div class="flex items-center text-green-600 text-xs font-bold">
-                                <span class="material-symbols-outlined text-xs">arrow_upward</span>
-                                5%
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <!-- Product Card 3 -->
-                <div
-                    class="min-w-[280px] bg-white rounded-2xl overflow-hidden shadow-[0_15px_35px_rgba(0,0,0,0.03)] border border-rose-50/50">
-                    <div class="h-48 relative bg-white">
-                        <img class="w-full h-full object-contain"
-                            data-alt="A delicate glass perfume bottle featuring a light lavender liquid, surrounded by fresh spring flowers in soft focus. The composition is bright and airy, with high-key lighting that emphasizes a feminine, floral, and weightless aesthetic consistent with a luxury fragrance collection."
-                            src="https://lh3.googleusercontent.com/aida-public/AB6AXuAgEpj-3aZxc8UC7C6tNVgnzoTXdBTdJThHzjIVpZ5KdP1mIjMqazueFAy5Ck1Qdehf2AGFF_SMAYp4dKQbf-O9P5yEfdJ2tGZVUZjIVLjZmDRgqKddckEg0TZsaMenBMXsOg-jJNjB0w4MdDG0fBYWF6IFKOgepHJ4xSkIJHYzoccyAfjhlFyAq2hfuqGlqyvkZ784BblkgldQj6lIYcqevsNjDVy9olJ68gy-9LXS8qx0YVG6HAMWQkcdiL8vVWRaJzOOS7hdi6td" />
-                    </div>
-                    <div class="p-6 bg-tertiary-fixed/10">
-                        <div class="flex justify-between items-start mb-2">
-                            <h3 class="font-title-sm text-title-sm text-on-background">Lavender Silk</h3>
-                            <span class="font-bold text-primary">$98</span>
-                        </div>
-                        <div class="flex gap-1 mb-4">
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-secondary-container/30 text-[10px] font-label-caps text-secondary uppercase">Floral</span>
-                            <span
-                                class="px-2 py-0.5 rounded-full bg-primary-container/30 text-[10px] font-label-caps text-primary uppercase">Suave</span>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs text-on-surface-variant">290 unidades vendidas</span>
-                            <div class="flex items-center text-rose-400 text-xs font-bold">
-                                <span class="material-symbols-outlined text-xs">arrow_downward</span>
-                                2%
-                            </div>
-                        </div>
+                        <?php endforeach; ?>
                     </div>
                 </div>
             </div>
-        </section>
-    </main>
 
+            <!-- Columna Derecha (1 espacio): Paneles Apilados (Top Ventas + Alertas de Stock) -->
+            <div class="space-y-6 flex flex-col justify-between">
+                
+                <!-- Panel 1: Fragancias Más Vendidas -->
+                <div class="frosted-card rounded-2xl p-5 shadow-sm">
+                    <h2 class="font-serif text-base font-bold text-noir mb-1">Fragancias Más Vendidas</h2>
+                    <p class="text-[11px] text-rose-700 font-medium mb-3">Top perfumes con mayor demanda</p>
 
-  
+                    <div class="space-y-2.5">
+                        <?php if (!empty($top_fragancias)): ?>
+                            <?php foreach ($top_fragancias as $idx => $top_item): ?>
+                                <div class="flex items-center justify-between p-2.5 rounded-xl <?= $idx === 0 ? 'bg-rose-50/80 border border-rose-100' : 'bg-white border border-rose-100' ?>">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <span class="w-5 h-5 rounded-full <?= $idx === 0 ? 'bg-rose-600 text-white' : 'bg-rose-200 text-rose-800' ?> font-bold text-[10px] flex items-center justify-center flex-shrink-0">
+                                            <?= $idx + 1; ?>
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-bold text-noir truncate" title="<?= htmlspecialchars($top_item['nombre']); ?>">
+                                                <?= htmlspecialchars($top_item['nombre']); ?>
+                                            </p>
+                                            <span class="text-[10px] text-rose-600 font-medium">
+                                                <?= intval($top_item['total_vendidos']); ?> vendidos
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs font-extrabold text-noir flex-shrink-0 ml-2">
+                                        <?= $moneda . number_format($top_item['total_recaudado'], 2); ?>
+                                    </span>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <div class="p-4 text-center text-noir/60 text-xs bg-white/50 rounded-xl border border-rose-100">
+                                No hay ventas registradas aún.
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
 
-    
+                <!-- Panel 2 (NUEVO): Alertas de Stock Crítico -->
+                <div class="frosted-card rounded-2xl p-5 shadow-sm border border-amber-200/60 bg-gradient-to-b from-white/90 to-amber-50/30">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-sm font-bold">
+                                <i class="ph-bold ph-warning"></i>
+                            </div>
+                            <h2 class="font-serif text-base font-bold text-noir">Stock Crítico</h2>
+                        </div>
+                        <span class="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">Atención</span>
+                    </div>
+                    <p class="text-[11px] text-rose-700 font-medium mb-3">Perfumes con existencias bajas (&le; 5)</p>
 
-    <!-- SweetAlert2 for success message -->
-    <script>
-        document.addEventListener("DOMContentLoaded", function() {
+                    <div class="space-y-2">
+                        <?php if (!empty($productos_alerta)): ?>
+                            <?php foreach ($productos_alerta as $prod_alerta): ?>
+                                <div class="flex items-center justify-between p-2 rounded-xl bg-white border border-amber-100 text-xs">
+                                    <span class="font-bold text-noir truncate max-w-[160px]" title="<?= htmlspecialchars($prod_alerta['nombre']); ?>">
+                                        <?= htmlspecialchars($prod_alerta['nombre']); ?>
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-extrabold text-[10px]">
+                                        <?= intval($prod_alerta['stock_actual']); ?> disp.
+                                    </span>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <div class="p-3 text-center text-emerald-700 text-xs bg-emerald-50/60 rounded-xl border border-emerald-100 font-medium">
+                                <i class="ph-bold ph-check-circle inline mr-1"></i> Inventario en niveles óptimos.
+                            </div>
+                        <?php endif; ?>
+                    </div>
 
-            const success = document.body.dataset.success;
+                    <a href="inventario.php" class="mt-4 w-full py-2.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-100 hover:bg-rose-200 transition-colors text-center block shadow-sm">
+                        Gestionar Inventario
+                    </a>
+                </div>
 
-            if (success) {
+            </div>
 
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Bienvenido',
-                    text: success,
-                    timer: 2000,
-                    showConfirmButton: false,
-                    confirmButtonColor: '#7b5455'
-                });
+        </div>
+    </div>
+</main>
 
-            }
-
-        });
-    </script>
+<!-- SweetAlert2 for success message (Estilo Maison Rose / SIGOP) -->
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const success = document.body.dataset.success;
+        if (success) {
+            Swal.fire({
+                icon: 'success',
+                title: '¡Bienvenido!',
+                text: success,
+                timer: 2500,
+                showConfirmButton: false,
+                confirmButtonColor: '#e11d48',
+                customClass: {
+                    popup: 'rounded-3xl border border-rose-200/80 shadow-2xl',
+                    title: 'font-serif text-2xl font-bold text-noir'
+                }
+            });
+        }
+    });
+</script>
 
 <?php include 'includes/footer.php'; ?>
