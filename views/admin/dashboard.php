@@ -9,21 +9,21 @@ date_default_timezone_set('America/Managua');
 $moneda = '$';
 $hoy = date('Y-m-d');
 
-// 1. VENTAS DE HOY
+// 1. VENTAS DE HOY (Corregido: status = 'COMPLETADO')
 $sql_ventas_hoy = "SELECT COALESCE(SUM(total), 0) AS total_hoy, COUNT(id) AS cant_clientes 
-                   FROM ventas 
-                   WHERE DATE(fecha) = '$hoy' AND estado = 'completada'";
+                    FROM ventas 
+                    WHERE DATE(fecha) = '$hoy' AND status = 'COMPLETADO'";
 $res_ventas_hoy = $conn->query($sql_ventas_hoy);
 $datos_hoy = $res_ventas_hoy ? $res_ventas_hoy->fetch_assoc() : ['total_hoy' => 0, 'cant_clientes' => 0];
 
 $ventas_hoy = floatval($datos_hoy['total_hoy']);
 $clientes_hoy = intval($datos_hoy['cant_clientes']);
 
-// 2. VENTAS DE LA SEMANA PASADA (Para porcentaje de comparación)
+// 2. VENTAS DE LA SEMANA PASADA (Corregido: status = 'COMPLETADO')
 $hace_una_semana = date('Y-m-d', strtotime('-7 days'));
 $sql_ventas_pasadas = "SELECT COALESCE(SUM(total), 0) AS total_pasado 
                         FROM ventas 
-                        WHERE DATE(fecha) = '$hace_una_semana' AND estado = 'completada'";
+                        WHERE DATE(fecha) = '$hace_una_semana' AND status = 'COMPLETADO'";
 $res_pasado = $conn->query($sql_ventas_pasadas);
 $total_pasado = $res_pasado ? floatval($res_pasado->fetch_assoc()['total_pasado']) : 0;
 
@@ -34,10 +34,10 @@ if ($total_pasado > 0) {
     $porcentaje_crecimiento = $ventas_hoy > 0 ? 100 : 0;
 }
 
-// 3. CAJA ABIERTA ACTUAL
+// 3. CAJA ABIERTA ACTUAL (Corregido: tabla 'cajas' y status = 'ABIERTA')
 $sql_caja = "SELECT monto_inicial, total_ventas_efectivo 
-             FROM caja 
-             WHERE estado = 'abierta' 
+             FROM cajas 
+             WHERE status = 'ABIERTA' 
              ORDER BY id DESC LIMIT 1";
 $res_caja = $conn->query($sql_caja);
 if ($res_caja && $res_caja->num_rows > 0) {
@@ -75,7 +75,7 @@ $ventas_semana = [];
 $max_venta_dia = 1; // Prevenir división por cero
 
 foreach ($dias_semana as $label => $fecha_dia) {
-    $q_dia = "SELECT COALESCE(SUM(total), 0) AS total_dia FROM ventas WHERE DATE(fecha) = '$fecha_dia' AND estado = 'completada'";
+    $q_dia = "SELECT COALESCE(SUM(total), 0) AS total_dia FROM ventas WHERE DATE(fecha) = '$fecha_dia' AND status = 'COMPLETADO'";
     $r_dia = $conn->query($q_dia);
     $val = $r_dia ? floatval($r_dia->fetch_assoc()['total_dia']) : 0;
     $ventas_semana[$label] = [
@@ -88,12 +88,12 @@ foreach ($dias_semana as $label => $fecha_dia) {
     }
 }
 
-// 6. TOP 3 FRAGANCIAS MÁS VENDIDAS
-$sql_top = "SELECT p.nombre, SUM(dv.cantidad) AS total_vendidos, SUM(dv.subtotal) AS total_recaudado
+// 6. TOP 3 FRAGANCIAS MÁS VENDIDAS (Corregido: status = 'COMPLETADO')
+$sql_top = "SELECT p.nombre, SUM(dv.cantidad) AS total_vendidos, SUM(dv.precio_venta_final * dv.cantidad) AS total_recaudado
             FROM detalle_ventas dv
             INNER JOIN productos p ON dv.producto_id = p.id
             INNER JOIN ventas v ON dv.venta_id = v.id
-            WHERE v.estado = 'completada'
+            WHERE v.status = 'COMPLETADO'
             GROUP BY p.id
             ORDER BY total_vendidos DESC
             LIMIT 3";
