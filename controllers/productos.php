@@ -37,6 +37,35 @@ if (isset($_GET['accion']) && $_GET['accion'] == 'obtener_producto') {
     exit;
 }
 
+/*
+|--------------------------------------------------------------------------
+| OBTENER VARIANTES DE UN PRODUCTO
+|--------------------------------------------------------------------------
+*/
+
+if (isset($_GET['accion']) && $_GET['accion'] == 'obtener_variantes') {
+    $producto_id = $_GET['producto_id'] ?? 0;
+    $variantes = [];
+
+    if ($producto_id > 0) {
+        // Agregamos color, medida e imagen_url a la consulta SQL para que lleguen al frontend
+        $sql = "SELECT id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, stock_minimo, stock_maximo, imagen_url 
+                FROM variantes_producto 
+                WHERE producto_id = ? AND activo = 1";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param("i", $producto_id);
+        $stmt->execute();
+        $resultado_var = $stmt->get_result();
+
+        while ($v = $resultado_var->fetch_assoc()) {
+            $variantes[] = $v;
+        }
+    }
+
+    header('Content-Type: application/json');
+    echo json_encode($variantes);
+    exit;
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -138,273 +167,114 @@ if (isset($_GET['accion']) && $_GET['accion'] == 'cambiar_estado') {
 }
 
 
+
+
 /*
 |------------------------------------------------------------------------------------------------------------------------------------------
-| AGREGAR PRODUCTO
+| AGREGAR PRODUCTO (CON SOPORTE DE VARIANTES, NUEVOS CAMPOS E IMÁGENES)
 |------------------------------------------------------------------------------------------------------------------------------------------
 */
 
 if (
-
     $_SERVER['REQUEST_METHOD'] === 'POST'
     &&
     isset($_POST['accion'])
     &&
     $_POST['accion'] === 'guardar_producto'
-
 ) {
 
     session_start();
-
     header('Content-Type: application/json');
+
+    // Iniciar transacción de base de datos
+    global $conn;
+    $conn->begin_transaction();
 
     try {
 
-        $usuario =
-            $_SESSION['id_usuario'] ?? null;
-
-        $nombre =
-            trim($_POST['nombre']);
-
-        $sku =
-            trim($_POST['sku']);
-
-        $precio =
-            floatval($_POST['precio']);
-
-        $stock_minimo =
-            intval($_POST['stock_minimo']);
-
-        $stock_maximo =
-            intval($_POST['stock_maximo']);
-
-        $descripcion =
-            trim($_POST['descripcion']);
-
-        $categoria =
-            intval($_POST['categoria']);
-
-        $stock_actual =
-            0;
-
-        $imagen =
-            null;
-
+        $usuario = $_SESSION['id_usuario'] ?? null;
+        $nombre = trim($_POST['nombre']);
+        $sku = trim($_POST['sku']);
+        $precio = floatval($_POST['precio']);
+        $stock_minimo = intval($_POST['stock_minimo']);
+        $stock_maximo = intval($_POST['stock_maximo']);
+        $descripcion = trim($_POST['descripcion']);
+        $categoria = intval($_POST['categoria']);
+        $stock_actual = 0;
+        $imagen = null;
         $nombreImagen = 'Sin imagen';
 
+        // Capturar y decodificar el JSON de metadatos de variantes enviado desde el JS
+        $variantes_json = $_POST['variantes'] ?? '[]';
+        $variantes = json_decode($variantes_json, true);
 
         /*
         |------------------------------------------------------------------
-        | VALIDAR SKU
+        | VALIDAR SKU DEL PRODUCTO PRINCIPAL
         |------------------------------------------------------------------
         */
 
-        $sql = "
-
-        SELECT id
-        FROM productos
-        WHERE sku=?
-
-        ";
-
-        $stmt =
-            $conn->prepare($sql);
-
-        $stmt->bind_param(
-            "s",
-            $sku
-        );
-
+        $sql = "SELECT id FROM productos WHERE sku=?";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param("s", $sku);
         $stmt->execute();
 
-        if (
-
-            $stmt
-            ->get_result()
-            ->num_rows > 0
-
-        ) {
-
+        if ($stmt->get_result()->num_rows > 0) {
             echo json_encode([
-
-                'estado' =>
-                'sku_duplicado'
-
+                'estado' => 'sku_duplicado'
             ]);
-
             exit;
         }
 
-
         /*
         |------------------------------------------------------------------
-        | SUBIR IMAGEN
+        | SUBIR IMAGEN PRINCIPAL DEL PRODUCTO
         |------------------------------------------------------------------
         */
 
-        if (
+        $directorio = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
 
+        if (
             isset($_FILES['imagen'])
             &&
-            $_FILES['imagen']['error']
-            ===
-            UPLOAD_ERR_OK
-
+            $_FILES['imagen']['error'] === UPLOAD_ERR_OK
         ) {
-
-            $directorio =
-
-                $_SERVER['DOCUMENT_ROOT']
-                .
-                '/Tienda_perfumenes/uploads/productos/';
-
-
-            if (
-
-                !is_dir(
-                    $directorio
-                )
-
-            ) {
-
-                mkdir(
-
-                    $directorio,
-
-                    0777,
-
-                    true
-
-                );
+            if (!is_dir($directorio)) {
+                mkdir($directorio, 0777, true);
             }
 
+            $extension = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
+            $nombreArchivo = 'producto_' . time() . '_' . uniqid() . '.' . $extension;
+            $rutaFisica = $directorio . $nombreArchivo;
 
-            $extension =
-
-                strtolower(
-
-                    pathinfo(
-
-                        $_FILES['imagen']['name'],
-
-                        PATHINFO_EXTENSION
-
-                    )
-
-                );
-
-
-            $nombreArchivo =
-
-                'producto_'
-
-                .
-
-                time()
-
-                .
-
-                '_'
-
-                .
-
-                uniqid()
-
-                .
-
-                '.'
-
-                .
-
-                $extension;
-
-
-            $rutaFisica =
-
-                $directorio
-                .
-                $nombreArchivo;
-
-
-            if (
-
-                move_uploaded_file(
-
-                    $_FILES['imagen']['tmp_name'],
-
-                    $rutaFisica
-
-                )
-
-            ) {
-
-                $imagen =
-
-                    'uploads/productos/'
-                    .
-                    $nombreArchivo;
-            }
-
-            $nombreImagen = 'Sin imagen';
-
-            if (!empty($imagen)) {
-
+            if (move_uploaded_file($_FILES['imagen']['tmp_name'], $rutaFisica)) {
+                $imagen = 'uploads/productos/' . $nombreArchivo;
                 $nombreImagen = basename($imagen);
             }
         }
 
-
         /*
         |------------------------------------------------------------------
-        | INSERTAR PRODUCTO
+        | INSERTAR PRODUCTO PRINCIPAL
         |------------------------------------------------------------------
         */
 
-        $sql = "
+        $sql = "INSERT INTO productos (
+            sku,
+            nombre,
+            descripcion,
+            precio_venta,
+            stock_actual,
+            stock_minimo,
+            stock_maximo,
+            imagen_url,
+            categoria_id,
+            activo
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
-        INSERT INTO productos
-
-        (
-
-        sku,
-        nombre,
-        descripcion,
-        precio_venta,
-        stock_actual,
-        stock_minimo,
-        stock_maximo,
-        imagen_url,
-        categoria_id,
-        activo
-
-        )
-
-        VALUES
-
-        (
-
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        1
-
-        )
-
-        ";
-
-        $stmt =
-            $conn->prepare($sql);
-
+        $stmt = $conn->prepare($sql);
         $stmt->bind_param(
-
             "sssdiiisi",
-
             $sku,
             $nombre,
             $descripcion,
@@ -414,16 +284,81 @@ if (
             $stock_maximo,
             $imagen,
             $categoria
-
         );
-
         $stmt->execute();
 
+        $idProducto = $conn->insert_id;
 
-        $idProducto =
-            $conn->insert_id;
+        /*
+        |------------------------------------------------------------------
+        | INSERTAR VARIANTES Y SUS IMÁGENES
+        |------------------------------------------------------------------
+        */
 
+        if (!empty($variantes) && is_array($variantes)) {
+            // Nota: Asegúrate de que tu tabla variantes_producto tenga el campo 'imagen_url' o remuevelo de la consulta si no lo usas.
+            $sql_var = "INSERT INTO variantes_producto (
+                producto_id,
+                nombre_variante,
+                color,
+                medida,
+                sku_variante,
+                precio_venta,
+                stock_actual,
+                stock_minimo,
+                stock_maximo,
+                imagen_url,
+                activo
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
+            $stmt_var = $conn->prepare($sql_var);
+
+            foreach ($variantes as $v) {
+                $v_nombre = trim($v['nombre'] ?? '');
+                $v_color = trim($v['color'] ?? null);
+                $v_medida = trim($v['medida'] ?? '');
+                $v_sku = trim($v['sku'] ?? '');
+                $v_pventa = floatval($v['precio_venta'] ?? 0);
+                $v_stock = intval($v['stock_actual'] ?? 0);
+                $v_min = intval($v['stock_minimo'] ?? 0);
+                $v_max = intval($v['stock_maximo'] ?? 0);
+                $idxImg = $v['index_imagen'] ?? null;
+                $v_imagen_url = null;
+
+                // Procesar la imagen de la variante si fue adjuntada desde el JS
+                if ($idxImg !== null && isset($_FILES["variante_imagen_{$idxImg}"]) && $_FILES["variante_imagen_{$idxImg}"]["error"] === UPLOAD_ERR_OK) {
+                    if (!is_dir($directorio)) {
+                        mkdir($directorio, 0777, true);
+                    }
+
+                    $extVar = strtolower(pathinfo($_FILES["variante_imagen_{$idxImg}"]['name'], PATHINFO_EXTENSION));
+                    $nombreArchivoVar = 'variante_' . time() . '_' . uniqid() . '.' . $extVar;
+                    $rutaFisicaVar = $directorio . $nombreArchivoVar;
+
+                    if (move_uploaded_file($_FILES["variante_imagen_{$idxImg}"]['tmp_name'], $rutaFisicaVar)) {
+                        $v_imagen_url = 'uploads/productos/' . $nombreArchivoVar;
+                    }
+                }
+
+                // Validar que no vaya vacío lo obligatorio de la variante
+                if (!empty($v_nombre) && !empty($v_sku)) {
+                    $stmt_var->bind_param(
+                        "issssdiiis",
+                        $idProducto,
+                        $v_nombre,
+                        $v_color,
+                        $v_medida,
+                        $v_sku,
+                        $v_pventa,
+                        $v_stock,
+                        $v_min,
+                        $v_max,
+                        $v_imagen_url
+                    );
+                    $stmt_var->execute();
+                }
+            }
+        }
 
         /*
         |------------------------------------------------------------------
@@ -431,196 +366,127 @@ if (
         |------------------------------------------------------------------
         */
 
-        $sqlAudit = "
+        $sqlAudit = "INSERT INTO auditoria_cambios (
+            tabla_afectada,
+            registro_id,
+            campo_modificado,
+            valor_anterior,
+            valor_nuevo,
+            usuario_id
+        ) VALUES (?, ?, ?, ?, ?, ?)";
 
-        INSERT INTO auditoria_cambios
-
-        (
-
-        tabla_afectada,
-        registro_id,
-        campo_modificado,
-        valor_anterior,
-        valor_nuevo,
-        usuario_id
-
-        )
-
-        VALUES
-
-        (
-
-        ?,
-        ?,
-        ?,
-        ?,
-        ?,
-        ?
-
-        )
-
-        ";
-
-        $stmtAudit =
-            $conn->prepare(
-                $sqlAudit
-            );
-
+        $stmtAudit = $conn->prepare($sqlAudit);
 
         $tabla = 'productos';
-
         $campo = 'Ingreso de nuevo producto';
-
         $anterior = null;
 
-
-        /*
-|-----------------------------------------------------
-| OBTENER NOMBRE DE LA CATEGORÍA
-|-----------------------------------------------------
-*/
-        $sqlCategoria = "
-SELECT nombre
-FROM categorias
-WHERE id = ?
-";
-
+        // OBTENER NOMBRE DE LA CATEGORÍA
+        $sqlCategoria = "SELECT nombre FROM categorias WHERE id = ?";
         $stmtCategoria = $conn->prepare($sqlCategoria);
-
-        $stmtCategoria->bind_param(
-            "i",
-            $categoria
-        );
-
+        $stmtCategoria->bind_param("i", $categoria);
         $stmtCategoria->execute();
-
         $resultadoCategoria = $stmtCategoria->get_result();
-
         $categoriaData = $resultadoCategoria->fetch_assoc();
-
         $nombreCategoria = $categoriaData['nombre'] ?? 'Sin categoría';
 
-
-        /*
-|-----------------------------------------------------
-| TEXTO QUE SE GUARDARÁ EN AUDITORÍA
-|-----------------------------------------------------
-*/
-        $nuevo =
-
-            'Nombre: '
-            . ucfirst($nombre)
-
-            . ' | SKU: '
-            . strtoupper($sku)
-
-            . ' | Descripción: '
-            . ucfirst($descripcion)
-
-            . ' | Precio venta: C$ '
-            . number_format($precio, 2)
-
-            . ' | Stock actual: '
-            . $stock_actual
-
-            . ' | Stock mínimo: '
-            . $stock_minimo
-
-            . ' | Stock máximo: '
-            . $stock_maximo
-
-            . ' | Categoría: '
-            . $nombreCategoria
-
-            . ' | Imagen: '
-            . $nombreImagen
-
+        // TEXTO QUE SE GUARDARÁ EN AUDITORÍA
+        $nuevo = 'Nombre: ' . ucfirst($nombre)
+            . ' | SKU: ' . strtoupper($sku)
+            . ' | Descripción: ' . ucfirst($descripcion)
+            . ' | Precio venta: C$ ' . number_format($precio, 2)
+            . ' | Stock actual: ' . $stock_actual
+            . ' | Stock mínimo: ' . $stock_minimo
+            . ' | Stock máximo: ' . $stock_maximo
+            . ' | Categoría: ' . $nombreCategoria
+            . ' | Imagen: ' . $nombreImagen
             . ' | Estado: Activo';
 
+        if (!empty($variantes)) {
+            $nuevo .= ' | Presentaciones/Variantes: ' . count($variantes) . ' agregada(s)';
+        }
 
-        $stmtAudit
-            ->bind_param(
+        $stmtAudit->bind_param(
+            "sisssi",
+            $tabla,
+            $idProducto,
+            $campo,
+            $anterior,
+            $nuevo,
+            $usuario
+        );
+        $stmtAudit->execute();
 
-                "sisssi",
-
-                $tabla,
-                $idProducto,
-                $campo,
-                $anterior,
-                $nuevo,
-                $usuario
-
-            );
-
-        $stmtAudit
-            ->execute();
-
-
+        // Confirmar transacción completa
+        $conn->commit();
 
         echo json_encode([
-
-            'estado' =>
-            'ok'
-
+            'estado' => 'ok'
         ]);
-
         exit;
+
     } catch (Exception $e) {
+        // Revertir cambios en caso de error
+        $conn->rollback();
 
         echo json_encode([
-
-            'estado' =>
-            'error',
-
-            'mensaje' =>
-            $e->getMessage()
-
+            'estado' => 'error',
+            'mensaje' => $e->getMessage()
         ]);
-
         exit;
     }
 }
 
 
 
-
-
-
-
-
 /*
-|--------------------------------------------------------------------------
-| GUARDAR EDICIÓN
-|--------------------------------------------------------------------------
+|---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| ---------------------------------------------------------------------GUARDAR EDICIÓN-----------------------------------------------------------------------------
+|-----------------------------------------------------------------------------------------------------------------------------------------------------------
 */
 
 if (
-
     $_SERVER['REQUEST_METHOD'] === 'POST'
     &&
     isset($_POST['accion'])
     &&
     $_POST['accion'] === 'guardar_edicion'
-
 ) {
+
+    // Evitar que advertencias o errores de PHP rompan el JSON de respuesta
+    error_reporting(0);
+    @ini_set('display_errors', 0);
 
     session_start();
     header('Content-Type: application/json');
 
+    // Iniciar transacción para asegurar que todo se guarde correctamente o nada
+    global $conn;
+    $conn->begin_transaction();
+
     try {
 
-        $id = intval($_POST['id']);
-        $nombre = trim($_POST['nombre']);
-        $sku = trim($_POST['sku']);
-        $precio = floatval($_POST['precio']);
-        $stock_minimo = intval($_POST['stock_minimo']);
-        $stock_maximo = intval($_POST['stock_maximo']);
-        $descripcion = trim($_POST['descripcion']);
+        $id = intval($_POST['id'] ?? 0);
+        $nombre = trim($_POST['nombre'] ?? '');
+        $sku = trim($_POST['sku'] ?? '');
+        $precio = floatval($_POST['precio'] ?? 0);
+        $stock_minimo = intval($_POST['stock_minimo'] ?? 0);
+        $stock_maximo = intval($_POST['stock_maximo'] ?? 0);
+        $descripcion = trim($_POST['descripcion'] ?? '');
+        $categoria_id = !empty($_POST['categoria_id']) ? intval($_POST['categoria_id']) : null;
         $usuario = $_SESSION['id_usuario'] ?? null;
+        
+        // Capturar y decodificar el JSON de variantes que envía el JS
+        $variantes_json = $_POST['variantes'] ?? '[]';
+        $variantes = json_decode($variantes_json, true);
+
+        if ($id <= 0) {
+            throw new Exception('ID de producto inválido.');
+        }
 
         /*
         |--------------------------------------------------------------------------
-        | VALIDAR SKU
+        | VALIDAR SKU DEL PRODUCTO PRINCIPAL
         |--------------------------------------------------------------------------
         */
 
@@ -628,7 +494,6 @@ if (
         $stmt = $conn->prepare($sql);
         $stmt->bind_param("si", $sku, $id);
         $stmt->execute();
-
         $existe = $stmt->get_result();
 
         if ($existe->num_rows > 0) {
@@ -646,7 +511,6 @@ if (
         $stmt = $conn->prepare($sql);
         $stmt->bind_param("i", $id);
         $stmt->execute();
-
         $anterior = $stmt->get_result()->fetch_assoc();
 
         if (!$anterior) {
@@ -655,28 +519,19 @@ if (
 
         /*
         |--------------------------------------------------------------------------
-        | IMAGEN
+        | IMAGEN PRINCIPAL
         |--------------------------------------------------------------------------
         */
 
         $imagen = $anterior['imagen_url'];
-        $imagenAuditoria = basename($anterior['imagen_url']); // SOLO NOMBRE
-
-        /*
-        |--------------------------------------------------------------
-        | SUBIR NUEVA IMAGEN (SOLO SI EXISTE)
-        |--------------------------------------------------------------
-        */
+        $imagenAuditoria = basename($anterior['imagen_url'] ?? '');
 
         if (
             isset($_FILES['imagen'])
             &&
             $_FILES['imagen']['error'] === UPLOAD_ERR_OK
         ) {
-
-            $directorio =
-                $_SERVER['DOCUMENT_ROOT']
-                . '/Tienda_perfumenes/uploads/productos/';
+            $directorio = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
 
             if (!is_dir($directorio)) {
                 mkdir($directorio, 0777, true);
@@ -686,32 +541,21 @@ if (
                 pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION)
             );
 
-            $nombreArchivo =
-                'producto_'
-                . time()
-                . '_'
-                . uniqid()
-                . '.'
-                . $extension;
-
+            $nombreArchivo = 'producto_' . time() . '_' . uniqid() . '.' . $extension;
             $rutaFisica = $directorio . $nombreArchivo;
             $rutaBD = 'uploads/productos/' . $nombreArchivo;
 
             if (move_uploaded_file($_FILES['imagen']['tmp_name'], $rutaFisica)) {
-
                 $imagen = $rutaBD;
-
-                // SOLO NOMBRE PARA AUDITORÍA
                 $imagenAuditoria = $nombreArchivo;
-
             } else {
-                throw new Exception('No se pudo guardar la imagen');
+                throw new Exception('No se pudo guardar la imagen principal');
             }
         }
 
         /*
         |--------------------------------------------------------------------------
-        | ACTUALIZAR PRODUCTO
+        | ACTUALIZAR PRODUCTO PRINCIPAL
         |--------------------------------------------------------------------------
         */
 
@@ -722,13 +566,13 @@ if (
                 precio_venta=?,
                 stock_minimo=?,
                 stock_maximo=?,
-                imagen_url=?
+                imagen_url=?,
+                categoria_id=?
                 WHERE id=?";
 
         $stmt = $conn->prepare($sql);
-
         $stmt->bind_param(
-            "sssdiisi",
+            "sssdiisii",
             $nombre,
             $sku,
             $descripcion,
@@ -736,10 +580,98 @@ if (
             $stock_minimo,
             $stock_maximo,
             $imagen,
+            $categoria_id,
             $id
         );
-
         $stmt->execute();
+
+        /*
+        |--------------------------------------------------------------------------
+        | PROCESAR Y GUARDAR / ACTUALIZAR VARIANTES
+        |--------------------------------------------------------------------------
+        */
+
+        $sql_var_act = "SELECT id, imagen_url FROM variantes_producto WHERE producto_id = ?";
+        $stmt_va = $conn->prepare($sql_var_act);
+        $stmt_va->bind_param("i", $id);
+        $stmt_va->execute();
+        $res_va = $stmt_va->get_result();
+        
+        $variantes_db = [];
+        while ($row = $res_va->fetch_assoc()) {
+            $variantes_db[intval($row['id'])] = $row['imagen_url'];
+        }
+
+        $ids_existentes_db = array_keys($variantes_db);
+        $ids_enviados = [];
+        $directorioVar = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
+
+        if (!empty($variantes)) {
+            foreach ($variantes as $v) {
+                $var_id = intval($v['id'] ?? 0);
+                $var_nombre = trim($v['nombre'] ?? '');
+                $var_color = !empty($v['color']) ? trim($v['color']) : null;
+                $var_medida = !empty($v['medida']) ? trim($v['medida']) : null;
+                $var_sku = !empty($v['sku']) ? trim($v['sku']) : null;
+                $var_precio = floatval($v['precio_venta'] ?? 0);
+                $var_min = intval($v['stock_minimo'] ?? 0);
+                $var_max = intval($v['stock_maximo'] ?? 0);
+                $idxImg = $v['indice_imagen'] ?? null;
+
+                if (empty($var_nombre)) continue;
+
+                // Manejo de imagen de la variante
+                $var_imagen_url = $variantes_db[$var_id] ?? null;
+
+                if ($idxImg !== null && isset($_FILES["variante_imagen_edit_{$idxImg}"]) && $_FILES["variante_imagen_edit_{$idxImg}"]["error"] === UPLOAD_ERR_OK) {
+                    if (!is_dir($directorioVar)) {
+                        mkdir($directorioVar, 0777, true);
+                    }
+
+                    $extVar = strtolower(pathinfo($_FILES["variante_imagen_edit_{$idxImg}"]['name'], PATHINFO_EXTENSION));
+                    $nombreArchivoVar = 'variante_' . time() . '_' . uniqid() . '.' . $extVar;
+                    $rutaFisicaVar = $directorioVar . $nombreArchivoVar;
+
+                    if (move_uploaded_file($_FILES["variante_imagen_edit_{$idxImg}"]['tmp_name'], $rutaFisicaVar)) {
+                        $var_imagen_url = 'uploads/productos/' . $nombreArchivoVar;
+                    }
+                }
+
+                if ($var_id > 0) {
+                    // Actualizar variante existente
+                    $ids_enviados[] = $var_id;
+                    $sql_up_v = "UPDATE variantes_producto SET 
+                                   nombre_variante = ?, 
+                                   color = ?,
+                                   medida = ?,
+                                   sku_variante = ?, 
+                                   precio_venta = ?, 
+                                   stock_minimo = ?, 
+                                   stock_maximo = ?,
+                                   imagen_url = ?
+                                   WHERE id = ? AND producto_id = ?";
+                    $stmt_up_v = $conn->prepare($sql_up_v);
+                    // 8 campos de actualización (s,s,s,s,d,i,i,s) + 2 condiciones WHERE (i,i) = "ssssdiisii"
+                    $stmt_up_v->bind_param("ssssdiisii", $var_nombre, $var_color, $var_medida, $var_sku, $var_precio, $var_min, $var_max, $var_imagen_url, $var_id, $id);
+                    $stmt_up_v->execute();
+                } else {
+                    // Insertar nueva variante (9 parámetros: i,s,s,s,s,d,i,i,s)
+                    $sql_in_v = "INSERT INTO variantes_producto (producto_id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, stock_minimo, stock_maximo, imagen_url, activo) 
+                                   VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1)";
+                    $stmt_in_v = $conn->prepare($sql_in_v);
+                    $stmt_in_v->bind_param("issssdiis", $id, $var_nombre, $var_color, $var_medida, $var_sku, $var_precio, $var_min, $var_max, $var_imagen_url);
+                    $stmt_in_v->execute();
+                    $ids_enviados[] = $conn->insert_id;
+                }
+            }
+        }
+
+        // Eliminar variantes que el usuario quitó de la interfaz
+        $ids_a_eliminar = array_diff($ids_existentes_db, $ids_enviados);
+        if (!empty($ids_a_eliminar)) {
+            $ids_str = implode(',', array_map('intval', $ids_a_eliminar));
+            $conn->query("DELETE FROM variantes_producto WHERE id IN ($ids_str) AND producto_id = $id");
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -748,19 +680,13 @@ if (
         */
 
         $nuevos = [
-
             'Nombre' => trim($nombre),
             'Sku' => trim($sku),
             'Descripcion' => trim($descripcion),
-
-            'Precio_Venta' =>
-                number_format((float)$precio, 2, '.', ''),
-
+            'Precio_Venta' => number_format((float)$precio, 2, '.', ''),
             'Stock_Minimo' => (int)$stock_minimo,
             'Stock_Maximo' => (int)$stock_maximo,
-
             'Imagen_Url' => $imagenAuditoria
-
         ];
 
         $campos = [];
@@ -768,10 +694,8 @@ if (
         $nuevosValores = [];
 
         foreach ($nuevos as $campo => $nuevo) {
-
             $viejo = $anterior[strtolower($campo)] ?? '';
 
-            // normalización
             if ($campo === 'Precio_Venta') {
                 $viejo = number_format((float)$viejo, 2, '.', '');
             }
@@ -782,31 +706,14 @@ if (
 
             $viejo = trim((string)$viejo);
 
-            // evitar falso cambio de imagen
-            if ($campo === 'Imagen_Url' && $imagenAuditoria === basename($anterior['imagen_url'])) {
-                // no forzar cambio
-            }
-
             if ($viejo != $nuevo) {
-
                 $campos[] = $campo;
-
-                $anteriores[] = ($campo === 'Imagen_Url')
-                    ? basename($anterior['imagen_url'])
-                    : $viejo;
-
+                $anteriores[] = ($campo === 'Imagen_Url') ? basename($anterior['imagen_url'] ?? '') : $viejo;
                 $nuevosValores[] = $nuevo;
             }
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | INSERTAR AUDITORÍA
-        |--------------------------------------------------------------------------
-        */
-
         if (!empty($campos)) {
-
             $sql = "INSERT INTO auditoria_cambios
             (
                 tabla_afectada,
@@ -819,9 +726,7 @@ if (
             VALUES (?, ?, ?, ?, ?, ?)";
 
             $stmt = $conn->prepare($sql);
-
             $tabla = 'productos';
-
             $camposTexto = implode(' | ', $campos);
             $anteriorTexto = implode(' | ', $anteriores);
             $nuevoTexto = implode(' | ', $nuevosValores);
@@ -839,11 +744,8 @@ if (
             $stmt->execute();
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | RESPUESTA
-        |--------------------------------------------------------------------------
-        */
+        // Confirmar transacción exitosa
+        $conn->commit();
 
         echo json_encode([
             'estado' => 'ok'
@@ -852,6 +754,8 @@ if (
         exit;
 
     } catch (Exception $e) {
+        // Revertir cambios si ocurre algún error
+        $conn->rollback();
 
         echo json_encode([
             'estado' => 'error',
@@ -862,11 +766,8 @@ if (
     }
 }
 
-/*
-|--------------------------------------------------------------------------
-| FIN DE GUARDAR EDICIÓN
-|--------------------------------------------------------------------------
-*/
+
+
 
 
 /*

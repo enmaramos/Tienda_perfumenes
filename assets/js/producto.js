@@ -144,266 +144,384 @@ function cambiarEstadoProducto(id, nombre, stock, estadoNuevo) {
 
 
 
+
 /////////////////////////////////////////////////////////
-//////////////  Scripts para modal de edición ///////////
+//////////////   Scripts para modal de edición ///////////
 /////////////////////////////////////////////////////////
 
-
-
+let variantesEditables = []; // Arreglo para almacenar tanto las variantes existentes como las nuevas
 
 async function abrirModalEditar(id) {
-
     try {
+        const respuesta = await fetch(
+            `../../controllers/productos.php?accion=obtener_producto&id=${id}`
+        );
 
-        const respuesta =
-            await fetch(
-                `../../controllers/productos.php?accion=obtener_producto&id=${id}`
-            );
-
-        const producto =
-            await respuesta.json();
-
-        console.log(producto);
-
+        const producto = await respuesta.json();
 
         /*
         ---------------------------------
         GUARDAR ID DEL PRODUCTO
         ---------------------------------
         */
-
-        document.getElementById('edit_id').value =
-            producto.id;
-
+        document.getElementById('edit_id').value = producto.id;
 
         /*
         ---------------------------------
-        LLENAR CAMPOS
+        LLENAR CAMPOS PRINCIPALES
         ---------------------------------
         */
+        document.getElementById('edit_nombre').value = producto.nombre ?? '';
+        document.getElementById('edit_sku').value = producto.sku ?? '';
+        document.getElementById('edit_precio').value = producto.precio_venta ?? '';
+        document.getElementById('edit_stock_minimo').value = producto.stock_minimo ?? '';
+        document.getElementById('edit_stock_maximo').value = producto.stock_maximo ?? '';
+        document.getElementById('edit_descripcion').value = producto.descripcion ?? '';
 
-        document.getElementById('edit_nombre').value =
-            producto.nombre ?? '';
-
-        document.getElementById('edit_sku').value =
-            producto.sku ?? '';
-
-        document.getElementById('edit_precio').value =
-            producto.precio_venta ?? '';
-
-        document.getElementById('edit_stock_minimo').value =
-            producto.stock_minimo ?? '';
-
-        document.getElementById('edit_stock_maximo').value =
-            producto.stock_maximo ?? '';
-
-        document.getElementById('edit_descripcion').value =
-            producto.descripcion ?? '';
-
+        if (document.getElementById('edit_categoria')) {
+            document.getElementById('edit_categoria').value = producto.categoria_id ?? '';
+        }
 
         /*
         ---------------------------------
-        IMAGEN
+        IMAGEN PRINCIPAL
         ---------------------------------
         */
-
         if (document.getElementById('edit_imagen')) {
-
             document.getElementById('edit_imagen').src =
                 producto.imagen_url ?
                     '../../' + producto.imagen_url :
                     'https://via.placeholder.com/400';
-
         }
 
+        if (document.getElementById('edit_input_imagen')) {
+            document.getElementById('edit_input_imagen').value = '';
+        }
+
+        /*
+        ---------------------------------
+        CARGAR Y VALIDAR VARIANTES
+        ---------------------------------
+        */
+        await cargarVariantesEdicion(producto.id);
 
         /*
         ---------------------------------
         ABRIR MODAL
         ---------------------------------
         */
-
-        const modal =
-            document.getElementById('modalEditar');
-
-        modal.classList.remove('hidden');
-
-        modal.classList.add('flex');
+        const modal = document.getElementById('modalEditar');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
     } catch (error) {
-
         console.error(error);
-
         Swal.fire({
             icon: 'error',
             title: 'Error',
             text: 'No se pudo cargar el producto'
         });
+    }
+}
 
+
+/*
+--------------------------------------------------
+CARGAR Y RENDERIZAR VARIANTES EN EDICIÓN
+--------------------------------------------------
+*/
+async function cargarVariantesEdicion(productoId) {
+    let btnAccion = document.getElementById('btn-accion-variante');
+    if (btnAccion) {
+        btnAccion.style.display = 'flex';
+        btnAccion.setAttribute('onclick', 'abrirSubModalVarianteEdit()');
     }
 
+    try {
+        const response = await fetch(`../../controllers/productos.php?accion=obtener_variantes&producto_id=${productoId}`);
+        const variantes = await response.json();
+
+        variantesEditables = []; // Reiniciar arreglo
+
+        if (variantes && variantes.length > 0) {
+            variantes.forEach(v => {
+                variantesEditables.push({
+                    id: v.id, // ID real en base de datos
+                    nombre: v.nombre_variante,
+                    color: v.color || '',
+                    medida: v.medida || '',
+                    sku: v.sku_variante || '',
+                    precio_venta: v.precio_venta || 0,
+                    stock_minimo: v.stock_minimo || 5,
+                    stock_maximo: v.stock_maximo || 50,
+                    imagen_url: v.imagen_url || null,
+                    imagen_file: null, // Para nuevas imágenes si se suben
+                    es_nueva: false
+                });
+            });
+        }
+        renderizarListaVariantesEdit();
+    } catch (error) {
+        console.error('Error al cargar variantes:', error);
+        let contenedor = document.getElementById('contenedor-variantes-edit');
+        if (contenedor) {
+            contenedor.innerHTML = '<span class="text-red-500 font-medium text-xs p-2">Error al cargar las variantes.</span>';
+        }
+    }
 }
 
+function renderizarListaVariantesEdit() {
+    const contenedor = document.getElementById('contenedor-variantes-edit');
+    if (!contenedor) return;
 
+    if (variantesEditables.length === 0) {
+        contenedor.innerHTML = '<span class="text-zinc-400 italic text-[11px]">Sin presentaciones adicionales. Haga clic en "Añadir variante" para crear una.</span>';
+        return;
+    }
 
-/*
----------------------------------
-CERRAR MODAL
----------------------------------
-*/
-
-function closeModal() {
-
-    document.getElementById('modalEditar')
-        .classList.add('hidden');
-
-    document.getElementById('modalEditar')
-        .classList.remove('flex');
-
-}
-
-
-
-/*
----------------------------------
-CLICK FUERA
----------------------------------
-*/
-
-document.getElementById('modalEditar')
-    .addEventListener('click', function (e) {
-
-        // solo cerrar si clickeas el fondo directo
-        if (e.target === this) {
-            closeModal();
+    contenedor.innerHTML = '';
+    variantesEditables.forEach((v, index) => {
+        let previewImg = 'https://via.placeholder.com/200';
+        if (v.imagen_file) {
+            previewImg = URL.createObjectURL(v.imagen_file);
+        } else if (v.imagen_url) {
+            previewImg = `../../${v.imagen_url}`;
         }
 
+        contenedor.innerHTML += `
+            <div class="bg-white border border-rose-200/90 p-4 rounded-2xl shadow-xs variante-item space-y-3 relative group transition-all hover:border-rose-300">
+                <div class="flex items-center justify-between gap-2 border-b border-rose-100 pb-2">
+                    <div class="flex items-center gap-2.5 w-full">
+                        <label class="relative group/img cursor-pointer shrink-0" title="Cambiar imagen de la variante">
+                            <input type="file" accept="image/*" class="hidden" onchange="cambiarImagenVarianteEdit(this, ${index})">
+                            <img src="${previewImg}" class="w-10 h-10 rounded-xl object-cover border border-rose-200 shadow-2xs group-hover/img:opacity-75 transition-opacity">
+                            <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover/img:opacity-100 bg-black/40 rounded-xl text-white text-[9px]">
+                                <i class="ph-bold ph-camera"></i>
+                            </div>
+                        </label>
+                        <input type="text" value="${v.nombre}" onchange="actualizarCampoVar(${index}, 'nombre', this.value)" placeholder="Presentación (Ej: 50 ml)" class="w-full px-3 py-1.5 bg-rose-50/50 border border-rose-200 rounded-xl text-sm font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <button type="button" onclick="eliminarVarianteEdit(${index})" class="w-9 h-9 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Eliminar variante">
+                        <i class="ph-bold ph-trash text-sm"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                    <div>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Color (Opc.)</label>
+                        <input type="text" value="${v.color || ''}" onchange="actualizarCampoVar(${index}, 'color', this.value)" placeholder="Ej: Rojo" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Medida</label>
+                        <input type="text" value="${v.medida || ''}" onchange="actualizarCampoVar(${index}, 'medida', this.value)" placeholder="Ej: 50ml" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">SKU Variante</label>
+                        <input type="text" value="${v.sku}" onchange="actualizarCampoVar(${index}, 'sku', this.value)" placeholder="SKU único" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio ($)</label>
+                        <input type="number" step="0.01" value="${v.precio_venta}" onchange="actualizarCampoVar(${index}, 'precio_venta', this.value)" placeholder="0.00" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Mínimo</label>
+                        <input type="number" value="${v.stock_minimo}" onchange="actualizarCampoVar(${index}, 'stock_minimo', this.value)" placeholder="0" class="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-center text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Máximo</label>
+                        <input type="number" value="${v.stock_maximo}" onchange="actualizarCampoVar(${index}, 'stock_maximo', this.value)" placeholder="0" class="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs font-bold text-center text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+}
+
+function actualizarCampoVar(index, campo, valor) {
+    variantesEditables[index][campo] = valor.trim();
+}
+
+function cambiarImagenVarianteEdit(input, index) {
+    if (input.files && input.files[0]) {
+        variantesEditables[index].imagen_file = input.files[0];
+        renderizarListaVariantesEdit();
+    }
+}
+
+function eliminarVarianteEdit(index) {
+    variantesEditables.splice(index, 1);
+    renderizarListaVariantesEdit();
+}
+
+
+/*
+--------------------------------------------------
+CONTROL DEL SUB-MODAL FLOTANTE EXCLUSIVO DE EDICIÓN
+--------------------------------------------------
+*/
+function abrirSubModalVarianteEdit() {
+    if (document.getElementById('edit_sub_var_nombre')) document.getElementById('edit_sub_var_nombre').value = '';
+    if (document.getElementById('edit_sub_var_color')) document.getElementById('edit_sub_var_color').value = '';
+    if (document.getElementById('edit_sub_var_medida')) document.getElementById('edit_sub_var_medida').value = '';
+    if (document.getElementById('edit_sub_var_sku')) document.getElementById('edit_sub_var_sku').value = '';
+    if (document.getElementById('edit_sub_var_pventa')) document.getElementById('edit_sub_var_pventa').value = '';
+    if (document.getElementById('edit_sub_var_min')) document.getElementById('edit_sub_var_min').value = '5';
+    if (document.getElementById('edit_sub_var_max')) document.getElementById('edit_sub_var_max').value = '50';
+    if (document.getElementById('edit_sub_var_input_imagen')) document.getElementById('edit_sub_var_input_imagen').value = '';
+    if (document.getElementById('edit_sub_var_imagen')) document.getElementById('edit_sub_var_imagen').src = 'https://via.placeholder.com/200';
+
+    const subModal = document.getElementById('modalAgregarVarianteEdit');
+    if (subModal) {
+        subModal.classList.remove('hidden');
+        subModal.classList.add('flex');
+    }
+}
+
+function cerrarSubModalVarianteEdit() {
+    const subModal = document.getElementById('modalAgregarVarianteEdit');
+    if (subModal) {
+        subModal.classList.add('hidden');
+        subModal.classList.remove('flex');
+    }
+}
+
+function guardarVarianteTemporalEdit() {
+    const nombre = document.getElementById('edit_sub_var_nombre')?.value.trim() || '';
+    const color = document.getElementById('edit_sub_var_color')?.value.trim() || '';
+    const medida = document.getElementById('edit_sub_var_medida')?.value.trim() || '';
+    const sku = document.getElementById('edit_sub_var_sku')?.value.trim() || '';
+    const pventa = document.getElementById('edit_sub_var_pventa')?.value || '';
+    const min = document.getElementById('edit_sub_var_min')?.value || '';
+    const max = document.getElementById('edit_sub_var_max')?.value || '';
+    const imagenFile = document.getElementById('edit_sub_var_input_imagen')?.files[0] || null;
+
+    if (!nombre || !medida || !sku || !pventa || !min || !max) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Campos incompletos',
+            text: 'Debe llenar todos los campos obligatorios de la variante. El color y la imagen son opcionales.'
+        });
+        return;
+    }
+
+    // Agregar la nueva variante al arreglo global de edición y renderizar de inmediato
+    variantesEditables.push({
+        id: null, // ID nulo indica que es una variante nueva
+        nombre: nombre,
+        color: color,
+        medida: medida,
+        sku: sku,
+        precio_venta: pventa,
+        stock_minimo: min,
+        stock_maximo: max,
+        imagen_url: null,
+        imagen_file: imagenFile,
+        es_nueva: true
     });
 
+    renderizarListaVariantesEdit();
+    cerrarSubModalVarianteEdit();
+}
 
 
+/*
+---------------------------------
+CERRAR MODAL PRINCIPAL EDITAR
+---------------------------------
+*/
+function closeModal() {
+    const modal = document.getElementById('modalEditar');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
 
 
+/*
+---------------------------------
+GUARDAR CAMBIOS (PRINCIPAL + VARIANTES)
+---------------------------------
+*/
 async function saveChanges() {
-
-    const confirmar =
-        await Swal.fire({
-            title: '¿Guardar cambios?',
-            text: 'Se actualizará la información del producto.',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Guardar',
-            cancelButtonText: 'Cancelar'
-        });
+    const confirmar = await Swal.fire({
+        title: '¿Guardar cambios?',
+        text: 'Se actualizará la información del producto y sus presentaciones.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Guardar',
+        cancelButtonText: 'Cancelar'
+    });
 
     if (!confirmar.isConfirmed) return;
 
+    const formData = new FormData();
 
-    /*
-    -------------------------
-    FORM DATA
-    -------------------------
-    */
+    formData.append('accion', 'guardar_edicion');
+    formData.append('id', document.getElementById('edit_id').value);
+    formData.append('nombre', document.getElementById('edit_nombre').value);
+    formData.append('sku', document.getElementById('edit_sku').value);
+    formData.append('precio', document.getElementById('edit_precio').value);
+    formData.append('stock_minimo', document.getElementById('edit_stock_minimo').value);
+    formData.append('stock_maximo', document.getElementById('edit_stock_maximo').value);
+    formData.append('descripcion', document.getElementById('edit_descripcion').value);
 
-    const formData =
-        new FormData();
-
-    formData.append(
-        'accion',
-        'guardar_edicion'
-    );
-
-    formData.append(
-        'id',
-        document.getElementById('edit_id').value
-    );
-
-    formData.append(
-        'nombre',
-        document.getElementById('edit_nombre').value
-    );
-
-    formData.append(
-        'sku',
-        document.getElementById('edit_sku').value
-    );
-
-    formData.append(
-        'precio',
-        document.getElementById('edit_precio').value
-    );
-
-    formData.append(
-        'stock_minimo',
-        document.getElementById('edit_stock_minimo').value
-    );
-
-    formData.append(
-        'stock_maximo',
-        document.getElementById('edit_stock_maximo').value
-    );
-
-    formData.append(
-        'descripcion',
-        document.getElementById('edit_descripcion').value
-    );
-
-
-    /*
-    -------------------------
-    IMAGEN
-    -------------------------
-    */
-
-    const imagen =
-        document.getElementById('edit_input_imagen')
-            .files[0];
-
-    if (imagen) {
-
-        formData.append(
-            'imagen',
-            imagen
-        );
-
+    if (document.getElementById('edit_categoria')) {
+        formData.append('categoria_id', document.getElementById('edit_categoria').value);
     }
 
+    // Mapear y enviar las variantes actuales del arreglo de control de edición
+    let variantesMetadatos = variantesEditables.map((v, index) => {
+        return {
+            id: v.id || null,
+            nombre: v.nombre,
+            color: v.color,
+            medida: v.medida,
+            sku: v.sku,
+            precio_venta: v.precio_venta,
+            stock_minimo: v.stock_minimo,
+            stock_maximo: v.stock_maximo,
+            tiene_imagen: v.imagen_file ? true : false,
+            indice_imagen: index
+        };
+    });
+
+    formData.append('variantes', JSON.stringify(variantesMetadatos));
+
+    // Adjuntar los archivos de imagen modificados o nuevos de las variantes
+    variantesEditables.forEach((v, index) => {
+        if (v.imagen_file) {
+            formData.append(`variante_imagen_edit_${index}`, v.imagen_file);
+        }
+    });
+
+    const imagenPrincipal = document.getElementById('edit_input_imagen').files[0];
+    if (imagenPrincipal) {
+        formData.append('imagen', imagenPrincipal);
+    }
 
     try {
-
-        const respuesta =
-            await fetch(
-                '../../controllers/productos.php', {
+        const respuesta = await fetch(
+            '../../controllers/productos.php', {
                 method: 'POST',
                 body: formData
             }
-            );
+        );
 
-        const data =
-            await respuesta.json();
-
-
-        /*
-        -------------------------
-        RESPUESTAS
-        -------------------------
-        */
+        const data = await respuesta.json();
 
         if (data.estado === 'sku_duplicado') {
-
             Swal.fire({
                 icon: 'warning',
                 title: 'SKU duplicado',
-                text: 'Ese código ya pertenece a otro producto.'
+                text: 'Ese código ya pertenece a otro producto o variante.'
             });
-
             return;
-
         }
 
-
         if (data.estado === 'ok') {
-
             Swal.fire({
                 icon: 'success',
                 title: 'Guardado',
@@ -411,34 +529,52 @@ async function saveChanges() {
                 timer: 1800,
                 showConfirmButton: false
             }).then(() => {
-
                 location.reload();
-
             });
-
         } else {
-
             Swal.fire({
                 icon: 'error',
                 title: 'Error',
-                text: data.mensaje
+                text: data.mensaje || 'No se pudo completar la acción'
             });
-
         }
 
     } catch (error) {
-
         console.log(error);
-
         Swal.fire({
             icon: 'error',
             title: 'Error',
             text: 'No se pudo guardar'
         });
-
     }
-
 }
+
+// Previsualización de imagen principal en edición
+const inputImgEdit = document.getElementById('edit_input_imagen');
+if (inputImgEdit) {
+    inputImgEdit.addEventListener('change', function () {
+        if (this.files[0]) {
+            document.getElementById('edit_imagen').src = URL.createObjectURL(this.files[0]);
+        }
+    });
+}
+
+// Previsualización de imagen en el sub-modal de variantes de edición de forma segura
+document.addEventListener('DOMContentLoaded', () => {
+    const inputSubImgEdit = document.getElementById('edit_sub_var_input_imagen');
+    if (inputSubImgEdit) {
+        inputSubImgEdit.addEventListener('change', function () {
+            if (this.files[0]) {
+                const imgPreview = document.getElementById('edit_sub_var_imagen');
+                if (imgPreview) {
+                    imgPreview.src = URL.createObjectURL(this.files[0]);
+                }
+            }
+        });
+    }
+});
+
+
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 //////////// Script para validar y mostrar preview de la imagen al editar un producto/////////
@@ -495,755 +631,390 @@ document
 
 
 
+
 ///////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////// Scripts para modal de agregar producto ////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////
 
-
-
-/*
-    ---------------------------------
-    ABRIR MODAL
-    ---------------------------------
-    */
+// Arreglo temporal para almacenar las variantes creadas antes de guardar el producto principal
+let variantesAgregadas = [];
 
 function abrirModalAgregar() {
-
-    const modal =
-
-        document.getElementById(
-            'modalAgregar'
-        );
-
-    modal.classList.remove(
-        'hidden'
-    );
-
-    modal.classList.add(
-        'flex'
-    );
-
+    const modal = document.getElementById('modalAgregar');
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
 }
-
-
-/*
----------------------------------
-CERRAR MODAL
----------------------------------
-*/
 
 function closeModalAgregar() {
+    const modal = document.getElementById('modalAgregar');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
 
-    const modal =
-
-        document.getElementById(
-            'modalAgregar'
-        );
-
-    modal.classList.add(
-        'hidden'
-    );
-
-    modal.classList.remove(
-        'flex'
-    );
-
-
-    /*
-    LIMPIAR CAMPOS
-    */
-
-    document.getElementById(
-        'add_nombre'
-    ).value = '';
-
-    document.getElementById(
-        'add_sku'
-    ).value = '';
-
-    document.getElementById(
-        'add_precio'
-    ).value = '';
-
-    document.getElementById(
-        'add_stock_minimo'
-    ).value = '';
-
-    document.getElementById(
-        'add_stock_maximo'
-    ).value = '';
-
-    document.getElementById(
-        'add_descripcion'
-    ).value = '';
-
-    document.getElementById(
-        'add_categoria'
-    ).value = '';
-
-    document.getElementById(
-        'add_input_imagen'
-    ).value = '';
-
-    document.getElementById(
-        'add_imagen'
-    ).src =
-        'https://via.placeholder.com/400';
-
+    /* LIMPIAR CAMPOS PRINCIPALES */
+    if (document.getElementById('add_nombre')) document.getElementById('add_nombre').value = '';
+    if (document.getElementById('add_sku')) document.getElementById('add_sku').value = '';
+    if (document.getElementById('add_precio')) document.getElementById('add_precio').value = '';
+    if (document.getElementById('add_stock_minimo')) document.getElementById('add_stock_minimo').value = '';
+    if (document.getElementById('add_stock_maximo')) document.getElementById('add_stock_maximo').value = '';
+    if (document.getElementById('add_descripcion')) document.getElementById('add_descripcion').value = '';
+    if (document.getElementById('add_categoria')) document.getElementById('add_categoria').value = '';
+    if (document.getElementById('add_input_imagen')) document.getElementById('add_input_imagen').value = '';
+    if (document.getElementById('add_imagen')) document.getElementById('add_imagen').src = 'https://via.placeholder.com/400';
+    
+    // Limpiar variantes temporales
+    variantesAgregadas = [];
+    renderizarListaVariantesTemp();
 }
 
-
 /*
 ---------------------------------
-CLICK FUERA
+CONTROL DEL SUB-MODAL DE VARIANTES
 ---------------------------------
 */
 
-document
-    .getElementById(
-        'modalAgregar'
-    )
-    .addEventListener(
-        'click',
+function abrirSubModalVariante() {
+    // Limpiar inputs del sub-modal al abrir
+    if (document.getElementById('sub_var_nombre')) document.getElementById('sub_var_nombre').value = '';
+    if (document.getElementById('sub_var_color')) document.getElementById('sub_var_color').value = '';
+    if (document.getElementById('sub_var_medida')) document.getElementById('sub_var_medida').value = '';
+    if (document.getElementById('sub_var_sku')) document.getElementById('sub_var_sku').value = '';
+    if (document.getElementById('sub_var_pventa')) document.getElementById('sub_var_pventa').value = '';
+    if (document.getElementById('sub_var_min')) document.getElementById('sub_var_min').value = '5';
+    if (document.getElementById('sub_var_max')) document.getElementById('sub_var_max').value = '50';
+    if (document.getElementById('sub_var_input_imagen')) document.getElementById('sub_var_input_imagen').value = '';
+    if (document.getElementById('sub_var_imagen')) document.getElementById('sub_var_imagen').src = 'https://via.placeholder.com/200';
 
-        function (e) {
+    const subModal = document.getElementById('modalAgregarVariante');
+    if (subModal) {
+        subModal.classList.remove('hidden');
+        subModal.classList.add('flex');
+    }
+}
 
-            if (
+function cerrarSubModalVariante() {
+    const subModal = document.getElementById('modalAgregarVariante');
+    if (subModal) {
+        subModal.classList.add('hidden');
+        subModal.classList.remove('flex');
+    }
+}
 
-                e.target.id ===
-                'modalAgregar'
+function guardarVarianteTemporal() {
+    const nombre = document.getElementById('sub_var_nombre')?.value.trim() || '';
+    const color = document.getElementById('sub_var_color')?.value.trim() || '';
+    const medida = document.getElementById('sub_var_medida')?.value.trim() || '';
+    const sku = document.getElementById('sub_var_sku')?.value.trim() || '';
+    const pventa = document.getElementById('sub_var_pventa')?.value || '';
+    const min = document.getElementById('sub_var_min')?.value || '';
+    const max = document.getElementById('sub_var_max')?.value || '';
+    const imagenFile = document.getElementById('sub_var_input_imagen')?.files[0] || null;
 
-            ) {
+    // VALIDACIÓN: Todos obligatorios EXCEPTO el color y la imagen.
+    if (!nombre || !medida || !sku || !pventa || !min || !max) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Campos incompletos en la variante',
+            text: 'Debe llenar todos los campos obligatorios de la variante. El color y la imagen son opcionales.'
+        });
+        return;
+    }
 
-                closeModalAgregar();
+    // Guardar en el arreglo temporal (stock_actual nace en 0)
+    variantesAgregadas.push({
+        nombre: nombre,
+        color: color,
+        medida: medida,
+        sku: sku,
+        precio_venta: pventa,
+        stock_actual: 0, // Nace en 0, se incrementa mediante compras
+        stock_minimo: min,
+        stock_maximo: max,
+        imagen: imagenFile
+    });
 
-            }
+    renderizarListaVariantesTemp();
+    cerrarSubModalVariante();
+}
 
-        }
+function eliminarVarianteTemporal(index) {
+    variantesAgregadas.splice(index, 1);
+    renderizarListaVariantesTemp();
+}
 
-    );
+function renderizarListaVariantesTemp() {
+    const contenedor = document.getElementById('contenedor-variantes-add');
+    if (!contenedor) return;
 
+    if (variantesAgregadas.length === 0) {
+        contenedor.innerHTML = '<span class="text-zinc-400 italic text-[11px]">Sin variantes adicionales (Opcional).</span>';
+        return;
+    }
+
+    contenedor.innerHTML = '';
+    variantesAgregadas.forEach((v, index) => {
+        let previewImg = v.imagen ? URL.createObjectURL(v.imagen) : 'https://via.placeholder.com/200';
+        contenedor.innerHTML += `
+            <div class="flex items-center justify-between bg-white border border-rose-200 p-2.5 rounded-xl shadow-2xs gap-3">
+                <div class="flex items-center gap-2.5">
+                    <img src="${previewImg}" class="w-10 h-10 rounded-lg object-cover border border-rose-100">
+                    <div>
+                        <span class="font-bold text-noir text-xs block">${v.nombre} <span class="text-[10px] font-normal text-zinc-500">(${v.medida || 'N/D'})</span></span>
+                        <span class="text-[10px] text-rose-700 font-medium">SKU: ${v.sku || 'N/D'} &bull; Venta: $${v.precio_venta} &bull; Stock: ${v.stock_actual}</span>
+                    </div>
+                </div>
+                <button type="button" onclick="eliminarVarianteTemporal(${index})" class="w-7 h-7 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Eliminar">
+                    <i class="ph-bold ph-trash text-xs"></i>
+                </button>
+            </div>
+        `;
+    });
+}
 
 /*
 ---------------------------------
-PREVISUALIZAR IMAGEN
+PREVISUALIZAR IMÁGENES
 ---------------------------------
 */
 
-document
-    .getElementById(
-        'add_input_imagen'
-    )
-    .addEventListener(
-
-        'change',
-
-        function () {
-
-            if (
-
-                this.files[0]
-
-            ) {
-
-                document
-                    .getElementById(
-                        'add_imagen'
-                    )
-                    .src =
-
-                    URL.createObjectURL(
-                        this.files[0]
-                    );
-
+const inputImagenAdd = document.getElementById('add_input_imagen');
+if (inputImagenAdd) {
+    inputImagenAdd.addEventListener('change', function () {
+        if (this.files[0]) {
+            const imgElement = document.getElementById('add_imagen');
+            if (imgElement) {
+                imgElement.src = URL.createObjectURL(this.files[0]);
             }
-
         }
+    });
+}
 
-    );
-
-
+const inputSubImagenAdd = document.getElementById('sub_var_input_imagen');
+if (inputSubImagenAdd) {
+    inputSubImagenAdd.addEventListener('change', function () {
+        if (this.files[0]) {
+            const imgSubElement = document.getElementById('sub_var_imagen');
+            if (imgSubElement) {
+                imgSubElement.src = URL.createObjectURL(this.files[0]);
+            }
+        }
+    });
+}
 
 /*
-    ---------------------------------
-    GUARDAR PRODUCTO
-    ---------------------------------
-    */
+---------------------------------
+GUARDAR PRODUCTO (CON LAS VARIANTES E IMÁGENES)
+---------------------------------
+*/
 
 async function saveProducto() {
+    const nombre = document.getElementById('add_nombre')?.value.trim() || '';
+    const sku = document.getElementById('add_sku')?.value.trim() || '';
+    const precio = document.getElementById('add_precio')?.value || '';
+    const categoria = document.getElementById('add_categoria')?.value || '';
+    const stockMin = document.getElementById('add_stock_minimo')?.value || '';
+    const stockMax = document.getElementById('add_stock_maximo')?.value || '';
 
-    const nombre =
-        document
-            .getElementById(
-                'add_nombre'
-            )
-            .value
-            .trim();
-
-    const sku =
-        document
-            .getElementById(
-                'add_sku'
-            )
-            .value
-            .trim();
-
-    const precio =
-        document
-            .getElementById(
-                'add_precio'
-            )
-            .value;
-
-    const categoria =
-        document
-            .getElementById(
-                'add_categoria'
-            )
-            .value;
-
-
-    /*
-    VALIDACIONES
-    */
-
-    if (
-
-        nombre === '' ||
-        sku === '' ||
-        precio === '' ||
-        categoria === ''
-
-    ) {
-
+    if (nombre === '' || sku === '' || precio === '' || categoria === '' || stockMin === '' || stockMax === '') {
         Swal.fire({
-
             icon: 'warning',
-
-            title: 'Campos incompletos',
-
-            text: 'Complete los campos obligatorios'
-
+            title: 'Campos principales incompletos',
+            text: 'Debe completar todos los campos obligatorios del producto base. Las variantes son opcionales.'
         });
-
         return;
-
     }
 
+    const confirmar = await Swal.fire({
+        title: '¿Guardar producto?',
+        text: 'Se agregará al inventario con sus respectivas presentaciones e imágenes.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Guardar',
+        cancelButtonText: 'Cancelar'
+    });
 
-    const confirmar =
-        await Swal.fire({
+    if (!confirmar.isConfirmed) return;
 
-            title: '¿Guardar producto?',
+    const formData = new FormData();
+    formData.append('accion', 'guardar_producto');
+    formData.append('nombre', nombre);
+    formData.append('sku', sku);
+    formData.append('precio', precio);
+    formData.append('categoria', categoria);
+    formData.append('stock_minimo', stockMin);
+    formData.append('stock_maximo', stockMax);
+    formData.append('descripcion', document.getElementById('add_descripcion')?.value || '');
 
-            text: 'Se agregará al inventario.',
+    let variantesMetadatos = variantesAgregadas.map((v, idx) => {
+        return {
+            nombre: v.nombre,
+            color: v.color,
+            medida: v.medida,
+            sku: v.sku,
+            precio_venta: v.precio_venta,
+            stock_actual: v.stock_actual,
+            stock_minimo: v.stock_minimo,
+            stock_maximo: v.stock_maximo,
+            tiene_imagen: v.imagen ? true : false,
+            index_imagen: idx
+        };
+    });
 
-            icon: 'question',
+    formData.append('variantes', JSON.stringify(variantesMetadatos));
 
-            showCancelButton: true,
+    variantesAgregadas.forEach((v, idx) => {
+        if (v.imagen) {
+            formData.append(`variante_imagen_${idx}`, v.imagen);
+        }
+    });
 
-            confirmButtonText: 'Guardar',
-
-            cancelButtonText: 'Cancelar'
-
-        });
-
-
-    if (
-
-        !confirmar.isConfirmed
-
-    ) {
-
-        return;
-
+    const imagenInput = document.getElementById('add_input_imagen');
+    if (imagenInput && imagenInput.files[0]) {
+        formData.append('imagen', imagenInput.files[0]);
     }
-
-
-    /*
-    CREAR FORM DATA
-    */
-
-    const formData =
-        new FormData();
-
-
-    formData.append(
-        'accion',
-        'guardar_producto'
-    );
-
-
-    formData.append(
-        'nombre',
-        nombre
-    );
-
-
-    formData.append(
-        'sku',
-
-        document
-            .getElementById(
-                'add_sku'
-            )
-            .value
-    );
-
-
-    formData.append(
-        'precio',
-
-        document
-            .getElementById(
-                'add_precio'
-            )
-            .value
-    );
-
-
-    formData.append(
-        'categoria',
-
-        document
-            .getElementById(
-                'add_categoria'
-            )
-            .value
-    );
-
-
-    formData.append(
-        'stock_minimo',
-
-        document
-            .getElementById(
-                'add_stock_minimo'
-            )
-            .value
-    );
-
-
-    formData.append(
-        'stock_maximo',
-
-        document
-            .getElementById(
-                'add_stock_maximo'
-            )
-            .value
-    );
-
-
-    formData.append(
-        'descripcion',
-
-        document
-            .getElementById(
-                'add_descripcion'
-            )
-            .value
-    );
-
-
-    const imagen =
-        document
-            .getElementById(
-                'add_input_imagen'
-            )
-            .files[0];
-
-
-    if (
-
-        imagen
-
-    ) {
-
-        formData.append(
-            'imagen',
-            imagen
-        );
-
-    }
-
 
     try {
+        const respuesta = await fetch('../../controllers/productos.php', {
+            method: 'POST',
+            body: formData
+        });
 
-        const respuesta =
-            await fetch(
+        const data = await respuesta.json();
 
-                '../../controllers/productos.php',
-
-                {
-
-                    method: 'POST',
-
-                    body: formData
-
-                }
-
-            );
-
-
-        const data =
-            await respuesta.json();
-
-
-
-        if (
-
-            data.estado ===
-            'sku_duplicado'
-
-        ) {
-
+        if (data.estado === 'sku_duplicado') {
             Swal.fire({
-
                 icon: 'warning',
-
                 title: 'SKU duplicado',
-
                 text: 'Ese SKU ya existe'
-
             });
-
             return;
-
         }
 
-
-
-        if (
-
-            data.estado ===
-            'ok'
-
-        ) {
-
+        if (data.estado === 'ok') {
             await Swal.fire({
-
                 icon: 'success',
-
                 title: 'Producto agregado',
-
-                text: 'Se guardó correctamente',
-
+                text: 'Se guardó correctamente con sus variantes',
                 timer: 1800,
-
                 showConfirmButton: false
-
             });
-
 
             closeModalAgregar();
-
             location.reload();
-
         } else {
-
             Swal.fire({
-
                 icon: 'error',
-
                 title: 'Error',
-
-                text: data.mensaje
-
+                text: data.mensaje || 'No se pudo completar la acción'
             });
-
         }
 
     } catch (error) {
-
         console.log(error);
-
         Swal.fire({
-
             icon: 'error',
-
             title: 'Error',
-
-            text: 'No se pudo guardar'
-
+            text: 'No se pudo conectar con el servidor'
         });
-
     }
-
 }
-
-
-
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////// Scripts para paginación de productos ////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-
-
 let pagina = 1;
 
-
 function renderTabla() {
+    // Apuntamos al tbody correcto de tu tabla de inventario
+    const filas = $('#cuerpo-inventario tr');
+    const total = filas.length;
+    const mostrar = $('#productosPorPagina').val();
 
-
-    const filas =
-
-        $('#tabla-productos tr');
-
-
-    const total =
-
-        filas.length;
-
-
-    const mostrar =
-
-        $('#productosPorPagina')
-            .val();
-
-
-    if (
-
-        mostrar ===
-        'todos'
-
-    ) {
-
+    if (mostrar === 'todos') {
         filas.show();
-
-        $('#textoMostrando')
-
-            .text(
-
-                `Mostrando ${total} productos`
-
-            );
-
-        $('#paginacion')
-
-            .empty();
-
+        $('#textoMostrando').text(`Mostrando ${total} productos en total`);
+        $('#paginacion').empty();
         return;
-
     }
 
+    const porPagina = parseInt(mostrar);
+    const totalPaginas = Math.ceil(total / porPagina) || 1;
 
-    const porPagina =
+    // Ajustar si la página actual excede el total de páginas tras un filtro
+    if (pagina > totalPaginas) {
+        pagina = totalPaginas;
+    }
 
-        parseInt(
-            mostrar
-        );
-
-
-    const totalPaginas =
-
-        Math.ceil(
-
-            total
-
-            /
-
-            porPagina
-
-        );
-
-
-    const inicio =
-
-        (
-            pagina - 1
-        )
-
-        *
-
-        porPagina;
-
-
-    const fin =
-
-        inicio
-
-        +
-
-        porPagina;
-
+    const inicio = (pagina - 1) * porPagina;
+    const fin = inicio + porPagina;
 
     filas.hide();
+    filas.slice(inicio, fin).show();
 
-    filas
-        .slice(
-
-            inicio,
-
-            fin
-
-        )
-
-        .show();
-
-
-
-    $('#textoMostrando')
-
-        .text(
-
-            `Mostrando ${Math.min(fin, total)} de ${total} productos`
-
-        );
-
-
+    const registrosMostrados = Math.min(fin, total);
+    $('#textoMostrando').text(`Mostrando del ${total > 0 ? inicio + 1 : 0} al ${registrosMostrados} de ${total} productos`);
 
     let botones = '';
 
-
-    if (
-
-        pagina > 1
-
-    ) {
-
+    // Botón Anterior (Deshabilitado o no se muestra si estamos en la 1)
+    if (pagina > 1) {
         botones += `
-
-<button
-
-onclick="cambiarPagina(${pagina - 1})"
-
-class="w-8 h-8 rounded-lg border">
-
-<span class="material-symbols-outlined">
-
-chevron_left
-
-</span>
-
-</button>
-
-`;
-
+            <button onclick="cambiarPagina(${pagina - 1})" class="w-9 h-9 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center justify-center transition-all cursor-pointer shadow-2xs" title="Anterior">
+                <span class="material-symbols-outlined text-sm">chevron_left</span>
+            </button>
+        `;
+    } else {
+        botones += `
+            <button disabled class="w-9 h-9 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-300 flex items-center justify-center cursor-not-allowed shadow-2xs">
+                <span class="material-symbols-outlined text-sm">chevron_left</span>
+            </button>
+        `;
     }
 
+    // Indicador de Página Actual
+    botones += `
+        <div class="px-3.5 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold flex items-center justify-center shadow-2xs">
+            Página ${pagina} de ${totalPaginas}
+        </div>
+    `;
 
-
-    for (
-
-        let i = 1;
-
-        i <= totalPaginas;
-
-        i++
-
-    ) {
-
+    // Botón Siguiente (Deshabilitado o no se muestra si estamos en la última)
+    if (pagina < totalPaginas) {
         botones += `
-
-<button
-
-onclick="cambiarPagina(${i})"
-
-class="
-
-w-8
-
-h-8
-
-rounded-lg
-
-${i === pagina
-
-                ?
-
-                'bg-primary text-white'
-
-                :
-
-                'border'
-
-            }
-
-">
-
-${i}
-
-</button>
-
-`;
-
+            <button onclick="cambiarPagina(${pagina + 1})" class="w-9 h-9 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center justify-center transition-all cursor-pointer shadow-2xs" title="Siguiente">
+                <span class="material-symbols-outlined text-sm">chevron_right</span>
+            </button>
+        `;
+    } else {
+        botones += `
+            <button disabled class="w-9 h-9 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-300 flex items-center justify-center cursor-not-allowed shadow-2xs">
+                <span class="material-symbols-outlined text-sm">chevron_right</span>
+            </button>
+        `;
     }
 
-
-
-    if (
-
-        pagina < totalPaginas
-
-    ) {
-
-        botones += `
-
-<button
-
-onclick="cambiarPagina(${pagina + 1})"
-
-class="w-8 h-8 rounded-lg border">
-
-<span class="material-symbols-outlined">
-
-chevron_right
-
-</span>
-
-</button>
-
-`;
-
-    }
-
-
-    $('#paginacion')
-
-        .html(
-
-            botones
-
-        );
-
-
+    $('#paginacion').html(botones);
 }
 
-
-function cambiarPagina(
-
-    num
-
-) {
-
-    pagina =
-
-        num;
-
+function cambiarPagina(num) {
+    pagina = num;
     renderTabla();
-
 }
 
+$('#productosPorPagina').change(function () {
+    pagina = 1;
+    renderTabla();
+});
 
-$('#productosPorPagina')
-
-    .change(
-
-        function () {
-
-            pagina = 1;
-
-            renderTabla();
-
-        }
-
-    );
-
-
-renderTabla();
+// Inicializar la tabla al cargar la vista
+$(document).ready(function () {
+    renderTabla();
+});
 
 //////////////////////////////////////////////////////////////////////////////////////////////
 //////////////////////////// Scripts para modal de ver producto ////////////////////////////////
@@ -1307,10 +1078,63 @@ function abrirModalVer(fila) {
     ).textContent =
         fila.dataset.descripcion;
 
+    const imgPrincipalUrl = fila.dataset.imagen;
     document.getElementById(
         'view_imagen'
-    ).src =
-        fila.dataset.imagen;
+    ).src = imgPrincipalUrl;
+
+    // ==========================================
+    // CARGAR VARIANTES DINÁMICAMENTE CON IMAGEN Y STOCK
+    // ==========================================
+    let productoId = fila.dataset.id;
+    let contenedorVariantes = document.getElementById('view_variantes');
+
+    if (contenedorVariantes) {
+        contenedorVariantes.innerHTML = '<span class="text-zinc-500 italic text-xs p-2">Cargando presentaciones e imagen...</span>';
+
+        if (productoId) {
+            fetch(`../../controllers/productos.php?accion=obtener_variantes&producto_id=${productoId}`)
+                .then(response => response.json())
+                .then(variantes => {
+                    contenedorVariantes.innerHTML = '';
+
+                    if (variantes && variantes.length > 0) {
+                        variantes.forEach(v => {
+                            // Validar si la variante tiene imagen propia, si no, usa la principal del producto
+                            let imgVariante = v.imagen_url ? `../../${v.imagen_url}` : (imgPrincipalUrl || 'https://via.placeholder.com/200');
+
+                            contenedorVariantes.innerHTML += `
+                                <div class="bg-white border border-rose-200 p-3.5 rounded-2xl shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3 w-full transition-all hover:border-rose-300">
+                                    <div class="flex items-center gap-3">
+                                        <img src="${imgVariante}" class="w-12 h-12 rounded-xl object-cover border border-rose-100 shadow-2xs shrink-0">
+                                        <div>
+                                            <span class="font-bold text-noir text-sm block">${v.nombre_variante} <span class="text-xs font-normal text-rose-600">(${v.medida || 'N/D'})</span></span>
+                                            <span class="text-xs text-zinc-600 font-medium">SKU: <span class="font-semibold text-rose-700">${v.sku_variante || 'N/D'}</span> ${v.color ? '&bull; Color: <span class="text-noir">' + v.color + '</span>' : ''} &bull; Precio: <span class="font-bold text-noir">$${v.precio_venta}</span></span>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs w-full md:w-auto justify-between md:justify-end pt-2 md:pt-0 border-t md:border-t-0 border-rose-100">
+                                        <span class="px-3 py-1.5 bg-rose-50 rounded-xl font-bold text-rose-900 border border-rose-200">
+                                            Stock: <strong class="text-sm">${v.stock_actual}</strong>
+                                        </span>
+                                        <span class="text-zinc-600 font-medium bg-zinc-50 px-2.5 py-1.5 rounded-xl border border-zinc-200">
+                                            Mín: <strong class="text-noir">${v.stock_minimo}</strong> &bull; Máx: <strong class="text-noir">${v.stock_maximo}</strong>
+                                        </span>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                    } else {
+                        contenedorVariantes.innerHTML = '<span class="text-zinc-500 italic text-xs p-2">Presentación única (Sin variantes adicionales)</span>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error al cargar variantes:', error);
+                    contenedorVariantes.innerHTML = '<span class="text-red-500 font-medium text-xs p-2">Error al cargar las variantes.</span>';
+                });
+        } else {
+            contenedorVariantes.innerHTML = '<span class="text-zinc-500 italic text-xs p-2">ID de producto no válido.</span>';
+        }
+    }
 
     modal.classList.remove(
         'hidden'
@@ -1334,15 +1158,3 @@ function cerrarModalVer() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
 }
-
-
-/*
---------------------------
-CLICK FUERA
---------------------------
-*/
-
-    document.getElementById('modalVerProducto')
-  .addEventListener('click', e => {
-      console.log('CLICK EN:', e.target);
-  });
