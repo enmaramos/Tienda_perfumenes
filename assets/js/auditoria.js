@@ -1,3 +1,5 @@
+
+
 //////////////////////////////////////////////////////////////
 ////////////////////////MODAL DE VER/////////////////////////
 ////////////////////////////////////////////////////////////
@@ -5,513 +7,367 @@
 const modal = document.getElementById("modal-ver-auditoria");
 
 function activarEventosAuditoria() {
-
-    document.querySelectorAll(
-        "#tabla-auditoria tr"
-    ).forEach(fila => {
+    document.querySelectorAll("#tabla-auditorias tbody tr").forEach(fila => {
+        if (fila.dataset.listenerAsignado === "true") return;
+        fila.dataset.listenerAsignado = "true";
 
         fila.addEventListener("click", () => {
+            document.getElementById("ver-tabla").textContent = fila.dataset.tabla || "";
+            document.getElementById("ver-elemento").textContent = fila.dataset.elemento || "";
+            document.getElementById("ver-campo").textContent = fila.dataset.campo || "";
+            document.getElementById("ver-anterior").textContent = fila.dataset.anterior || "-";
+            document.getElementById("ver-usuario").textContent = fila.dataset.usuario || "Sistema";
+            document.getElementById("ver-fecha").textContent = fila.dataset.fecha || "";
 
-            document.getElementById("ver-tabla").textContent =
-                fila.dataset.tabla;
+            // Formatear y ordenar de forma limpia el "Valor Nuevo"
+            let valorNuevoRaw = fila.dataset.nuevo || "-";
+            let valorNuevoFormateado = valorNuevoRaw;
 
-            document.getElementById("ver-elemento").textContent =
-                fila.dataset.elemento;
+            if (valorNuevoRaw !== "-") {
+                // Si el texto contiene separadores de barras '|' (típico de creaciones o registros múltiples)
+                if (valorNuevoRaw.includes("|")) {
+                    let partes = valorNuevoRaw.split("|").map(p => p.trim());
+                    valorNuevoFormateado = partes.join("\n");
+                } 
+                // Si el texto contiene formato tipo "Usuario: ... | Rol ID: X"
+                else if (valorNuevoRaw.includes("Rol ID:")) {
+                    // Reemplazamos genéricamente IDs numéricos de rol por nombres si es necesario, 
+                    // o formateamos los saltos de línea con viñetas limpias
+                    valorNuevoFormateado = valorNuevoRaw
+                        .replace(/ \| /g, "\n")
+                        .replace(/Rol ID: 2/g, "Rol: Vendedor")
+                        .replace(/Rol ID: 1/g, "Rol: Administrador")
+                        
+                }
+            }
 
-            document.getElementById("ver-campo").textContent =
-                fila.dataset.campo;
-
-            document.getElementById("ver-anterior").textContent =
-                fila.dataset.anterior || "-";
-
-            document.getElementById("ver-nuevo").textContent =
-                fila.dataset.nuevo || "-";
-
-            document.getElementById("ver-usuario").textContent =
-                fila.dataset.usuario || "";
-
-            document.getElementById("ver-fecha").textContent =
-                fila.dataset.fecha;
+            document.getElementById("ver-nuevo").textContent = valorNuevoFormateado;
 
             modal.classList.remove("hidden");
             modal.classList.add("flex");
-
         });
-
     });
-
 }
 
+// Inicializar eventos al cargar la página
 activarEventosAuditoria();
 
+// Botones de cierre del modal de vista detallada
 document.querySelectorAll(
     "#cerrar-modal-ver-auditoria, .cerrar-modal-auditoria, #cerrar-modal-auditoria-fondo"
 ).forEach(btn => {
-
     btn.addEventListener("click", () => {
-
         modal.classList.add("hidden");
         modal.classList.remove("flex");
-
     });
-
 });
 
+
+
 //////////////////////////////////////////////////////////////
-//////////////////// ABRIL MODAL FILTROS /////////////////////
+//////////////////// ABRIR MODAL FILTROS /////////////////////
 //////////////////////////////////////////////////////////////
 
-const modalFiltrosAuditoria =
-    document.getElementById(
-        "modal-filtros-auditoria"
-    );
+const modalFiltrosAuditoria = document.getElementById("modal-filtros-auditoria");
+const btnExportarAuditoria = document.getElementById("btn-exportar-auditoria");
 
-const btnExportarAuditoria =
-    document.getElementById(
-        "btn-exportar-auditoria"
-    );
-
-btnExportarAuditoria?.addEventListener(
-    "click",
-    () => {
-
-        modalFiltrosAuditoria.classList.remove(
-            "hidden"
-        );
-
-        modalFiltrosAuditoria.classList.add(
-            "flex"
-        );
-
-    }
-);
+btnExportarAuditoria?.addEventListener("click", () => {
+    modalFiltrosAuditoria?.classList.remove("hidden");
+    modalFiltrosAuditoria?.classList.add("flex");
+});
 
 document.querySelectorAll(
     "#cerrar-modal-filtros-auditoria, #cancelar-filtros-auditoria"
 ).forEach(btn => {
-
-    btn.addEventListener(
-        "click",
-        () => {
-
-            modalFiltrosAuditoria.classList.add(
-                "hidden"
-            );
-
-            modalFiltrosAuditoria.classList.remove(
-                "flex"
-            );
-
-        }
-    );
-
+    btn.addEventListener("click", () => {
+        modalFiltrosAuditoria?.classList.add("hidden");
+        modalFiltrosAuditoria?.classList.remove("flex");
+    });
 });
-
 //////////////////////////////////////////////////////////////
-//////////////// EXPORTAR AUDITORÍA //////////////////////////
+//////////////// EXPORTAR AUDITORÍA (SWEETALERT2) ////////////
 //////////////////////////////////////////////////////////////
 
-document
-    .getElementById("exportar-auditoria")
-    ?.addEventListener(
-        "click",
-        () => {
+window.toggleOpcionesExportar = function(tipo) {
+    document.getElementById('export_select_modulo').disabled = (tipo !== 'modulo');
+    document.getElementById('export_select_usuario').disabled = (tipo !== 'usuario');
+    document.getElementById('export_input_desde').disabled = (tipo !== 'fecha');
+    document.getElementById('export_input_hasta').disabled = (tipo !== 'fecha');
+};
 
-            const fechaDesde =
-                document.getElementById(
-                    "fecha-desde"
-                ).value;
+document.getElementById("btn-exportar-auditoria")?.addEventListener("click", () => {
+    let opcionesModulos = document.querySelector('select[name="modulo"]')?.innerHTML || `
+        <option value="">Todos los módulos</option>
+        <option value="productos">Productos</option>
+        <option value="proveedores">Proveedores</option>
+        <option value="categorias">Categorías</option>
+        <option value="usuarios">Usuarios</option>
+        <option value="compras">Compras</option>
+    `;
 
-            const fechaHasta =
-                document.getElementById(
-                    "fecha-hasta"
-                ).value;
+    let opcionesUsuarios = document.getElementById('filtro-usuario')?.innerHTML || '<option value="">Todos los usuarios</option>';
 
-            const tabla =
-                document.getElementById(
-                    "filtro-tabla"
-                ).value;
+    Swal.fire({
+        title: 'Exportar Auditoría',
+        html: `
+            <div class="text-left space-y-4 pt-2">
+                <p class="text-xs text-zinc-500 mb-3">Selecciona una modalidad para generar tu reporte de auditoría:</p>
+                
+                <!-- Opción 1: Todo -->
+                <label class="flex items-center gap-3 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <input type="radio" name="tipo_exportacion" value="todos" checked class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportar('todos')">
+                    <div class="min-w-0">
+                        <span class="block text-xs font-bold text-noir">📋 Exportar Todo</span>
+                        <span class="block text-[10px] text-zinc-500">Incluye todo el historial de cambios sin filtros.</span>
+                    </div>
+                </label>
 
-            const selectUsuario =
-                document.getElementById(
-                    "filtro-usuario"
-                );
-
-            const usuario =
-                selectUsuario.value;
-
-            const usuarioTexto =
-                selectUsuario.options[
-                    selectUsuario.selectedIndex
-                ].text;
-
-            // Validar fechas
-
-            if (
-                fechaDesde &&
-                fechaHasta &&
-                fechaDesde > fechaHasta
-            ) {
-
-                Swal.fire({
-                    icon: "error",
-                    title: "Fechas incorrectas",
-                    text: "La fecha inicial no puede ser mayor que la fecha final."
-                });
-
-                return;
-            }
-
-            const sinFiltros =
-                !fechaDesde &&
-                !fechaHasta &&
-                !tabla &&
-                !usuario;
-
-            let mensaje = "";
-
-            if (sinFiltros) {
-
-                mensaje =
-                    "Se descargará el historial completo de auditoría.";
-
-            } else {
-
-                const moduloTexto =
-                    tabla
-                        ? document.querySelector(
-                            `#filtro-tabla option[value="${tabla}"]`
-                        )?.textContent
-                        : "Todos";
-
-                mensaje =
-                    `
-                        <div style="text-align:left">
-
-                            <b>Fecha desde:</b>
-                            ${fechaDesde || "Todas"}
-                            <br>
-
-                            <b>Fecha hasta:</b>
-                            ${fechaHasta || "Todas"}
-                            <br>
-
-                            <b>Módulo:</b>
-                            ${moduloTexto}
-                            <br>
-
-                            <b>Usuario:</b>
-                            ${usuario
-                        ? usuarioTexto
-                        : "Todos los usuarios"}
-
+                <!-- Opción 2: Por Módulo -->
+                <label class="flex flex-col gap-2 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="tipo_exportacion" value="modulo" class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportar('modulo')">
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-noir">🏷️ Filtrar por Módulo</span>
+                            <span class="block text-[10px] text-zinc-500">Exporta los registros de una tabla específica.</span>
                         </div>
-                        `;
+                    </div>
+                    <select id="export_select_modulo" disabled class="w-full bg-white border border-rose-200 text-xs rounded-xl px-3 py-2 text-noir focus:outline-none disabled:opacity-50 transition-opacity mt-1">
+                        ${opcionesModulos}
+                    </select>
+                </label>
+
+                <!-- Opción 3: Por Usuario -->
+                <label class="flex flex-col gap-2 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="tipo_exportacion" value="usuario" class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportar('usuario')">
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-noir">👤 Filtrar por Usuario</span>
+                            <span class="block text-[10px] text-zinc-500">Exporta las acciones realizadas por un usuario.</span>
+                        </div>
+                    </div>
+                    <select id="export_select_usuario" disabled class="w-full bg-white border border-rose-200 text-xs rounded-xl px-3 py-2 text-noir focus:outline-none disabled:opacity-50 transition-opacity mt-1">
+                        ${opcionesUsuarios}
+                    </select>
+                </label>
+
+                <!-- Opción 4: Por Fechas -->
+                <label class="flex flex-col gap-2 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="tipo_exportacion" value="fecha" class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportar('fecha')">
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-noir">📅 Filtrar por Rango de Fechas</span>
+                            <span class="block text-[10px] text-zinc-500">Exporta logs dentro de un periodo de tiempo.</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mt-1">
+                        <input type="date" id="export_input_desde" disabled class="bg-white border border-rose-200 px-3 py-2 rounded-xl w-full text-xs text-noir disabled:opacity-50">
+                        <input type="date" id="export_input_hasta" disabled class="bg-white border border-rose-200 px-3 py-2 rounded-xl w-full text-xs text-noir disabled:opacity-50">
+                    </div>
+                </label>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Descargar Excel',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#e11d48',
+        cancelButtonColor: '#181114',
+        allowOutsideClick: false, // Evita que se cierre al hacer clic fuera del modal
+        allowEscapeKey: false,     // Evita que se cierre presionando la tecla Escape
+        customClass: {
+            popup: 'rounded-3xl border border-rose-200/80 shadow-2xl',
+            title: 'font-serif text-xl font-bold text-noir',
+            confirmButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-4 py-3',
+            cancelButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-4 py-3'
+        },
+        preConfirm: () => {
+            let seleccion = document.querySelector('input[name="tipo_exportacion"]:checked').value;
+            let tabla = '';
+            let usuario = '';
+            let fechaDesde = '';
+            let fechaHasta = '';
+
+            if (seleccion === 'modulo') {
+                tabla = document.getElementById('export_select_modulo').value;
+                if (!tabla) {
+                    Swal.showValidationMessage('Por favor selecciona un módulo válido.');
+                    return false;
+                }
+            } else if (seleccion === 'usuario') {
+                usuario = document.getElementById('export_select_usuario').value;
+                if (!usuario) {
+                    Swal.showValidationMessage('Por favor selecciona un usuario válido.');
+                    return false;
+                }
+            } else if (seleccion === 'fecha') {
+                fechaDesde = document.getElementById('export_input_desde').value;
+                fechaHasta = document.getElementById('export_input_hasta').value;
+                if (!fechaDesde || !fechaHasta) {
+                    Swal.showValidationMessage('Por favor completa ambas fechas.');
+                    return false;
+                }
+                if (fechaDesde > fechaHasta) {
+                    Swal.showValidationMessage('La fecha inicial no puede ser mayor que la fecha final.');
+                    return false;
+                }
             }
+
+            return { tabla, usuario, fechaDesde, fechaHasta };
+        }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            let filtros = result.value;
+            
+            let url = "../../controllers/crud_auditoria.php?";
+            url += "fecha_desde=" + encodeURIComponent(filtros.fechaDesde || '');
+            url += "&fecha_hasta=" + encodeURIComponent(filtros.fechaHasta || '');
+            url += "&tabla=" + encodeURIComponent(filtros.tabla || '');
+            url += "&usuario=" + encodeURIComponent(filtros.usuario || '');
+
+            const iframe = document.createElement("iframe");
+            iframe.style.display = "none";
+            iframe.src = url;
+            document.body.appendChild(iframe);
 
             Swal.fire({
-                icon: "question",
-                title: sinFiltros
-                    ? "¿Descargar auditoría completa?"
-                    : "¿Descargar auditoría filtrada?",
-                html: mensaje,
-                showCancelButton: true,
-                confirmButtonText: "Descargar",
-                cancelButtonText: "Cancelar",
-                confirmButtonColor: "#2563eb"
-            }).then((result) => {
-
-                if (!result.isConfirmed)
-                    return;
-
-                let url =
-                    "../../controllers/crud_auditoria.php?";
-
-                url +=
-                    "fecha_desde=" +
-                    encodeURIComponent(
-                        fechaDesde
-                    );
-
-                url +=
-                    "&fecha_hasta=" +
-                    encodeURIComponent(
-                        fechaHasta
-                    );
-
-                url +=
-                    "&tabla=" +
-                    encodeURIComponent(
-                        tabla
-                    );
-
-                url +=
-                    "&usuario=" +
-                    encodeURIComponent(
-                        usuario
-                    );
-
-                const iframe =
-                    document.createElement("iframe");
-
-                iframe.style.display =
-                    "none";
-
-                iframe.src = url;
-
-                document.body.appendChild(
-                    iframe
-                );
-
-                Swal.fire({
-                    icon: "success",
-                    title: "Descarga iniciada",
-                    text: "El archivo se está descargando. Presione OK para terminar con la descarga.",
-                    confirmButtonText: "OK",
-                    confirmButtonColor: "#2563eb",
-                    allowOutsideClick: false,
-                    allowEscapeKey: false
-                }).then((result) => {
-
-                    if (result.isConfirmed) {
-
-                        location.reload();
-
-                    }
-
-                });
-
+                icon: "success",
+                title: "Descarga iniciada",
+                text: "El archivo se está descargando correctamente.",
+                confirmButtonText: "OK",
+                confirmButtonColor: '#e11d48',
+                allowOutsideClick: false,
+                allowEscapeKey: false
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    location.reload();
+                }
             });
-
         }
-    );
-
-
-
+    });
+});
 
 //////////////////////////////////////////////////////////////
 ///////////////////////// BUSCAR //////////////////////////
 //////////////////////////////////////////////////////////////
 
-const buscadorAuditoria =
-    document.getElementById(
-        "buscador-auditoria"
-    );
-
-const tablaAuditoria =
-    document.getElementById(
-        "tabla-auditoria"
-    );
+const buscadorAuditoria = document.getElementById("buscador-auditoria");
+// CORREGIDO: Apunta al tbody de la tabla nueva (#cuerpo-auditorias)
+const cuerpoAuditorias = document.getElementById("cuerpo-auditorias");
 
 let temporizadorAuditoria;
 
-buscadorAuditoria?.addEventListener(
-    "input",
-    function () {
-
-        clearTimeout(
-            temporizadorAuditoria
-        );
-
-        temporizadorAuditoria =
-            setTimeout(() => {
-
-                buscarAuditoria(
-                    this.value.trim()
-                );
-
-            }, 300);
-
-    }
-);
+buscadorAuditoria?.addEventListener("input", function () {
+    clearTimeout(temporizadorAuditoria);
+    temporizadorAuditoria = setTimeout(() => {
+        buscarAuditoria(this.value.trim());
+    }, 300);
+});
 
 function buscarAuditoria(texto) {
+    fetch("../../controllers/crud_auditoria.php", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: "accion=buscar&buscar=" + encodeURIComponent(texto)
+    })
+    .then(response => response.json())
+    .then(data => {
+        cuerpoAuditorias.innerHTML = "";
 
-    fetch(
-        "../../controllers/crud_auditoria.php",
-        {
-            method: "POST",
-
-            headers: {
-                "Content-Type":
-                    "application/x-www-form-urlencoded"
-            },
-
-            body:
-                "accion=buscar&buscar=" +
-                encodeURIComponent(
-                    texto
-                )
-        }
-    )
-        .then(
-            response => response.json()
-        )
-        .then(data => {
-
-            tablaAuditoria.innerHTML = "";
-
-            if (
-                !data.success ||
-                data.auditoria.length === 0
-            ) {
-
-                tablaAuditoria.innerHTML = `
+        if (!data.success || data.auditoria.length === 0) {
+            cuerpoAuditorias.innerHTML = `
                 <tr>
-                    <td
-                        colspan="7"
-                        class="py-12 text-center text-on-surface-variant">
-
+                    <td colspan="7" class="py-12 text-center text-zinc-400 italic">
                         No se encontraron registros de auditoría.
-
                     </td>
                 </tr>
             `;
+            return;
+        }
 
-                return;
+        data.auditoria.forEach(cambio => {
+            let modulo = cambio.tabla_afectada;
+
+            switch (modulo) {
+                case "productos": modulo = "Productos"; break;
+                case "proveedores": modulo = "Proveedores"; break;
+                case "categorias": modulo = "Categorías"; break;
+                case "usuarios": modulo = "Usuarios"; break;
+                case "compras": modulo = "Compras"; break;
+                default: modulo = cambio.tabla_afectada;
             }
 
-            data.auditoria.forEach(cambio => {
-
-                let modulo = cambio.tabla_afectada;
-
-                switch (modulo) {
-
-                    case "productos":
-                        modulo = "Productos";
-                        break;
-
-                    case "proveedores":
-                        modulo = "Proveedores";
-                        break;
-
-                    case "categorias":
-                        modulo = "Categorías";
-                        break;
-
-                    case "usuarios":
-                        modulo = "Usuarios";
-                        break;
-
-                    default:
-                        modulo =
-                            cambio.tabla_afectada;
-                }
-
-                tablaAuditoria.innerHTML += `
-                <tr
-                    class="hover:bg-rose-50/20 cursor-pointer"
-
+            // Renderizado adaptado al nuevo diseño de la tabla
+            cuerpoAuditorias.innerHTML += `
+                <tr class="hover:bg-rose-50/40 transition-colors cursor-pointer"
                     data-tabla="${cambio.tabla_afectada}"
                     data-elemento="${cambio.elemento_modificado ?? ''}"
                     data-campo="${cambio.campo_modificado ?? ''}"
                     data-anterior="${cambio.valor_anterior ?? ''}"
                     data-nuevo="${cambio.valor_nuevo ?? ''}"
                     data-usuario="${cambio.usuario ?? ''}"
-                    data-fecha="${cambio.fecha ?? ''}">
+                    data-fecha="${formatearFecha(cambio.fecha)}">
 
-                    <!-- MODULO -->
+                    <!-- ID LOG -->
+                    <td class="py-4 px-6 font-mono font-bold text-rose-700">
+                        #${cambio.id_log ?? ''}
+                    </td>
+
+                    <!-- TIMESTAMP -->
+                    <td class="py-4 px-6 whitespace-nowrap text-zinc-600 text-xs">
+                        ${formatearFecha(cambio.fecha)}
+                    </td>
+
+                    <!-- USUARIO RESPONSABLE -->
+                    <td class="py-4 px-6 font-bold text-noir">
+                        ${cambio.usuario ?? 'Sistema'}
+                    </td>
+
+                    <!-- MÓDULO / TABLA -->
                     <td class="py-4 px-6">
-
-                        <span
-                            class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
-
+                        <span class="px-3 py-1 rounded-full bg-rose-100/80 text-rose-800 text-xs font-semibold uppercase">
                             ${modulo}
-
                         </span>
-
                     </td>
 
-                    <!-- ELEMENTO -->
-                    <td class="py-4 px-6">
-
-                        <span class="font-medium text-primary">
-
-                            ${cambio.elemento_modificado ?? ''}
-
-                        </span>
-
+                    <!-- ELEMENTO MODIFICADO -->
+                    <td class="py-4 px-6 font-bold text-primary">
+                        ${cambio.elemento_modificado ?? ''}
                     </td>
 
-                    <!-- CAMPO -->
-                    <td class="py-4 px-6">
-
-                        ${cambio.campo_modificado ?? ''}
-
+                    <!-- CAMPO / SUCESO -->
+                    <td class="py-4 px-6 text-xs text-zinc-700">
+                        Modificación en <span class="font-bold text-noir">${cambio.campo_modificado ?? ''}</span>
                     </td>
 
-                    <!-- VALOR ANTERIOR -->
-                    <td class="py-4 px-6">
-
-                        <div class="max-w-[250px] break-words text-red-600">
-
-                            ${cambio.valor_anterior ?? '-'}
-
+                    <!-- ACCIONES -->
+                    <td class="py-4 px-6 text-center">
+                        <div class="flex items-center justify-center gap-2" onclick="event.stopPropagation()">
+                            <button type="button" class="w-10 h-10 rounded-2xl bg-[#ffe4e6] text-[#be123c] hover:bg-[#fecdd3] flex items-center justify-center transition-all cursor-pointer shadow-2xs" title="Ver detalles">
+                                <span class="material-symbols-outlined text-lg">visibility</span>
+                            </button>
                         </div>
-
                     </td>
-
-                    <!-- VALOR NUEVO -->
-                    <td class="py-4 px-6">
-
-                        <div class="max-w-[250px] break-words text-green-600">
-
-                            ${cambio.valor_nuevo ?? '-'}
-
-                        </div>
-
-                    </td>
-
-                    <!-- USUARIO -->
-                    <td class="py-4 px-6">
-
-                        ${cambio.usuario ?? ''}
-
-                    </td>
-
-                    <!-- FECHA -->
-                    <td class="py-4 px-6 whitespace-nowrap">
-
-                        ${formatearFecha(
-                    cambio.fecha
-                )}
-
-                    </td>
-
                 </tr>
             `;
-
-            });
-
-            // Reactivar eventos del modal
-            activarEventosAuditoria();
-
-        })
-        .catch(error => {
-
-            console.error(
-                "Error al buscar auditoría:",
-                error
-            );
-
         });
 
+        // Reactivar eventos del modal para las nuevas filas inyectadas
+        activarEventosAuditoria();
+    })
+    .catch(error => {
+        console.error("Error al buscar auditoría:", error);
+    });
 }
 
 function formatearFecha(fecha) {
-
-    const f =
-        new Date(fecha);
-
-    return f.toLocaleString(
-        "es-NI",
-        {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit"
-        }
-    );
-
+    if (!fecha) return "";
+    const f = new Date(fecha);
+    return f.toLocaleString("es-NI", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+    });
 }

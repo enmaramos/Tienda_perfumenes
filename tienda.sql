@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 19-10-2026 a las 23:40:02
+-- Tiempo de generación: 27-10-2026 a las 01:08:17
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.0.30
 
@@ -43,7 +43,12 @@ CREATE TABLE `auditoria_cambios` (
 --
 
 INSERT INTO `auditoria_cambios` (`id`, `tabla_afectada`, `registro_id`, `campo_modificado`, `valor_anterior`, `valor_nuevo`, `usuario_id`, `fecha`) VALUES
-(198, 'usuarios', 19, 'CREACIÓN', NULL, 'Usuario: Vendedor 1 (Vendedorl1234@gmail.com) | Rol ID: 2 | Foto: Sin foto', NULL, '2026-10-19 21:00:43');
+(198, 'usuarios', 19, 'CREACIÓN', NULL, 'Usuario: Vendedor 1 (Vendedorl1234@gmail.com) | Rol ID: 2 | Foto: Sin foto', NULL, '2026-10-19 21:00:43'),
+(199, 'productos', 1, 'Imagen_Url', '', 'producto_1792626249_6ad94e49e36f7.jpg', 1, '2026-10-21 23:44:10'),
+(200, 'productos', 1, 'Stock_Minimo | Imagen_Url', '5 | producto_1792626249_6ad94e49e36f7.jpg', '2 | producto_1792626249_6ad94e49e36f7.jpg', 1, '2026-10-22 21:38:18'),
+(201, 'productos', 1, 'Stock_Maximo | Imagen_Url', '40 | producto_1792626249_6ad94e49e36f7.jpg', '50 | producto_1792626249_6ad94e49e36f7.jpg', 1, '2026-10-22 22:13:17'),
+(202, 'productos', 18, 'Ingreso de nuevo producto', NULL, 'Nombre: Born In Roma For Him Eau De Toilette Spray 100 Ml | SKU: VAL-BIR-100ML | Descripción: El perfume que redefine la elegancia moderna. | Precio venta: C$ 135.00 | Stock actual: 0 | Stock mínimo: 5 | Stock máximo: 20 | Categoría: Perfumería Fina | Imagen: producto_1792783345_6adbb3f13007c.webp | Estado: Activo | Presentaciones/Variantes: 1 agregada(s)', 1, '2026-10-23 19:22:25'),
+(203, 'productos', 18, 'Stock_Minimo | Imagen_Url', '5 | producto_1792783345_6adbb3f13007c.webp', '2 | producto_1792783345_6adbb3f13007c.webp', 1, '2026-10-23 22:41:53');
 
 -- --------------------------------------------------------
 
@@ -245,9 +250,10 @@ CREATE TABLE `productos` (
 --
 
 INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `imagen_url`, `categoria_id`, `proveedor_id`, `activo`, `destacado_nuevo`, `destacado_bestseller`, `ocultar_bestseller_auto`) VALUES
-(1, 'DIOR-SAU', 'Dior Sauvage', 'Fragancia fresca y noble con notas de bergamota.', 145.00, 20, 5, 40, NULL, 1, 1, 1, 0, 0, 0),
+(1, 'DIOR-SAU', 'Dior Sauvage', 'Fragancia fresca y noble con notas de bergamota.', 145.00, 20, 2, 50, 'uploads/productos/producto_1792626249_6ad94e49e36f7.jpg', 1, 1, 1, 0, 0, 0),
 (2, 'LAT-KHA', 'Lattafa Khamrah', 'Gourmand viral con canela, nuez moscada y dátiles.', 65.00, 15, 5, 30, NULL, 1, 1, 1, 0, 0, 0),
-(3, 'LAT-YAR', 'Lattafa Yara', 'Aroma rosado, dulce, tropical y avainillado.', 45.00, 25, 5, 50, NULL, 1, 1, 1, 0, 0, 0);
+(3, 'LAT-YAR', 'Lattafa Yara', 'Aroma rosado, dulce, tropical y avainillado.', 45.00, 25, 5, 50, NULL, 1, 1, 1, 0, 0, 0),
+(18, 'VAL-BIR-100ML', 'Born In Roma For Him Eau De Toilette Spray 100 Ml', 'El perfume que redefine la elegancia moderna.', 135.00, 0, 2, 20, 'uploads/productos/producto_1792783345_6adbb3f13007c.webp', 1, NULL, 1, 0, 0, 0);
 
 -- --------------------------------------------------------
 
@@ -355,11 +361,14 @@ CREATE TABLE `variantes_producto` (
   `id` int(11) NOT NULL,
   `producto_id` int(11) NOT NULL,
   `nombre_variante` varchar(100) NOT NULL COMMENT 'Ej: 50 ml, 100 ml, Talla M, Talla 40, Tono Claro',
+  `color` varchar(50) DEFAULT NULL,
+  `medida` varchar(50) DEFAULT NULL COMMENT 'Sirve para ml de perfumes, tallas de camisas, pantalones o zapatos',
   `sku_variante` varchar(50) DEFAULT NULL COMMENT 'Código único para esta presentación o medida',
   `precio_venta` decimal(12,2) NOT NULL DEFAULT 0.00,
   `stock_actual` int(11) NOT NULL DEFAULT 0,
   `stock_minimo` int(11) DEFAULT 0,
   `stock_maximo` int(11) DEFAULT 0,
+  `imagen_url` varchar(500) DEFAULT NULL,
   `activo` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -367,12 +376,14 @@ CREATE TABLE `variantes_producto` (
 -- Volcado de datos para la tabla `variantes_producto`
 --
 
-INSERT INTO `variantes_producto` (`id`, `producto_id`, `nombre_variante`, `sku_variante`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `activo`) VALUES
-(1, 1, '60 ml', 'DIOR-SAU-60ML', 100.00, 10, 2, 20, 1),
-(2, 1, '100 ml', 'DIOR-SAU-100ML', 145.00, 10, 3, 20, 1),
-(3, 2, '100 ml (Presentación única)', 'LAT-KHA-100ML', 65.00, 15, 5, 30, 1),
-(4, 3, '50 ml', 'LAT-YAR-50ML', 30.00, 10, 2, 20, 1),
-(5, 3, '100 ml', 'LAT-YAR-100ML', 45.00, 15, 3, 30, 1);
+INSERT INTO `variantes_producto` (`id`, `producto_id`, `nombre_variante`, `color`, `medida`, `sku_variante`, `precio_venta`, `stock_actual`, `stock_minimo`, `stock_maximo`, `imagen_url`, `activo`) VALUES
+(1, 1, '60 ml', NULL, NULL, 'DIOR-SAU-60ML', 100.00, 10, 2, 30, NULL, 1),
+(2, 1, '100 ml', NULL, NULL, 'DIOR-SAU-100ML', 145.00, 10, 3, 30, NULL, 1),
+(3, 2, '100 ml (Presentación única)', NULL, NULL, 'LAT-KHA-100ML', 65.00, 15, 5, 30, NULL, 1),
+(4, 3, '50 ml', NULL, NULL, 'LAT-YAR-50ML', 30.00, 10, 2, 20, NULL, 1),
+(5, 3, '100 ml', NULL, NULL, 'LAT-YAR-100ML', 45.00, 15, 3, 30, NULL, 1),
+(6, 18, 'Eau De Parfum Born In Roma Purple Melancholia 50 Ml', 'Morado', '50ml', 'VAL-BRP-50ML', 95.00, 0, 2, 10, 'uploads/productos/variante_1792783345_6adbb3f144009.webp', 1),
+(7, 18, 'Eau De Toilette Born In Roma Coral Fantasy En Aerosol De 50 Ml', 'Anaranjado', '50ml', 'VAL-BRC-50ML', 95.00, 0, 2, 10, 'uploads/productos/variante_1792795313_6adbe2b1c4664.webp', 1);
 
 -- --------------------------------------------------------
 
@@ -545,7 +556,7 @@ ALTER TABLE `ventas`
 -- AUTO_INCREMENT de la tabla `auditoria_cambios`
 --
 ALTER TABLE `auditoria_cambios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=199;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=204;
 
 --
 -- AUTO_INCREMENT de la tabla `cajas`
@@ -599,7 +610,7 @@ ALTER TABLE `movimientos_productos`
 -- AUTO_INCREMENT de la tabla `productos`
 --
 ALTER TABLE `productos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
 
 --
 -- AUTO_INCREMENT de la tabla `producto_promocion`
@@ -635,7 +646,7 @@ ALTER TABLE `usuarios`
 -- AUTO_INCREMENT de la tabla `variantes_producto`
 --
 ALTER TABLE `variantes_producto`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- AUTO_INCREMENT de la tabla `ventas`

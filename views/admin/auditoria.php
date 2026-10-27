@@ -1,86 +1,84 @@
 <?php
 include 'includes/auth.php';
-
 include 'includes/head.php';
 include 'includes/menu.php';
-?>
-
-<?php
-
 include("../../config/conexion.php");
 
 /* ==========================================
-   PAGINACIÓN
+   PARÁMETROS DE FILTRADO Y PAGINACIÓN
 ========================================== */
-
-$porPagina =
-    isset($_GET['mostrar'])
-    ? $_GET['mostrar']
-    : 10;
-
-$pagina =
-    isset($_GET['pagina'])
-    ? (int)$_GET['pagina']
-    : 1;
-
+$porPagina = isset($_GET['mostrar']) ? $_GET['mostrar'] : 10;
+$pagina = isset($_GET['pagina']) ? (int)$_GET['pagina'] : 1;
 if ($pagina < 1) {
     $pagina = 1;
 }
 
+$filtroModulo = isset($_GET['modulo']) ? trim($_GET['modulo']) : '';
+$filtroFecha  = isset($_GET['fecha']) ? trim($_GET['fecha']) : '';
+
 /* ==========================================
-   TOTAL DE REGISTROS
+   CONSTRUCCIÓN DE CONDICIONES WHERE
 ========================================== */
+$whereClauses = [];
+$params = [];
+$types = "";
 
-$totalConsulta =
-    $conn->query(
-        "SELECT COUNT(*) AS total
-         FROM auditoria_cambios"
-    );
+if (!empty($filtroModulo)) {
+    $whereClauses[] = "ac.tabla_afectada = ?";
+    $params[] = $filtroModulo;
+    $types .= "s";
+}
 
-$totalRegistros =
-    $totalConsulta->fetch_assoc()['total'];
+if (!empty($filtroFecha)) {
+    $whereClauses[] = "DATE(ac.fecha) = ?";
+    $params[] = $filtroFecha;
+    $types .= "s";
+}
+
+$sqlWhere = "";
+if (!empty($whereClauses)) {
+    $sqlWhere = " WHERE " . implode(" AND ", $whereClauses);
+}
+
+/* ==========================================
+   TOTAL DE REGISTROS (CON FILTROS)
+========================================== */
+$sqlTotal = "SELECT COUNT(*) AS total FROM auditoria_cambios ac" . $sqlWhere;
+$stmtTotal = $conn->prepare($sqlTotal);
+if (!empty($params)) {
+    $stmtTotal->bind_param($types, ...$params);
+}
+$stmtTotal->execute();
+$totalRegistros = $stmtTotal->get_result()->fetch_assoc()['total'];
 
 /* ==========================================
    LIMIT
 ========================================== */
-
 $limitSQL = "";
-
 if ($porPagina !== "todos") {
-
-    $inicio =
-        ($pagina - 1)
-        * (int)$porPagina;
-
-    $limitSQL =
-        " LIMIT $inicio, " .
-        (int)$porPagina;
+    $inicio = ($pagina - 1) * (int)$porPagina;
+    $limitSQL = " LIMIT " . (int)$inicio . ", " . (int)$porPagina;
 }
 
 /* ==========================================
-   CONSULTA PRINCIPAL
+   CONSULTA PRINCIPAL (CON FILTROS)
 ========================================== */
-
 $sql = "
 SELECT
+    ac.id AS id_log,
     ac.tabla_afectada,
 
     CASE
         WHEN ac.tabla_afectada = 'productos'
             THEN p.nombre
-
         WHEN ac.tabla_afectada = 'compras'
             THEN cm.numero_orden
-
         WHEN ac.tabla_afectada = 'proveedores'
             THEN pr.nombre
-
         WHEN ac.tabla_afectada = 'categorias'
             THEN c.nombre
-
         WHEN ac.tabla_afectada = 'usuarios'
             THEN us.nombre
-
         ELSE CONCAT('ID: ', ac.registro_id)
     END AS elemento,
 
@@ -116,40 +114,32 @@ LEFT JOIN usuarios us
 LEFT JOIN usuarios u
     ON ac.usuario_id = u.id
 
+$sqlWhere
+
 ORDER BY ac.fecha DESC
 
 $limitSQL
 ";
 
-$resultado =
-    $conn->query($sql);
+$stmtMain = $conn->prepare($sql);
+if (!empty($params)) {
+    $stmtMain->bind_param($types, ...$params);
+}
+$stmtMain->execute();
+$resultado = $stmtMain->get_result();
 
 if (!$resultado) {
-
-    die("Error SQL: "
-        . $conn->error);
+    die("Error SQL: " . $conn->error);
 }
 
 /* ==========================================
    TOTAL DE PÁGINAS
 ========================================== */
+$totalPaginas = ($porPagina === "todos") ? 1 : ceil($totalRegistros / (int)$porPagina);
 
-$totalPaginas =
-    ($porPagina === "todos")
-    ? 1
-    : ceil(
-        $totalRegistros /
-            (int)$porPagina
-    );
-
-?>
-
-
-<?php
 /* ==========================================
-   OBTENER LOS USUARIO DE LA TABLA DE AUDITORIA 
+   OBTENER LOS USUARIOS DE LA TABLA DE AUDITORIA 
 ========================================== */
-
 $sqlUsuarios = "
     SELECT DISTINCT
         u.id,
@@ -159,792 +149,275 @@ $sqlUsuarios = "
         ON ac.usuario_id = u.id
     ORDER BY u.nombre ASC
 ";
-
-$resultadoUsuarios =
-    $conn->query(
-        $sqlUsuarios
-    );
-
+$resultadoUsuarios = $conn->query($sqlUsuarios);
 $usuarios = [];
-
-while (
-    $fila =
-    $resultadoUsuarios->fetch_assoc()
-) {
-
+while ($fila = $resultadoUsuarios->fetch_assoc()) {
     $usuarios[] = $fila;
 }
 ?>
 
 <!-- Main Content -->
-<main class="pt-24 px-6 pb-12 min-h-screen">
+<main class="pt-24 pb-32 px-8 w-full">
+    <div class="w-full space-y-6">
 
-    <div class="w-full px-6">
+        <!-- ======================= CONTROLES DE BÚSQUEDA, FILTROS Y ACCIONES ======================= -->
+        <form method="GET" class="flex flex-col lg:flex-row items-center justify-between gap-4 frosted-card p-5 rounded-2xl shadow-sm bg-white/60 backdrop-blur-md border border-rose-200/85 relative overflow-visible">
 
-        <!-- Header -->
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+            <!-- Preservar el parámetro de paginación o mostrar al filtrar -->
+            <input type="hidden" name="mostrar" value="<?= htmlspecialchars($porPagina) ?>">
 
-            <div>
+            <!-- Lado Izquierdo: Buscador y Filtros Directos -->
+            <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto flex-wrap">
 
-                <h1 class="text-3xl font-bold text-primary mb-2">
-
-                    Auditoría del Sistema
-
-                </h1>
-
-                <p class="font-body-md text-on-surface-variant">
-
-                    Historial de cambios realizados por los usuarios del sistema.
-
-                </p>
-
-            </div>
-
-        </div>
-
-
-
-
-
-        <!-- Tabla -->
-        <div class="rounded-2xl glass-card border border-stone-200/50 overflow-hidden shadow-xl shadow-rose-100/10">
-
-            <!-- Header Tabla -->
-            <div
-                class="p-6 border-b border-stone-100 flex flex-col md:flex-row justify-between items-center gap-4 bg-white/40">
-
-                <h3 class="font-title-sm text-title-sm text-primary">
-
-                    Registros de Auditoría
-
-                </h3>
-
-                <!-- Grupo Buscar + Exportar -->
-                <div class="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-
-                    <!-- Buscador -->
-                    <div class="relative w-full md:w-72">
-
-                        <span
-                            class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">
-                            search
-                        </span>
-
-                        <input
-                            id="buscador-auditoria"
-                            type="text"
-                            placeholder="Buscar tabla, campo o usuario..."
-                            class="pl-10 pr-4 py-2 rounded-full border-stone-200 bg-white/50 text-sm focus:ring-rose-300 focus:border-rose-300 w-full border shadow-inner">
-
-                    </div>
-
-                    <!-- Botón Exportar -->
-                    <button
-                        id="btn-exportar-auditoria"
-                        class="flex items-center justify-center gap-2 bg-primary text-white px-5 py-2 rounded-full shadow-lg shadow-primary/20 hover:scale-105 transition">
-
-                        <span class="material-symbols-outlined text-sm">
-                            download
-                        </span>
-
-                        Exportar
-
-                    </button>
-
+                <!-- Buscador -->
+                <div class="relative w-full sm:w-72">
+                    <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-base">search</span>
+                    <input type="text" id="buscador-auditoria" onkeyup="filtrarTablaGeneral('tabla-auditorias', this.value)" placeholder="Buscar por evento, tabla o usuario..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-rose-200 rounded-xl text-sm text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
                 </div>
-            </div>
 
-            <!-- CONTROLES PAGINACIÓN -->
-            <div
-                class="px-6 py-4 border-b border-stone-100 flex justify-between items-center">
+                <!-- Filtro por Módulo / Tabla corregido con espacio a la derecha (pr-10) -->
+                <select name="modulo" onchange="this.form.submit()" class="w-full sm:w-auto bg-white border border-rose-200 text-sm rounded-xl px-4 pr-10 py-2.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium cursor-pointer">
+                    <option value="">Todos los módulos</option>
+                    <option value="productos" <?= $filtroModulo === 'productos' ? 'selected' : '' ?>>Productos</option>
+                    <option value="proveedores" <?= $filtroModulo === 'proveedores' ? 'selected' : '' ?>>Proveedores</option>
+                    <option value="categorias" <?= $filtroModulo === 'categorias' ? 'selected' : '' ?>>Categorías</option>
+                    <option value="usuarios" <?= $filtroModulo === 'usuarios' ? 'selected' : '' ?>>Usuarios</option>
+                    <option value="compras" <?= $filtroModulo === 'compras' ? 'selected' : '' ?>>Compras</option>
+                </select>
 
-                <?php
+                <!-- Filtro por Fecha -->
+                <div class="flex items-center gap-2 bg-white border border-rose-200 px-3 py-2 rounded-xl w-full sm:w-auto">
+                    <span class="material-symbols-outlined text-zinc-400 text-base">calendar_today</span>
+                    <input type="date" name="fecha" value="<?= htmlspecialchars($filtroFecha) ?>" onchange="this.form.submit()" class="bg-transparent text-xs text-noir focus:outline-none font-medium cursor-pointer w-full">
+                    <?php if (!empty($filtroFecha)): ?>
+                        <a href="auditoria.php" class="text-rose-500 hover:text-rose-700 text-xs font-bold ml-1" title="Limpiar fecha">✕</a>
+                    <?php endif; ?>
+                </div>
 
-                $inicioMostrado =
-                    ($porPagina === "todos")
-                    ? 1
-                    : (($pagina - 1) * (int)$porPagina) + 1;
-
-                $finMostrado =
-                    ($porPagina === "todos")
-                    ? $totalRegistros
-                    : min(
-                        $pagina * (int)$porPagina,
-                        $totalRegistros
-                    );
-
-                ?>
-
-                <span
-                    class="text-sm text-on-surface-variant">
-
-                    Mostrando
-                    <?= $inicioMostrado ?>
-                    -
-                    <?= $finMostrado ?>
-                    de
-                    <?= $totalRegistros ?>
-                    registros
-
-                </span>
-
-                <form method="GET">
-
-                    <div class="flex items-center gap-3">
-
-                        <span class="text-sm">
-
-                            Mostrar
-
-                        </span>
-
-                        <select
-                            name="mostrar"
-                            onchange="this.form.submit()"
-                            class="px-3 py-2 rounded-lg border border-stone-200">
-
-                            <option
-                                value="5"
-                                <?= $porPagina == 5 ? 'selected' : '' ?>>
-
-                                5
-
-                            </option>
-
-                            <option
-                                value="10"
-                                <?= $porPagina == 10 ? 'selected' : '' ?>>
-
-                                10
-
-                            </option>
-
-                            <option
-                                value="50"
-                                <?= $porPagina == 50 ? 'selected' : '' ?>>
-
-                                50
-
-                            </option>
-
-                            <option
-                                value="100"
-                                <?= $porPagina == 100 ? 'selected' : '' ?>>
-
-                                100
-
-                            </option>
-
-                            <option
-                                value="todos"
-                                <?= $porPagina == 'todos' ? 'selected' : '' ?>>
-
-                                Todos
-
-                            </option>
-
-                        </select>
-
-                    </div>
-
-                </form>
+                <!-- Selector de filas por página -->
+                <div class="flex items-center gap-2 bg-white/80 border border-rose-200 px-3.5 py-2.5 rounded-xl text-xs font-bold text-zinc-700 w-full sm:w-auto justify-between sm:justify-start">
+                    <span>Mostrar:</span>
+                    <select name="mostrar" onchange="this.form.submit()" class="bg-rose-50/50 border border-rose-200 rounded-lg px-2 py-1 text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer font-bold">
+                        <option value="5" <?= $porPagina == 5 ? 'selected' : '' ?>>5</option>
+                        <option value="10" <?= $porPagina == 10 ? 'selected' : '' ?>>10</option>
+                        <option value="50" <?= $porPagina == 50 ? 'selected' : '' ?>>50</option>
+                        <option value="100" <?= $porPagina == 100 ? 'selected' : '' ?>>100</option>
+                        <option value="todos" <?= $porPagina == 'todos' ? 'selected' : '' ?>>Todos</option>
+                    </select>
+                    <span>x página</span>
+                </div>
 
             </div>
 
+            <!-- Lado Derecho: Botón Exportar -->
+            <div class="flex items-center gap-3 w-full lg:w-auto justify-end">
+                <button type="button" id="btn-exportar-auditoria" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer">
+                    <i class="ph-bold ph-file-xls text-base text-rose-600"></i> Exportar
+                </button>
+            </div>
+        </form>
 
-            <!-- Tabla -->
+        <!-- Tabla de Auditorías Estilo Maison Rose -->
+        <div class="frosted-card rounded-2xl overflow-hidden shadow-sm bg-white/70 backdrop-blur-md border border-rose-200/80">
             <div class="overflow-x-auto">
-
-                <table class="w-full border-collapse">
-
-                    <thead class="bg-stone-50/50">
-
+                <table id="tabla-auditorias" class="w-full text-left text-sm">
+                    <thead class="bg-rose-100/70 text-rose-900 uppercase font-bold text-xs border-b border-rose-200">
                         <tr>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Modulo Afectado
-
-                            </th>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Elemento Modificado
-
-                            </th>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Campo
-
-                            </th>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Valor Anterior
-
-                            </th>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Valor Nuevo
-
-                            </th>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Usuario
-
-                            </th>
-
-                            <th class="text-left py-4 px-6 font-label-caps text-on-surface-variant">
-
-                                Fecha/Hora
-
-                            </th>
-
+                            <th class="py-3.5 px-6">ID Log</th>
+                            <th class="py-3.5 px-6">Fecha / Hora</th>
+                            <th class="py-3.5 px-6">Usuario Responsable</th>
+                            <th class="py-3.5 px-6">Módulo / Tabla</th>
+                            <th class="py-3.5 px-6">Elemento Modificado</th>
+                            <th class="py-3.5 px-6">Campo / Suceso</th>
+                            <th class="py-3.5 px-6 text-center">Acciones</th>
                         </tr>
-
                     </thead>
-
-                    <tbody
-                        id="tabla-auditoria"
-                        class="divide-y divide-stone-100">
-
+                    <tbody id="cuerpo-auditorias" class="divide-y divide-rose-100 text-noir">
                         <?php if ($resultado->num_rows > 0): ?>
-
                             <?php while ($cambio = $resultado->fetch_assoc()) : ?>
-
                                 <tr
-                                    class="hover:bg-rose-50/20 cursor-pointer"
-
+                                    class="hover:bg-rose-50/40 transition-colors cursor-pointer"
                                     data-tabla="<?= htmlspecialchars($cambio['tabla_afectada']) ?>"
                                     data-elemento="<?= htmlspecialchars($cambio['elemento']) ?>"
                                     data-campo="<?= htmlspecialchars($cambio['campo_modificado']) ?>"
                                     data-anterior="<?= htmlspecialchars($cambio['valor_anterior']) ?>"
                                     data-nuevo="<?= htmlspecialchars($cambio['valor_nuevo']) ?>"
-                                    data-usuario="<?= htmlspecialchars($cambio['usuario']) ?>"
+                                    data-usuario="<?= htmlspecialchars($cambio['usuario'] ?? 'Sistema') ?>"
                                     data-fecha="<?= date('d/m/Y H:i', strtotime($cambio['fecha'])) ?>">
 
-                                    <!-- MODULO AFECTADO -->
+                                    <!-- ID LOG -->
+                                    <td class="py-4 px-6 font-mono font-bold text-rose-700">
+                                        #<?= $cambio['id_log'] ?>
+                                    </td>
+
+                                    <!-- TIMESTAMP -->
+                                    <td class="py-4 px-6 whitespace-nowrap text-zinc-600 text-xs">
+                                        <?= date("d/m/Y H:i", strtotime($cambio['fecha'])) ?>
+                                    </td>
+
+                                    <!-- USUARIO RESPONSABLE -->
+                                    <td class="py-4 px-6 font-bold text-noir">
+                                        <?= htmlspecialchars($cambio['usuario'] ?? 'Sistema') ?>
+                                    </td>
+
+                                    <!-- MÓDULO / TABLA -->
                                     <td class="py-4 px-6">
-
-                                        <span
-                                            class="px-3 py-1 rounded-full bg-secondary-container/40 text-secondary text-xs">
-
-                                            <?=
-                                            match ($cambio['tabla_afectada']) {
+                                        <span class="px-3 py-1 rounded-full bg-rose-100/80 text-rose-800 text-xs font-semibold uppercase">
+                                            <?= match ($cambio['tabla_afectada']) {
                                                 'productos' => 'Productos',
                                                 'proveedores' => 'Proveedores',
                                                 'categorias' => 'Categorías',
                                                 'usuarios' => 'Usuarios',
+                                                'compras' => 'Compras',
                                                 default => ucfirst($cambio['tabla_afectada'])
-                                            }
-                                            ?>
-
+                                            } ?>
                                         </span>
-
                                     </td>
 
-                                    <!-- REGISTRO -->
-                                    <td class="py-4 px-6">
-
-                                        <span class="font-medium text-primary">
-
-                                            <?= htmlspecialchars($cambio['elemento']) ?>
-
-                                        </span>
-
+                                    <!-- ELEMENTO MODIFICADO -->
+                                    <td class="py-4 px-6 font-bold text-primary">
+                                        <?= htmlspecialchars($cambio['elemento']) ?>
                                     </td>
 
-                                    <!-- CAMPO -->
-                                    <td class="py-4 px-6">
-
-                                        <?= htmlspecialchars($cambio['campo_modificado']) ?>
-
+                                    <!-- CAMPO / SUCESO -->
+                                    <td class="py-4 px-6 text-xs text-zinc-700">
+                                        Modificación en <span class="font-bold text-noir"><?= htmlspecialchars($cambio['campo_modificado']) ?></span>
                                     </td>
 
-                                    <!-- VALOR ANTERIOR -->
-                                    <td class="py-4 px-6">
-
-                                        <div class="max-w-[250px] break-words text-red-600">
-
-                                            <?= htmlspecialchars($cambio['valor_anterior'] ?? '-') ?>
-
+                                    <!-- ACCIONES -->
+                                    <td class="py-4 px-6 text-center">
+                                        <!-- Se removió el onclick="event.stopPropagation()" para que el clic llegue a la fila y abra el modal -->
+                                        <div class="flex items-center justify-center gap-2">
+                                            <button type="button" class="w-10 h-10 rounded-2xl bg-[#ffe4e6] text-[#be123c] hover:bg-[#fecdd3] flex items-center justify-center transition-all cursor-pointer shadow-2xs" title="Ver detalles">
+                                                <span class="material-symbols-outlined text-lg">visibility</span>
+                                            </button>
                                         </div>
-
-                                    </td>
-
-                                    <!-- VALOR NUEVO -->
-                                    <td class="py-4 px-6">
-
-                                        <div class="max-w-[250px] break-words text-green-600">
-
-                                            <?= htmlspecialchars($cambio['valor_nuevo'] ?? '-') ?>
-
-                                        </div>
-
-                                    </td>
-
-                                    <!-- USUARIO -->
-                                    <td class="py-4 px-6">
-
-                                        <?= htmlspecialchars($cambio['usuario'] ?? '') ?>
-
-                                    </td>
-
-                                    <!-- FECHA -->
-                                    <td class="py-4 px-6 whitespace-nowrap">
-
-                                        <?= date(
-                                            "d/m/Y H:i",
-                                            strtotime($cambio['fecha'])
-                                        ) ?>
-
                                     </td>
 
                                 </tr>
-
                             <?php endwhile; ?>
-
                         <?php else: ?>
-
                             <tr>
-
-                                <td
-                                    colspan="7"
-                                    class="py-12 text-center text-on-surface-variant">
-
-                                    No existen registros de auditoría.
-
+                                <td colspan="7" class="py-12 text-center text-zinc-400 italic">
+                                    No existen registros de auditoría con los filtros seleccionados.
                                 </td>
-
                             </tr>
-
                         <?php endif; ?>
-
                     </tbody>
-
                 </table>
-
             </div>
 
-            <!-- PAGINACIÓN ABAJO -->
-            <?php if ($porPagina !== "todos" && $totalPaginas > 1): ?>
+            <!-- ======================= BARRA DE PAGINACIÓN INFERIOR ======================= -->
+            <div class="px-6 py-4 bg-rose-50/30 border-t border-rose-100 flex flex-col sm:flex-row items-center justify-between gap-4">
 
-                <div
-                    class="p-4 border-t border-stone-100 flex justify-center items-center bg-stone-50/30">
-
-                    <div class="flex flex-wrap gap-2">
-
-                        <!-- BOTÓN ANTERIOR -->
-                        <?php if ($pagina > 1): ?>
-
-                            <a
-                                href="?pagina=<?= $pagina - 1 ?>&mostrar=<?= $porPagina ?>"
-                                class="px-4 py-2 border border-stone-200 rounded-lg hover:bg-stone-100">
-
-                                ←
-
-                            </a>
-
-                        <?php endif; ?>
-
-                        <!-- NÚMEROS -->
-                        <?php for ($i = 1; $i <= $totalPaginas; $i++): ?>
-
-                            <a
-                                href="?pagina=<?= $i ?>&mostrar=<?= $porPagina ?>"
-                                class="
-                        px-4 py-2 rounded-lg transition
-
-                        <?= $i == $pagina
-                                ? 'bg-primary text-white'
-                                : 'border border-stone-200 hover:bg-stone-100'
-                        ?>
-                    ">
-
-                                <?= $i ?>
-
-                            </a>
-
-                        <?php endfor; ?>
-
-                        <!-- BOTÓN SIGUIENTE -->
-                        <?php if ($pagina < $totalPaginas): ?>
-
-                            <a
-                                href="?pagina=<?= $pagina + 1 ?>&mostrar=<?= $porPagina ?>"
-                                class="px-4 py-2 border border-stone-200 rounded-lg hover:bg-stone-100">
-
-                                →
-
-                            </a>
-
-                        <?php endif; ?>
-
-                    </div>
-
+                <?php
+                $inicioMostrado = ($porPagina === "todos") ? 1 : (($pagina - 1) * (int)$porPagina) + 1;
+                $finMostrado = ($porPagina === "todos") ? $totalRegistros : min($pagina * (int)$porPagina, $totalRegistros);
+                ?>
+                <div class="text-xs font-semibold text-zinc-600">
+                    Mostrando <span class="font-bold"><?= $inicioMostrado ?></span> - <span class="font-bold"><?= $finMostrado ?></span> de <span class="font-bold"><?= $totalRegistros ?></span> registros
                 </div>
 
-            <?php endif; ?>
+                <!-- Botones de Paginación (Modificado para mostrarse si totalPaginas >= 1) -->
+                <?php if ($porPagina !== "todos" && $totalPaginas >= 1): ?>
+                    <?php
+                    $queryParameters = "&mostrar=" . urlencode($porPagina);
+                    if (!empty($filtroModulo)) $queryParameters .= "&modulo=" . urlencode($filtroModulo);
+                    if (!empty($filtroFecha)) $queryParameters .= "&fecha=" . urlencode($filtroFecha);
+                    ?>
+                    <div class="flex items-center gap-1.5">
+                        <?php if ($pagina > 1): ?>
+                            <a href="?pagina=<?= $pagina - 1 ?><?= $queryParameters ?>" class="px-3.5 py-2 border border-rose-200 rounded-xl bg-white text-xs font-bold hover:bg-rose-50 text-noir shadow-xs">
+                                ←
+                            </a>
+                        <?php endif; ?>
 
+                        <?php for ($i = 1; $i <= $totalPaginas; $i++): ?>
+                            <a href="?pagina=<?= $i ?><?= $queryParameters ?>" class="px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs <?= $i == $pagina ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20' : 'border border-rose-200 bg-white hover:bg-rose-50 text-rose-900' ?>">
+                                <?= $i ?>
+                            </a>
+                        <?php endfor; ?>
+
+                        <?php if ($pagina < $totalPaginas): ?>
+                            <a href="?pagina=<?= $pagina + 1 ?><?= $queryParameters ?>" class="px-3.5 py-2 border border-rose-200 rounded-xl bg-white text-xs font-bold hover:bg-rose-50 text-noir shadow-xs">
+                                →
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
+            </div>
         </div>
 
     </div>
-
 </main>
 
 <!-- MODAL VER AUDITORÍA -->
-<div
-    id="modal-ver-auditoria"
-    class="hidden fixed inset-0 z-[999] items-center justify-center">
-
-    <!-- Fondo -->
-    <div
-        id="cerrar-modal-auditoria-fondo"
-        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
-    </div>
-
-    <main
-        class="relative z-20 flex flex-col bg-surface-bright rounded-[28px]
-        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
-        w-[92%] max-w-[700px] max-h-[90vh] overflow-hidden animate-slide-up">
+<div id="modal-ver-auditoria" class="hidden fixed inset-0 z-[99] items-center justify-center flex p-4 bg-noir/60 backdrop-blur-sm">
+    <div class="bg-white border border-rose-200 rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden animate-slide-up flex flex-col max-h-[90vh]">
 
         <!-- Header -->
-        <div class="relative h-44">
-
-            <img
-                class="w-full h-full object-cover"
-                src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200">
-
-            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright"></div>
-
-
-
-            <!-- Cerrar -->
-            <button
-                id="cerrar-modal-ver-auditoria"
-                class="absolute top-4 right-4 flex items-center justify-center
-                w-10 h-10 rounded-full bg-surface-bright/80 hover:bg-surface-bright">
-
-                <span class="material-symbols-outlined">
-
-                    close
-
-                </span>
-
+        <div class="flex items-center justify-between border-b border-rose-100 px-6 py-4 bg-rose-50/40 shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg shadow-xs">
+                    <span class="material-symbols-outlined text-base">visibility</span>
+                </div>
+                <h3 class="font-serif font-bold text-lg text-noir">Detalle del Registro de Auditoría</h3>
+            </div>
+            <button id="cerrar-modal-ver-auditoria" class="w-8 h-8 rounded-full hover:bg-rose-100 text-rose-700 flex items-center justify-center transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-base">close</span>
             </button>
-
         </div>
 
         <!-- Contenido -->
-        <div class="flex-1 overflow-y-auto pt-16 px-8 pb-8">
-
-            <!-- Grid de información -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-
-                <!-- Módulo -->
+        <div class="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                    <label class="text-sm font-medium text-on-surface-variant">
-                        Módulo afectado
-                    </label>
-
-                    <div
-                        id="ver-tabla"
-                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
-                    </div>
+                    <label class="font-bold text-rose-800 uppercase tracking-wider text-[10px]">Módulo afectado</label>
+                    <div id="ver-tabla" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 font-bold text-noir"></div>
                 </div>
-
-                <!-- Elemento -->
                 <div>
-                    <label class="text-sm font-medium text-on-surface-variant">
-                        Elemento modificado
-                    </label>
-
-                    <div
-                        id="ver-elemento"
-                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
-                    </div>
+                    <label class="font-bold text-rose-800 uppercase tracking-wider text-[10px]">Elemento modificado</label>
+                    <div id="ver-elemento" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 font-bold text-primary"></div>
                 </div>
-
-                <!-- Campo -->
                 <div>
-                    <label class="text-sm font-medium text-on-surface-variant">
-                        Campo modificado
-                    </label>
-
-                    <div
-                        id="ver-campo"
-                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
-                    </div>
+                    <label class="font-bold text-rose-800 uppercase tracking-wider text-[10px]">Campo modificado</label>
+                    <div id="ver-campo" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 font-semibold text-noir"></div>
                 </div>
-
-                <!-- Usuario -->
                 <div>
-                    <label class="text-sm font-medium text-on-surface-variant">
-                        Usuario responsable
-                    </label>
-
-                    <div
-                        id="ver-usuario"
-                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
-                    </div>
+                    <label class="font-bold text-rose-800 uppercase tracking-wider text-[10px]">Usuario responsable</label>
+                    <div id="ver-usuario" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 font-semibold text-noir"></div>
                 </div>
-
-                <!-- Fecha -->
                 <div class="md:col-span-2">
-                    <label class="text-sm font-medium text-on-surface-variant">
-                        Fecha y hora
-                    </label>
-
-                    <div
-                        id="ver-fecha"
-                        class="mt-2 bg-surface-container-low rounded-xl px-4 py-3">
-                    </div>
+                    <label class="font-bold text-rose-800 uppercase tracking-wider text-[10px]">Fecha y hora</label>
+                    <div id="ver-fecha" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 font-semibold text-zinc-600"></div>
                 </div>
-
             </div>
 
             <!-- Valores -->
-            <div class="space-y-6 mt-8">
-
-                <!-- Valor anterior -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
                 <div>
-
-                    <label class="text-sm font-medium text-red-600">
-                        Valor anterior
-                    </label>
-
-                    <div
-                        id="ver-anterior"
-                        class="mt-2 bg-red-50 border border-red-100 rounded-2xl p-5 min-h-[140px] break-words whitespace-pre-wrap overflow-y-auto">
-
-                    </div>
-
+                    <label class="font-bold text-red-600 uppercase tracking-wider text-[10px]">Valor anterior</label>
+                    <div id="ver-anterior" class="mt-1 bg-red-50/60 border border-red-200 rounded-xl p-3 min-h-[100px] max-h-[150px] break-words whitespace-pre-wrap overflow-y-auto text-red-800 font-mono"></div>
                 </div>
-
-                <!-- Valor nuevo -->
                 <div>
-
-                    <label class="text-sm font-medium text-green-600">
-                        Valor nuevo
-                    </label>
-
-                    <div
-                        id="ver-nuevo"
-                        class="mt-2 bg-green-50 border border-green-100 rounded-2xl p-5 min-h-[140px] break-words whitespace-pre-wrap overflow-y-auto">
-
-                    </div>
-
+                    <label class="font-bold text-green-600 uppercase tracking-wider text-[10px]">Valor nuevo</label>
+                    <div id="ver-nuevo" class="mt-1 bg-green-50/60 border border-green-200 rounded-xl p-3 min-h-[100px] max-h-[150px] break-words whitespace-pre-wrap overflow-y-auto text-green-800 font-mono"></div>
                 </div>
-
             </div>
-
         </div>
 
         <!-- Footer -->
-        <div
-            class="border-t border-outline-variant/20 p-6 bg-surface-bright">
-
-            <button
-                class="cerrar-modal-auditoria w-full py-4 rounded-xl
-                bg-primary text-white">
-
-                Cerrar
-
+        <div class="border-t border-rose-100 px-6 py-4 bg-rose-50/30 flex justify-end shrink-0">
+            <button class="cerrar-modal-auditoria px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition-all cursor-pointer">
+                Cerrar Detalle
             </button>
-
         </div>
-
-    </main>
-
-</div>
-
-
-<!-- MODAL FILTROS AUDITORÍA -->
-<div
-    id="modal-filtros-auditoria"
-    class="hidden fixed inset-0 z-[999] items-center justify-center">
-
-    <!-- Fondo -->
-    <div
-        id="cerrar-filtros-auditoria-fondo"
-        class="absolute inset-0 bg-on-background/40 backdrop-blur-sm">
     </div>
-
-    <main
-        class="relative z-20 flex flex-col bg-surface-bright rounded-[28px]
-        shadow-[0_30px_60px_rgba(123,84,85,0.12)]
-        w-[92%] max-w-[650px] overflow-hidden animate-slide-up">
-
-        <!-- HEADER -->
-        <div class="relative h-40">
-
-            <img
-                class="w-full h-full object-cover"
-                src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=1200">
-
-            <div
-                class="absolute inset-0 bg-gradient-to-b from-transparent to-surface-bright">
-            </div>
-
-            <button
-                id="cerrar-modal-filtros-auditoria"
-                class="absolute top-4 right-4 flex justify-center items-center
-                bg-surface-bright/80 hover:bg-surface-bright rounded-full w-10 h-10">
-
-                <span class="material-symbols-outlined">
-                    close
-                </span>
-
-            </button>
-
-        </div>
-
-        <!-- CONTENIDO -->
-        <div class="flex-1 px-8 pt-8 pb-8">
-
-            <h3
-                class="mb-6 font-semibold text-primary text-2xl text-center">
-
-                Exportar Auditoría
-
-            </h3>
-
-            <div class="space-y-5">
-
-                <!-- FECHAS -->
-                <div>
-
-                    <label
-                        class="block mb-2 font-medium text-on-surface-variant text-sm">
-
-                        Rango de fechas
-
-                    </label>
-
-                    <div class="gap-4 grid grid-cols-2">
-
-                        <input
-                            type="date"
-                            id="fecha-desde"
-                            class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
-
-                        <input
-                            type="date"
-                            id="fecha-hasta"
-                            class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
-
-                    </div>
-
-                </div>
-
-                <!-- MODULO -->
-                <div>
-
-                    <label
-                        class="block mb-2 font-medium text-on-surface-variant text-sm">
-
-                        Módulo afectado
-
-                    </label>
-
-                    <select
-                        id="filtro-tabla"
-                        class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
-
-                        <option value="">
-                            Todos los módulos
-                        </option>
-
-                        <option value="usuarios">
-                            Usuarios
-                        </option>
-
-                        <option value="productos">
-                            Productos
-                        </option>
-
-                        <option value="categorias">
-                            Categorías
-                        </option>
-
-                        <option value="proveedores">
-                            Proveedores
-                        </option>
-
-                    </select>
-
-                </div>
-
-                <!-- USUARIO -->
-                <div>
-
-                    <label
-                        class="block mb-2 font-medium text-on-surface-variant text-sm">
-
-                        Usuario responsable
-
-                    </label>
-
-                    <select
-                        id="filtro-usuario"
-                        class="bg-surface-container-low px-4 py-3 rounded-xl w-full">
-
-                        <option value="">
-                            Todos los usuarios
-                        </option>
-
-                        <?php foreach ($usuarios as $usuario): ?>
-
-                            <option value="<?= $usuario['id'] ?>">
-
-                                <?= htmlspecialchars($usuario['nombre']) ?>
-
-                            </option>
-
-                        <?php endforeach; ?>
-
-                    </select>
-
-                </div>
-
-            </div>
-
-        </div>
-
-        <!-- FOOTER -->
-        <div
-            class="bg-surface-bright p-6 border-t border-outline-variant/20">
-
-            <div class="flex gap-3">
-
-                <button
-                    id="cancelar-filtros-auditoria"
-                    class="flex-1 py-3 border border-outline-variant rounded-xl">
-
-                    Cancelar
-
-                </button>
-
-                <button
-                    id="exportar-auditoria"
-                    class="flex-1 bg-primary py-3 rounded-xl text-white">
-
-                    Exportar Excel
-
-                </button>
-
-            </div>
-
-        </div>
-
-    </main>
-
 </div>
+
+
 
 <script src="../../assets/js/auditoria.js"></script>
-
 
 <?php include 'includes/footer.php'; ?>
