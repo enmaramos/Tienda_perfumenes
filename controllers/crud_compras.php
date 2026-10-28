@@ -34,11 +34,30 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         $stmt->execute();
         $resultado = $stmt->get_result();
 
+        $stmtVar = $conn->prepare("
+            SELECT id, producto_id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, imagen_url, activo 
+            FROM variantes_producto 
+            WHERE producto_id = ? 
+            ORDER BY activo DESC, id ASC
+        ");
+
         if ($resultado && $resultado->num_rows > 0) {
             while ($row = $resultado->fetch_assoc()) {
+                $variantes = [];
+                if ($stmtVar) {
+                    $prodId = intval($row['id']);
+                    $stmtVar->bind_param("i", $prodId);
+                    $stmtVar->execute();
+                    $resVar = $stmtVar->get_result();
+                    while ($v = $resVar->fetch_assoc()) {
+                        $variantes[] = $v;
+                    }
+                }
+                $row['variantes'] = $variantes;
                 $productos[] = $row;
             }
         }
+        if ($stmtVar) $stmtVar->close();
         $stmt->close();
     }
 
@@ -93,10 +112,31 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         exit;
     }
 
-    // Productos del detalle
-    $sqlD = "SELECT dc.id, dc.producto_id, dc.cantidad, dc.precio_costo, p.nombre, p.sku, p.stock_actual, p.imagen_url
+    // Productos del detalle (incluyendo soporte de variantes)
+    $sqlD = "SELECT 
+                dc.id, 
+                dc.producto_id, 
+                dc.variante_id,
+                dc.cantidad, 
+                dc.precio_costo, 
+                p.nombre AS producto_nombre,
+                vp.nombre_variante,
+                vp.medida,
+                vp.color,
+                CASE 
+                    WHEN dc.variante_id IS NOT NULL AND vp.id IS NOT NULL 
+                    THEN vp.nombre_variante
+                    ELSE p.nombre 
+                END AS nombre,
+                COALESCE(NULLIF(vp.sku_variante, ''), p.sku) AS sku,
+                CASE 
+                    WHEN dc.variante_id IS NOT NULL AND vp.id IS NOT NULL THEN vp.stock_actual 
+                    ELSE p.stock_actual 
+                END AS stock_actual,
+                COALESCE(NULLIF(vp.imagen_url, ''), p.imagen_url) AS imagen_url
              FROM detalle_compras dc
              INNER JOIN productos p ON dc.producto_id = p.id
+             LEFT JOIN variantes_producto vp ON dc.variante_id = vp.id
              WHERE dc.compra_id = ?";
     $stmtD = $conn->prepare($sqlD);
     $stmtD->bind_param("i", $compra_id);
@@ -182,12 +222,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
         $compra_id = $conn->insert_id;
 
-        // 2. Detalle y Auditoría
-        $sqlDetalle = "INSERT INTO detalle_compras (compra_id, producto_id, cantidad, precio_costo) VALUES (?, ?, ?, ?)";
+        // 2. Detalle y Auditoría (con soporte para variantes)
+        $sqlDetalle = "INSERT INTO detalle_compras (compra_id, producto_id, variante_id, cantidad, precio_costo) VALUES (?, ?, ?, ?, ?)";
         $stmtDetalle = $conn->prepare($sqlDetalle);
 
-        $sqlGetStock = "SELECT stock_actual, nombre FROM productos WHERE id = ? LIMIT 1";
-        $stmtGetStock = $conn->prepare($sqlGetStock);
+        $sqlGetStockProd = "SELECT stock_actual, nombre FROM productos WHERE id = ? LIMIT 1";
+        $stmtGetStockProd = $conn->prepare($sqlGetStockProd);
+
+        $sqlGetStockVar = "SELECT stock_actual, nombre_variante FROM variantes_producto WHERE id = ? LIMIT 1";
+        $stmtGetStockVar = $conn->prepare($sqlGetStockVar);
 
         $sqlAuditoria = "INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) 
                          VALUES (?, ?, ?, ?, ?, ?, NOW())";
@@ -195,25 +238,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
         foreach ($carrito as $item) {
             $producto_id = intval($item['id'] ?? 0);
+            $variante_id = !empty($item['variante_id']) ? intval($item['variante_id']) : null;
             $cantidad = intval($item['cantidad'] ?? 0);
             $precio_costo = floatval($item['precio_costo'] ?? 0);
 
-            $stmtDetalle->bind_param("iiid", $compra_id, $producto_id, $cantidad, $precio_costo);
+            $stmtDetalle->bind_param("iiiid", $compra_id, $producto_id, $variante_id, $cantidad, $precio_costo);
             $stmtDetalle->execute();
 
-            // Auditoría por producto
-            $stmtGetStock->bind_param("i", $producto_id);
-            $stmtGetStock->execute();
-            $prodData = $stmtGetStock->get_result()->fetch_assoc();
-            $stockActual = $prodData ? intval($prodData['stock_actual']) : 0;
+            if ($variante_id && $variante_id > 0) {
+                $stmtGetStockVar->bind_param("i", $variante_id);
+                $stmtGetStockVar->execute();
+                $varData = $stmtGetStockVar->get_result()->fetch_assoc();
+                $stockActual = $varData ? intval($varData['stock_actual']) : 0;
 
-            $tablaProd = "productos";
-            $campoMod = "Solicitud de compra (#$numero_orden)";
-            $strAnt = (string)$stockActual;
-            $strNvo = "Nueva orden (+$cantidad)";
+                $tablaAudit = "variantes_producto";
+                $campoMod = "Solicitud de compra (#$numero_orden)";
+                $strAnt = (string)$stockActual;
+                $strNvo = "Nueva orden (+$cantidad)";
 
-            $stmtAuditoria->bind_param("sisssi", $tablaProd, $producto_id, $campoMod, $strAnt, $strNvo, $usuario_id);
-            $stmtAuditoria->execute();
+                $stmtAuditoria->bind_param("sisssi", $tablaAudit, $variante_id, $campoMod, $strAnt, $strNvo, $usuario_id);
+                $stmtAuditoria->execute();
+            } else {
+                // Auditoría por producto base
+                $stmtGetStockProd->bind_param("i", $producto_id);
+                $stmtGetStockProd->execute();
+                $prodData = $stmtGetStockProd->get_result()->fetch_assoc();
+                $stockActual = $prodData ? intval($prodData['stock_actual']) : 0;
+
+                $tablaProd = "productos";
+                $campoMod = "Solicitud de compra (#$numero_orden)";
+                $strAnt = (string)$stockActual;
+                $strNvo = "Nueva orden (+$cantidad)";
+
+                $stmtAuditoria->bind_param("sisssi", $tablaProd, $producto_id, $campoMod, $strAnt, $strNvo, $usuario_id);
+                $stmtAuditoria->execute();
+            }
         }
 
         $conn->commit();
@@ -297,22 +356,36 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                 throw new Exception("No se enviaron los productos recibidos.");
             }
 
-            // Preparar sentencias
-            $stmtSumarStock = $conn->prepare("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?");
-            $stmtMovimiento = $conn->prepare("INSERT INTO movimientos_productos (producto_id, usuario_id, tipo_movimiento, cantidad_cambio, notas, fecha) VALUES (?, ?, 'COMPRA', ?, ?, NOW())");
-            $stmtGetStock   = $conn->prepare("SELECT stock_actual, nombre FROM productos WHERE id = ? LIMIT 1");
-            $stmtUpdateDetalle = $conn->prepare("UPDATE detalle_compras SET cantidad = ? WHERE id = ? AND compra_id = ?");
+            // Preparar sentencias (stocks independientes para producto base y variantes)
+            $stmtSumarStockProd = $conn->prepare("UPDATE productos SET stock_actual = stock_actual + ? WHERE id = ?");
+            $stmtSumarStockVar  = $conn->prepare("UPDATE variantes_producto SET stock_actual = stock_actual + ? WHERE id = ?");
+            $stmtMovimiento     = $conn->prepare("INSERT INTO movimientos_productos (producto_id, usuario_id, tipo_movimiento, cantidad_cambio, notas, fecha) VALUES (?, ?, 'COMPRA', ?, ?, NOW())");
+            $stmtGetStockProd   = $conn->prepare("SELECT stock_actual, nombre FROM productos WHERE id = ? LIMIT 1");
+            $stmtGetStockVar    = $conn->prepare("SELECT stock_actual, nombre_variante FROM variantes_producto WHERE id = ? LIMIT 1");
+            $stmtGetDetalleVar  = $conn->prepare("SELECT variante_id FROM detalle_compras WHERE id = ? AND compra_id = ? LIMIT 1");
+            $stmtUpdateDetalle  = $conn->prepare("UPDATE detalle_compras SET cantidad = ? WHERE id = ? AND compra_id = ?");
 
             $nuevoTotalCalculado = 0;
 
             foreach ($itemsRecibidos as $it) {
                 $detalle_id    = intval($it['detalle_id'] ?? 0);
                 $prod_id       = intval($it['producto_id'] ?? 0);
+                $variante_id   = !empty($it['variante_id']) ? intval($it['variante_id']) : 0;
                 $cantRecibida  = intval($it['cantidad_recibida'] ?? 0);
                 $precioCosto   = floatval($it['precio_costo'] ?? 0);
 
                 if ($cantRecibida < 0) {
                     throw new Exception("La cantidad recibida no puede ser negativa.");
+                }
+
+                // Si no vino variante_id en el JSON, consultarlo desde detalle_compras por seguridad
+                if ($variante_id <= 0 && $detalle_id > 0) {
+                    $stmtGetDetalleVar->bind_param("ii", $detalle_id, $compra_id);
+                    $stmtGetDetalleVar->execute();
+                    $detRow = $stmtGetDetalleVar->get_result()->fetch_assoc();
+                    if ($detRow && !empty($detRow['variante_id'])) {
+                        $variante_id = intval($detRow['variante_id']);
+                    }
                 }
 
                 // Actualizar detalle de compra con la cantidad efectivamente recibida
@@ -322,30 +395,58 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                 $nuevoTotalCalculado += ($cantRecibida * $precioCosto);
 
                 if ($cantRecibida > 0) {
-                    // Consultar stock antes de sumar
-                    $stmtGetStock->bind_param("i", $prod_id);
-                    $stmtGetStock->execute();
-                    $prodInfo = $stmtGetStock->get_result()->fetch_assoc();
-                    $stockAnt = intval($prodInfo['stock_actual'] ?? 0);
-                    $stockNvo = $stockAnt + $cantRecibida;
+                    if ($variante_id > 0) {
+                        // Consultar stock actual de la variante antes de sumar
+                        $stmtGetStockVar->bind_param("i", $variante_id);
+                        $stmtGetStockVar->execute();
+                        $varInfo = $stmtGetStockVar->get_result()->fetch_assoc();
+                        $stockAnt = intval($varInfo['stock_actual'] ?? 0);
+                        $stockNvo = $stockAnt + $cantRecibida;
+                        $nomVar   = $varInfo['nombre_variante'] ?? "Variante #$variante_id";
 
-                    // Sumar stock
-                    $stmtSumarStock->bind_param("ii", $cantRecibida, $prod_id);
-                    $stmtSumarStock->execute();
+                        // Sumar stock únicamente en variantes_producto
+                        $stmtSumarStockVar->bind_param("ii", $cantRecibida, $variante_id);
+                        $stmtSumarStockVar->execute();
 
-                    // Movimiento Kardex
-                    $notaKardex = "Entrada por compra orden: $numeroOrden (Fac: $factura_prov)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
-                    $stmtMovimiento->bind_param("iiis", $prod_id, $usuario_id, $cantRecibida, $notaKardex);
-                    $stmtMovimiento->execute();
+                        // Movimiento Kardex
+                        $notaKardex = "Entrada por compra orden: $numeroOrden (Variante: $nomVar | Fac: $factura_prov)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
+                        $stmtMovimiento->bind_param("iiis", $prod_id, $usuario_id, $cantRecibida, $notaKardex);
+                        $stmtMovimiento->execute();
 
-                    // Auditoría del producto recibido
-                    $tablaProductos  = "productos";
-                    $campoModificado = "Recepción de compra (#$numeroOrden)";
-                    $strAnt = (string)$stockAnt;
-                    $strNvo = (string)$stockNvo;
+                        // Auditoría de la variante recibida
+                        $tablaVariantes  = "variantes_producto";
+                        $campoModificado = "Recepción de compra (#$numeroOrden - $nomVar)";
+                        $strAnt = (string)$stockAnt;
+                        $strNvo = (string)$stockNvo;
 
-                    $stmtAuditoria->bind_param("sisssi", $tablaProductos, $prod_id, $campoModificado, $strAnt, $strNvo, $usuario_id);
-                    $stmtAuditoria->execute();
+                        $stmtAuditoria->bind_param("sisssi", $tablaVariantes, $variante_id, $campoModificado, $strAnt, $strNvo, $usuario_id);
+                        $stmtAuditoria->execute();
+                    } else {
+                        // Consultar stock antes de sumar (producto base)
+                        $stmtGetStockProd->bind_param("i", $prod_id);
+                        $stmtGetStockProd->execute();
+                        $prodInfo = $stmtGetStockProd->get_result()->fetch_assoc();
+                        $stockAnt = intval($prodInfo['stock_actual'] ?? 0);
+                        $stockNvo = $stockAnt + $cantRecibida;
+
+                        // Sumar stock únicamente en productos
+                        $stmtSumarStockProd->bind_param("ii", $cantRecibida, $prod_id);
+                        $stmtSumarStockProd->execute();
+
+                        // Movimiento Kardex
+                        $notaKardex = "Entrada por compra orden: $numeroOrden (Fac: $factura_prov)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
+                        $stmtMovimiento->bind_param("iiis", $prod_id, $usuario_id, $cantRecibida, $notaKardex);
+                        $stmtMovimiento->execute();
+
+                        // Auditoría del producto recibido
+                        $tablaProductos  = "productos";
+                        $campoModificado = "Recepción de compra (#$numeroOrden)";
+                        $strAnt = (string)$stockAnt;
+                        $strNvo = (string)$stockNvo;
+
+                        $stmtAuditoria->bind_param("sisssi", $tablaProductos, $prod_id, $campoModificado, $strAnt, $strNvo, $usuario_id);
+                        $stmtAuditoria->execute();
+                    }
                 }
             }
 
@@ -403,5 +504,145 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
         echo json_encode(["status" => "error", "message" => $e->getMessage()]);
         exit;
     }
+}
+
+// ============================================================================
+// 4. ACCIÓN: EXPORTAR COMPRAS A EXCEL (CSV UTF-8 - FILAS SEPARADAS POR PRODUCTO)
+// ============================================================================
+if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['accion'] === 'exportar_compras') {
+
+    if (ob_get_length()) ob_clean();
+
+    global $conn;
+
+    $proveedorId = isset($_GET['proveedor_id']) && $_GET['proveedor_id'] !== '' ? intval($_GET['proveedor_id']) : 0;
+    $estado      = isset($_GET['estado']) ? trim($_GET['estado']) : '';
+    $fechaDesde  = isset($_GET['fecha_desde']) ? trim($_GET['fecha_desde']) : '';
+    $fechaHasta  = isset($_GET['fecha_hasta']) ? trim($_GET['fecha_hasta']) : '';
+
+    $sql = "
+        SELECT 
+            c.id,
+            c.numero_orden,
+            c.numero_factura_proveedor,
+            c.fecha,
+            c.status,
+            c.total,
+            c.notas,
+            COALESCE(pr.nombre, 'Sin Proveedor') AS nombre_proveedor,
+            COALESCE(u.nombre, 'Sistema') AS nombre_usuario,
+            COALESCE(NULLIF(vp.sku_variante, ''), p.sku, 'S/N') AS sku_producto,
+            CASE 
+                WHEN dc.variante_id IS NOT NULL AND vp.id IS NOT NULL 
+                THEN vp.nombre_variante
+                ELSE COALESCE(p.nombre, 'Sin Producto')
+            END AS nombre_producto,
+            COALESCE(dc.cantidad, 0) AS cantidad_producto,
+            COALESCE(dc.precio_costo, 0) AS precio_costo_producto,
+            (COALESCE(dc.cantidad, 0) * COALESCE(dc.precio_costo, 0)) AS subtotal_producto
+        FROM compras c
+        LEFT JOIN detalle_compras dc ON dc.compra_id = c.id
+        LEFT JOIN productos p ON dc.producto_id = p.id
+        LEFT JOIN variantes_producto vp ON dc.variante_id = vp.id
+        LEFT JOIN proveedores pr ON c.proveedor_id = pr.id
+        LEFT JOIN usuarios u ON c.usuario_id = u.id
+        WHERE 1=1
+    ";
+
+    $params = [];
+    $types  = "";
+
+    if ($proveedorId > 0) {
+        $sql .= " AND c.proveedor_id = ?";
+        $params[] = $proveedorId;
+        $types   .= "i";
+    }
+
+    if (!empty($estado) && $estado !== 'todos') {
+        $estadoUpper = strtoupper($estado);
+        if ($estadoUpper === 'PENDIENTES') $estadoUpper = 'PENDIENTE';
+        if ($estadoUpper === 'RECIBIDOS')  $estadoUpper = 'RECIBIDO';
+        if ($estadoUpper === 'CANCELADOS') $estadoUpper = 'CANCELADO';
+
+        $sql .= " AND c.status = ?";
+        $params[] = $estadoUpper;
+        $types   .= "s";
+    }
+
+    if (!empty($fechaDesde)) {
+        $sql .= " AND DATE(c.fecha) >= ?";
+        $params[] = $fechaDesde;
+        $types   .= "s";
+    }
+
+    if (!empty($fechaHasta)) {
+        $sql .= " AND DATE(c.fecha) <= ?";
+        $params[] = $fechaHasta;
+        $types   .= "s";
+    }
+
+    $sql .= " ORDER BY c.id DESC, dc.id ASC";
+
+    $stmt = $conn->prepare($sql);
+    if (!empty($params)) {
+        $stmt->bind_param($types, ...$params);
+    }
+    $stmt->execute();
+    $resultado = $stmt->get_result();
+
+    $nombreArchivo = "compras_" . date("Y-m-d_H-i-s") . ".csv";
+
+    header("Content-Type: text/csv; charset=UTF-8");
+    header("Content-Disposition: attachment; filename=\"$nombreArchivo\"");
+
+    // BOM UTF-8 para compatibilidad directa con Microsoft Excel
+    echo "\xEF\xBB\xBF";
+
+    $salida = fopen("php://output", "w");
+
+    fputcsv(
+        $salida,
+        [
+            "N° Orden",
+            "N° Factura Proveedor",
+            "Proveedor",
+            "Estado",
+            "SKU",
+            "Producto / Variante",
+            "Cantidad",
+            "Costo Unitario (C$)",
+            "Subtotal Producto (C$)",
+            "Total Orden (C$)",
+            "Usuario",
+            "Fecha/Hora",
+            "Notas / Observaciones"
+        ],
+        ";"
+    );
+
+    while ($fila = $resultado->fetch_assoc()) {
+        fputcsv(
+            $salida,
+            [
+                $fila["numero_orden"] ?? "",
+                !empty($fila["numero_factura_proveedor"]) ? $fila["numero_factura_proveedor"] : "S/N",
+                $fila["nombre_proveedor"] ?? "Sin Proveedor",
+                $fila["status"] ?? "PENDIENTE",
+                $fila["sku_producto"] ?? "S/N",
+                str_replace(["\r", "\n"], " ", $fila["nombre_producto"] ?? "Sin Producto"),
+                intval($fila["cantidad_producto"] ?? 0),
+                number_format((float)($fila["precio_costo_producto"] ?? 0), 2, ".", ""),
+                number_format((float)($fila["subtotal_producto"] ?? 0), 2, ".", ""),
+                number_format((float)($fila["total"] ?? 0), 2, ".", ""),
+                $fila["nombre_usuario"] ?? "",
+                !empty($fila["fecha"]) ? date("d/m/Y H:i:s", strtotime($fila["fecha"])) : "",
+                str_replace(["\r", "\n"], " ", $fila["notas"] ?? "")
+            ],
+            ";"
+        );
+    }
+
+    fclose($salida);
+    exit;
 }
 ?>

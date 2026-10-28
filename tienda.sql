@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 27-10-2026 a las 01:08:17
+-- Tiempo de generación: 28-10-2026 a las 21:16:46
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.0.30
 
@@ -253,7 +253,7 @@ INSERT INTO `productos` (`id`, `sku`, `nombre`, `descripcion`, `precio_venta`, `
 (1, 'DIOR-SAU', 'Dior Sauvage', 'Fragancia fresca y noble con notas de bergamota.', 145.00, 20, 2, 50, 'uploads/productos/producto_1792626249_6ad94e49e36f7.jpg', 1, 1, 1, 0, 0, 0),
 (2, 'LAT-KHA', 'Lattafa Khamrah', 'Gourmand viral con canela, nuez moscada y dátiles.', 65.00, 15, 5, 30, NULL, 1, 1, 1, 0, 0, 0),
 (3, 'LAT-YAR', 'Lattafa Yara', 'Aroma rosado, dulce, tropical y avainillado.', 45.00, 25, 5, 50, NULL, 1, 1, 1, 0, 0, 0),
-(18, 'VAL-BIR-100ML', 'Born In Roma For Him Eau De Toilette Spray 100 Ml', 'El perfume que redefine la elegancia moderna.', 135.00, 0, 2, 20, 'uploads/productos/producto_1792783345_6adbb3f13007c.webp', 1, NULL, 1, 0, 0, 0);
+(18, 'VAL-BIR-100ML', 'Born In Roma For Him Eau De Toilette Spray 100 Ml', 'El perfume que redefine la elegancia moderna.', 135.00, 0, 2, 20, 'uploads/productos/producto_1792783345_6adbb3f13007c.webp', 1, 1, 1, 0, 0, 0);
 
 -- --------------------------------------------------------
 

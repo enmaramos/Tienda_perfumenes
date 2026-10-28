@@ -85,6 +85,15 @@ async function abrirModalNuevaCompra() {
 let productosProveedorActual = [];
 let proveedorIdSeleccionadoAnterior = "";
 
+// Configuración visual unificada Estilo Maison Rose para SweetAlert2
+const swalClassesMaisonRose = {
+    popup: 'rounded-3xl border border-rose-200/80 shadow-2xl bg-white',
+    title: 'font-serif text-xl font-bold text-noir',
+    htmlContainer: 'text-xs sm:text-sm text-zinc-600',
+    confirmButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-5 py-2.5 shadow-sm cursor-pointer',
+    cancelButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-5 py-2.5 cursor-pointer'
+};
+
 document.addEventListener("DOMContentLoaded", function () {
     const selectProveedor = document.getElementById("compra_proveedor_id");
 
@@ -99,11 +108,12 @@ document.addEventListener("DOMContentLoaded", function () {
                     text: 'Ya tienes productos agregados de otro proveedor. Al cambiarlo se vaciará el carrito actual.',
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#ba1a1a',
-                    cancelButtonColor: '#6c757d',
+                    confirmButtonColor: '#e11d48',
+                    cancelButtonColor: '#181114',
                     confirmButtonText: 'Sí, cambiar y vaciar',
                     cancelButtonText: 'Mantener actual',
-                    reverseButtons: true
+                    reverseButtons: true,
+                    customClass: swalClassesMaisonRose
                 }).then((result) => {
                     if (result.isConfirmed) {
                         carritoCompra = [];
@@ -172,54 +182,126 @@ async function cargarProductosPorProveedor(proveedorId) {
         productos.forEach(prod => {
             const imagenUrl = prod.imagen_url ? `/Tienda_perfumenes/${prod.imagen_url}` : null;
             const esActivo = parseInt(prod.activo) === 1;
+            const variantes = Array.isArray(prod.variantes) ? prod.variantes : [];
 
             const contenedorClases = esActivo
-                ? "group flex items-center gap-3 p-3 bg-surface-bright hover:bg-surface-container-high border border-outline-variant/20 rounded-xl transition-all"
-                : "group flex items-center gap-3 p-3 bg-surface-container-low border border-dashed border-error/40 rounded-xl opacity-50 hover:opacity-85 transition-all";
+                ? "bg-white border border-rose-200/80 rounded-2xl overflow-hidden shadow-2xs transition-all"
+                : "bg-surface-container-low border border-dashed border-error/40 rounded-2xl overflow-hidden opacity-60 hover:opacity-85 transition-all";
 
             const badgeEstado = esActivo
-                ? `<span class="text-[10px] bg-surface-container-highest px-2 py-0.5 rounded-full text-on-surface-variant font-medium">Stock: ${prod.stock_actual}</span>`
+                ? `<span class="text-[10px] bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full text-rose-800 font-semibold">Stock: ${prod.stock_actual}</span>`
                 : `<span class="text-[10px] bg-error/15 text-error px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
                      <span class="w-1.5 h-1.5 rounded-full bg-error inline-block animate-pulse"></span> DE BAJA (Stock: ${prod.stock_actual})
                    </span>`;
 
             const botonAgregar = esActivo
-                ? `<button type="button" onclick="intentarAgregarProducto(${prod.id})" class="inline-flex items-center justify-center w-8 h-8 bg-primary/10 text-primary hover:bg-primary hover:text-on-primary rounded-lg transition-all active:scale-90" title="Agregar al pedido">
+                ? `<button type="button" onclick="intentarAgregarProducto(${prod.id}, null)" class="inline-flex items-center justify-center w-8 h-8 bg-rose-100 text-rose-700 hover:bg-rose-600 hover:text-white rounded-xl transition-all active:scale-90 cursor-pointer" title="Agregar producto principal al pedido">
                      <span class="material-symbols-outlined text-[18px]">add</span>
                    </button>`
-                : `<button type="button" onclick="intentarAgregarProducto(${prod.id})" class="inline-flex items-center justify-center w-8 h-8 bg-error/10 text-error hover:bg-error hover:text-white rounded-lg transition-all active:scale-90" title="Producto de baja">
+                : `<button type="button" onclick="intentarAgregarProducto(${prod.id}, null)" class="inline-flex items-center justify-center w-8 h-8 bg-error/10 text-error hover:bg-error hover:text-white rounded-xl transition-all active:scale-90 cursor-pointer" title="Producto de baja">
                      <span class="material-symbols-outlined text-[18px]">add</span>
                    </button>`;
 
+            let htmlVariantes = "";
+            if (variantes.length > 0) {
+                let filasVariantes = "";
+                variantes.forEach(v => {
+                    const varActiva = esActivo && parseInt(v.activo) === 1;
+                    const imgVar = v.imagen_url ? `/Tienda_perfumenes/${v.imagen_url}` : imagenUrl;
+                    const detallesExtra = [
+                        v.medida ? v.medida : null,
+                        v.color ? `Color: ${v.color}` : null
+                    ].filter(Boolean).join(" · ");
+
+                    const badgeStockVar = varActiva
+                        ? `<span class="text-[10px] bg-white border border-rose-200 px-2 py-0.5 rounded-full text-rose-700 font-semibold">Stock: ${v.stock_actual}</span>`
+                        : `<span class="text-[10px] bg-error/15 text-error px-2 py-0.5 rounded-full font-bold uppercase">Inactiva (Stock: ${v.stock_actual})</span>`;
+
+                    const btnAgregarVar = varActiva
+                        ? `<button type="button" onclick="intentarAgregarProducto(${prod.id}, ${v.id})" class="inline-flex items-center justify-center w-7 h-7 bg-rose-600/10 text-rose-700 hover:bg-rose-600 hover:text-white rounded-lg transition-all active:scale-90 cursor-pointer" title="Agregar variante al pedido">
+                             <span class="material-symbols-outlined text-[16px]">add</span>
+                           </button>`
+                        : `<button type="button" onclick="intentarAgregarProducto(${prod.id}, ${v.id})" class="inline-flex items-center justify-center w-7 h-7 bg-error/10 text-error hover:bg-error hover:text-white rounded-lg transition-all active:scale-90 cursor-pointer" title="Variante de baja">
+                             <span class="material-symbols-outlined text-[16px]">add</span>
+                           </button>`;
+
+                    filasVariantes += `
+                        <div class="flex items-center gap-2.5 p-2 bg-rose-50/50 hover:bg-rose-50 border border-rose-100 rounded-xl transition-all">
+                            <div class="w-9 h-9 bg-white border border-rose-100 rounded-lg overflow-hidden flex justify-center items-center shrink-0">
+                                ${imgVar
+                                    ? `<img src="${imgVar}" class="w-full h-full object-cover ${!varActiva ? 'grayscale' : ''}" alt="${v.nombre_variante}" onerror="this.style.display='none'">`
+                                    : `<span class="material-symbols-outlined text-rose-300 text-[18px]">sell</span>`
+                                }
+                            </div>
+                            <div class="flex-1 min-w-0 pr-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-bold text-noir text-xs truncate">${v.nombre_variante}</span>
+                                    ${detallesExtra ? `<span class="text-[10px] text-rose-600 font-medium">(${detallesExtra})</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                    <span class="text-[10px] text-zinc-500 font-medium">SKU: ${v.sku_variante || 'S/N'}</span>
+                                    ${badgeStockVar}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2.5 shrink-0">
+                                <span class="block text-xs font-bold ${varActiva ? 'text-primary' : 'text-error'}">
+                                    C$ ${parseFloat(v.precio_venta || 0).toFixed(2)}
+                                </span>
+                                ${btnAgregarVar}
+                            </div>
+                        </div>`;
+                });
+
+                htmlVariantes = `
+                    <div class="border-t border-rose-100 bg-rose-50/20">
+                        <button type="button" onclick="toggleVariantesProducto(${prod.id}, ${variantes.length})"
+                            class="w-full px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-rose-700 hover:bg-rose-50/70 transition-colors cursor-pointer">
+                            <span class="flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[14px]">style</span>
+                                <span id="texto-toggle-var-${prod.id}">Ver variantes (${variantes.length})</span>
+                            </span>
+                            <span id="icono-toggle-var-${prod.id}" class="material-symbols-outlined text-[18px] transition-transform duration-200">expand_more</span>
+                        </button>
+                        <div id="contenedor-variantes-prod-${prod.id}" class="hidden px-3 pb-3 pt-1.5 space-y-1.5 border-t border-rose-100/60">
+                            ${filasVariantes}
+                        </div>
+                    </div>`;
+            }
+
             const htmlProducto = `
                 <div class="${contenedorClases}">
-                    
-                    <!-- FOTO / ÍCONO -->
-                    <div class="w-12 h-12 bg-surface-container-high rounded-lg overflow-hidden flex justify-center items-center shrink-0">
-                        ${imagenUrl
-                            ? `<img src="${imagenUrl}" class="w-full h-full object-cover ${!esActivo ? 'grayscale' : ''}" alt="${prod.nombre}" onerror="this.style.display='none'">`
-                            : `<span class="material-symbols-outlined text-outline text-[22px]">inventory_2</span>`
-                        }
-                    </div>
+                    <div class="group flex items-center gap-3 p-3 hover:bg-rose-50/30 transition-all">
+                        <!-- FOTO / ÍCONO -->
+                        <div class="w-12 h-12 bg-surface-container-high rounded-lg overflow-hidden flex justify-center items-center shrink-0">
+                            ${imagenUrl
+                                ? `<img src="${imagenUrl}" class="w-full h-full object-cover ${!esActivo ? 'grayscale' : ''}" alt="${prod.nombre}" onerror="this.style.display='none'">`
+                                : `<span class="material-symbols-outlined text-outline text-[22px]">inventory_2</span>`
+                            }
+                        </div>
 
-                    <!-- INFORMACIÓN -->
-                    <div class="flex-1 min-w-0 pr-2">
-                        <h4 class="font-semibold ${esActivo ? 'text-on-surface' : 'text-on-surface line-through decoration-error/50'} text-sm truncate">
-                            ${prod.nombre}
-                        </h4>
-                        <div class="flex items-center gap-2 mt-0.5 flex-wrap">
-                            <span class="text-[11px] text-outline font-medium">SKU: ${prod.sku || 'S/N'}</span>
-                            ${badgeEstado}
+                        <!-- INFORMACIÓN -->
+                        <div class="flex-1 min-w-0 pr-2">
+                            <div class="flex items-center gap-1.5">
+                                <h4 class="font-semibold ${esActivo ? 'text-on-surface' : 'text-on-surface line-through decoration-error/50'} text-sm truncate">
+                                    ${prod.nombre}
+                                </h4>
+                                <span class="text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase shrink-0">Principal</span>
+                            </div>
+                            <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span class="text-[11px] text-outline font-medium">SKU: ${prod.sku || 'S/N'}</span>
+                                ${badgeEstado}
+                            </div>
+                        </div>
+
+                        <!-- PRECIO Y BOTÓN + -->
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="block text-xs font-bold ${esActivo ? 'text-primary' : 'text-error'}">
+                                C$ ${parseFloat(prod.precio_venta).toFixed(2)}
+                            </span>
+                            ${botonAgregar}
                         </div>
                     </div>
-
-                    <!-- PRECIO Y BOTÓN + -->
-                    <div class="flex items-center gap-3 shrink-0">
-                        <span class="block text-xs font-bold ${esActivo ? 'text-primary' : 'text-error'}">
-                            C$ ${parseFloat(prod.precio_venta).toFixed(2)}
-                        </span>
-                        ${botonAgregar}
-                    </div>
+                    ${htmlVariantes}
                 </div>`;
 
             contenedor.innerHTML += htmlProducto;
@@ -234,6 +316,27 @@ async function cargarProductosPorProveedor(proveedorId) {
     }
 }
 
+// Función para desplegar u ocultar las variantes de un producto en el catálogo del proveedor
+function toggleVariantesProducto(productoId, cantidad) {
+    const contenedorVar = document.getElementById(`contenedor-variantes-prod-${productoId}`);
+    const icono = document.getElementById(`icono-toggle-var-${productoId}`);
+    const texto = document.getElementById(`texto-toggle-var-${productoId}`);
+
+    if (!contenedorVar) return;
+
+    const estaOculto = contenedorVar.classList.contains("hidden");
+
+    if (estaOculto) {
+        contenedorVar.classList.remove("hidden");
+        if (icono) icono.classList.add("rotate-180");
+        if (texto) texto.textContent = `Ocultar variantes (${cantidad})`;
+    } else {
+        contenedorVar.classList.add("hidden");
+        if (icono) icono.classList.remove("rotate-180");
+        if (texto) texto.textContent = `Ver variantes (${cantidad})`;
+    }
+}
+
 // ============================================================================
 // GESTIÓN DINÁMICA DEL CARRITO DE COMPRA (CON RESTRICCIÓN DE PROVEEDOR)
 // ============================================================================
@@ -243,9 +346,9 @@ let proveedorActualId = null;
 let proveedorActualNombre = "";
 
 /**
- * Función interceptora para validar antes de agregar al carrito
+ * Función interceptora para validar antes de agregar al carrito (soporta producto base y variantes)
  */
-function intentarAgregarProducto(productoId) {
+function intentarAgregarProducto(productoId, varianteId = null) {
     const producto = productosProveedorActual.find(p => parseInt(p.id) === parseInt(productoId));
     if (!producto) return;
 
@@ -256,9 +359,29 @@ function intentarAgregarProducto(productoId) {
             title: '¡Producto no disponible!',
             text: `El producto "${producto.nombre}" se encuentra dado de baja. No es posible realizar compras de productos inactivos.`,
             confirmButtonText: 'Entendido',
-            confirmButtonColor: '#dc2626'
+            confirmButtonColor: '#e11d48',
+            customClass: swalClassesMaisonRose
         });
         return;
+    }
+
+    let variante = null;
+    if (varianteId !== null && varianteId !== undefined) {
+        const listaVar = Array.isArray(producto.variantes) ? producto.variantes : [];
+        variante = listaVar.find(v => parseInt(v.id) === parseInt(varianteId));
+        if (!variante) return;
+
+        if (parseInt(variante.activo) === 0 || variante.activo === false || variante.activo === "0") {
+            Swal.fire({
+                icon: 'error',
+                title: '¡Variante no disponible!',
+                text: `La presentación "${variante.nombre_variante}" se encuentra dada de baja.`,
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#e11d48',
+                customClass: swalClassesMaisonRose
+            });
+            return;
+        }
     }
 
     // 2. VALIDACIÓN: Proveedor único por orden de compra
@@ -271,9 +394,10 @@ function intentarAgregarProducto(productoId) {
             Swal.fire({
                 icon: 'error',
                 title: 'Proveedor no coincidente',
-                html: `Esta orden ya contiene productos del proveedor <b>"${proveedorActualNombre}"</b>.<br><br>Una orden de compra solo puede procesar productos de un único proveedor a la vez.`,
+                html: `Esta orden ya contiene productos del proveedor <b class="text-rose-700">"${proveedorActualNombre}"</b>.<br><br>Una orden de compra solo puede procesar productos de un único proveedor a la vez.`,
                 confirmButtonText: 'Entendido',
-                confirmButtonColor: '#ba1a1a'
+                confirmButtonColor: '#e11d48',
+                customClass: swalClassesMaisonRose
             });
             return;
         }
@@ -283,29 +407,42 @@ function intentarAgregarProducto(productoId) {
         proveedorActualNombre = nombreProveedorSeleccionado;
     }
 
-    agregarAlCarrito(producto);
+    agregarAlCarrito(producto, variante);
 }
 
 /**
- * 1. Agregar o incrementar producto en el carrito
+ * 1. Agregar o incrementar producto o variante en el carrito
  */
-function agregarAlCarrito(producto) {
+function agregarAlCarrito(producto, variante = null) {
     const idProducto = parseInt(producto.id);
-    const itemExistente = carritoCompra.find(item => item.id === idProducto);
+    const idVariante = variante ? parseInt(variante.id) : null;
+    const cartKey = idVariante ? `var_${idVariante}` : `prod_${idProducto}`;
+
+    const itemExistente = carritoCompra.find(item => item.cart_key === cartKey);
 
     if (itemExistente) {
         itemExistente.cantidad += 1;
     } else {
-        const costoBase = parseFloat(producto.precio_venta) || 0.00;
+        const costoBase = variante
+            ? (parseFloat(variante.precio_venta) || parseFloat(producto.precio_venta) || 0.00)
+            : (parseFloat(producto.precio_venta) || 0.00);
+
+        const imgPath = (variante && variante.imagen_url) ? variante.imagen_url : producto.imagen_url;
+        const etiquetaVariante = variante
+            ? `${variante.nombre_variante}${variante.medida ? ' (' + variante.medida + ')' : ''}`
+            : null;
 
         carritoCompra.push({
+            cart_key: cartKey,
             id: idProducto,
-            nombre: producto.nombre,
-            sku: producto.sku || 'S/N',
+            variante_id: idVariante,
+            variante_nombre: etiquetaVariante,
+            nombre: variante ? variante.nombre_variante : producto.nombre,
+            sku: (variante && variante.sku_variante) ? variante.sku_variante : (producto.sku || 'S/N'),
             precio_costo: costoBase,
-            precio_anterior: parseFloat(producto.ultimo_costo || producto.precio_venta) || 0.00,
+            precio_anterior: costoBase,
             cantidad: 1,
-            imagen_url: producto.imagen_url ? `/Tienda_perfumenes/${producto.imagen_url}` : null
+            imagen_url: imgPath ? `/Tienda_perfumenes/${imgPath}` : null
         });
     }
 
@@ -315,25 +452,25 @@ function agregarAlCarrito(producto) {
 /**
  * 2. Modificar cantidad (+ / - / input)
  */
-function cambiarCantidad(id, cambio) {
-    const item = carritoCompra.find(item => item.id === id);
+function cambiarCantidad(cartKey, cambio) {
+    const item = carritoCompra.find(item => item.cart_key === String(cartKey));
     if (!item) return;
 
     if (item.cantidad + cambio <= 0) {
-        confirmarEliminarDelCarrito(id);
+        confirmarEliminarDelCarrito(cartKey);
     } else {
         item.cantidad += cambio;
         renderizarCarrito();
     }
 }
 
-function actualizarCantidadManual(id, nuevaCantidad) {
-    const item = carritoCompra.find(item => item.id === id);
+function actualizarCantidadManual(cartKey, nuevaCantidad) {
+    const item = carritoCompra.find(item => item.cart_key === String(cartKey));
     if (!item) return;
 
     const cant = parseInt(nuevaCantidad);
     if (isNaN(cant) || cant <= 0) {
-        confirmarEliminarDelCarrito(id);
+        confirmarEliminarDelCarrito(cartKey);
     } else {
         item.cantidad = cant;
         renderizarCarrito();
@@ -343,8 +480,8 @@ function actualizarCantidadManual(id, nuevaCantidad) {
 /**
  * 3. Actualizar costo unitario manualmente
  */
-function actualizarCostoManual(id, nuevoCosto) {
-    const item = carritoCompra.find(item => item.id === id);
+function actualizarCostoManual(cartKey, nuevoCosto) {
+    const item = carritoCompra.find(item => item.cart_key === String(cartKey));
     if (!item) return;
 
     const costo = parseFloat(nuevoCosto);
@@ -355,8 +492,8 @@ function actualizarCostoManual(id, nuevoCosto) {
 /**
  * 4. Confirmación con SweetAlert2 antes de eliminar del carrito
  */
-function confirmarEliminarDelCarrito(id) {
-    const item = carritoCompra.find(i => i.id === id);
+function confirmarEliminarDelCarrito(cartKey) {
+    const item = carritoCompra.find(i => i.cart_key === String(cartKey));
     const nombreProducto = item ? item.nombre : "este producto";
 
     Swal.fire({
@@ -364,21 +501,25 @@ function confirmarEliminarDelCarrito(id) {
         text: `¿Estás seguro de que deseas eliminar "${nombreProducto}" de la lista de compra?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#ba1a1a',
-        cancelButtonColor: '#6c757d',
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#181114',
         confirmButtonText: 'Sí, quitar',
         cancelButtonText: 'Cancelar',
-        reverseButtons: true
+        reverseButtons: true,
+        customClass: swalClassesMaisonRose
     }).then((result) => {
         if (result.isConfirmed) {
-            eliminarDelCarrito(id);
+            eliminarDelCarrito(cartKey);
 
             const Toast = Swal.mixin({
                 toast: true,
                 position: 'top-end',
                 showConfirmButton: false,
                 timer: 1500,
-                timerProgressBar: true
+                timerProgressBar: true,
+                customClass: {
+                    popup: 'rounded-2xl border border-rose-200 bg-white/95 backdrop-blur-md shadow-lg'
+                }
             });
             Toast.fire({
                 icon: 'info',
@@ -388,8 +529,8 @@ function confirmarEliminarDelCarrito(id) {
     });
 }
 
-function eliminarDelCarrito(id) {
-    carritoCompra = carritoCompra.filter(item => item.id !== id);
+function eliminarDelCarrito(cartKey) {
+    carritoCompra = carritoCompra.filter(item => item.cart_key !== String(cartKey));
 
     // Si el carrito queda totalmente vacío, liberamos la restricción de proveedor
     if (carritoCompra.length === 0) {
@@ -413,10 +554,10 @@ function renderizarCarrito() {
 
     if (carritoCompra.length === 0) {
         contenedor.innerHTML = `
-            <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-12 text-center text-on-surface-variant">
-                <span class="mb-1 text-2xl text-outline material-symbols-outlined">shopping_cart</span>
-                <p class="font-medium text-xs">El carrito de compra está vacío</p>
-                <p class="mt-0.5 text-[10px] text-outline">Agrega productos desde la columna izquierda</p>
+            <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-12 text-center text-muted">
+                <span class="mb-1 text-2xl text-rose-300 material-symbols-outlined">shopping_cart</span>
+                <p class="font-medium text-xs text-noir/70">El carrito de compra está vacío</p>
+                <p class="mt-0.5 text-[10px] text-muted">Agrega productos desde la columna izquierda</p>
             </div>`;
         if (badgeCantidadItems) badgeCantidadItems.textContent = "0";
         if (labelTotal) labelTotal.textContent = "C$ 0.00";
@@ -434,60 +575,67 @@ function renderizarCarrito() {
             ? `C$ ${item.precio_anterior.toFixed(2)}`
             : `C$ ${item.precio_costo.toFixed(2)}`;
 
+        const badgeTipo = item.variante_id
+            ? `<span class="inline-block text-[9px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold uppercase">Variante: ${item.variante_nombre}</span>`
+            : `<span class="inline-block text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase">Producto Principal</span>`;
+
         const htmlItem = `
-            <div class="bg-surface-bright shadow-sm p-3.5 border border-outline-variant/20 rounded-2xl animate-fade-in">
+            <div class="bg-white shadow-xs p-3.5 border border-rose-200/80 rounded-2xl animate-fade-in">
             
                 <!-- FILA SUPERIOR: FOTO, NOMBRE Y SUBTOTAL -->
                 <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 bg-surface-container-high rounded-xl flex justify-center items-center overflow-hidden shrink-0">
+                    <div class="w-11 h-11 bg-rose-50/70 border border-rose-100 rounded-xl flex justify-center items-center overflow-hidden shrink-0">
                         ${item.imagen_url
                             ? `<img src="${item.imagen_url}" class="w-full h-full object-cover" alt="${item.nombre}" onerror="this.style.display='none'">`
-                            : `<span class="material-symbols-outlined text-outline text-[20px]">inventory_2</span>`
+                            : `<span class="material-symbols-outlined text-rose-400 text-[20px]">inventory_2</span>`
                         }
                     </div>
 
                     <div class="flex-1 pr-2 min-w-0">
-                        <h4 class="font-semibold text-on-surface text-xs sm:text-sm truncate">${item.nombre}</h4>
-                        <p class="text-[10px] text-outline">SKU: ${item.sku}</p>
+                        <h4 class="font-bold text-noir text-xs sm:text-sm truncate" title="${item.nombre}">${item.nombre}</h4>
+                        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <p class="text-[10px] text-muted">SKU: ${item.sku}</p>
+                            ${badgeTipo}
+                        </div>
                     </div>
 
                     <div class="text-right shrink-0">
-                        <span class="block text-[9px] text-outline font-medium uppercase tracking-wider">Subtotal</span>
-                        <p class="font-bold text-primary text-xs sm:text-sm">C$ ${subtotal.toFixed(2)}</p>
+                        <span class="block text-[9px] text-muted font-bold uppercase tracking-wider">Subtotal</span>
+                        <p class="font-black text-rose-700 text-xs sm:text-sm">C$ ${subtotal.toFixed(2)}</p>
                     </div>
                 </div>
 
                 <!-- FILA INFERIOR: COSTO, CANTIDAD Y BOTÓN QUITAR -->
-                <div class="gap-3 grid grid-cols-1 sm:grid-cols-12 items-start mt-2.5 pt-2.5 border-outline-variant/20 border-t">
+                <div class="gap-3 grid grid-cols-1 sm:grid-cols-12 items-start mt-2.5 pt-2.5 border-rose-100 border-t">
                     
                     <!-- COSTO UNITARIO -->
                     <div class="sm:col-span-5">
-                        <label class="block mb-1 text-[10px] font-medium text-on-surface-variant">Costo Unitario (C$)</label>
+                        <label class="block mb-1 text-[10px] font-bold text-noir/80">Costo Unitario (C$)</label>
                         <input type="number" step="0.01" min="0" value="${item.precio_costo.toFixed(2)}"
-                            onchange="actualizarCostoManual(${item.id}, this.value)"
-                            class="bg-surface-container-low px-2.5 border border-outline-variant/30 focus:border-primary rounded-lg w-full h-8 font-semibold text-on-surface text-xs outline-none transition-all">
+                            onchange="actualizarCostoManual('${item.cart_key}', this.value)"
+                            class="bg-rose-50/40 px-2.5 border border-rose-200 focus:border-rose-500 rounded-lg w-full h-8 font-bold text-noir text-xs outline-none transition-all">
                         
-                        <span class="block mt-1 text-[9px] text-outline font-medium">
-                            Precio anterior: <b class="text-on-surface font-semibold">${precioAnteriorTexto}</b>
+                        <span class="block mt-1 text-[9px] text-muted font-medium">
+                            Precio ref.: <b class="text-noir font-semibold">${precioAnteriorTexto}</b>
                         </span>
                     </div>
 
                     <!-- CANTIDAD (+ / -) -->
                     <div class="sm:col-span-4">
-                        <label class="block mb-1 text-[10px] font-medium text-on-surface-variant">Cantidad</label>
+                        <label class="block mb-1 text-[10px] font-bold text-noir/80">Cantidad</label>
                         <div class="flex items-center gap-1">
-                            <button type="button" onclick="cambiarCantidad(${item.id}, -1)" class="flex justify-center items-center hover:bg-surface-container-high border border-outline-variant/30 rounded-lg w-7 h-8 text-on-surface-variant transition active:scale-95">-</button>
+                            <button type="button" onclick="cambiarCantidad('${item.cart_key}', -1)" class="flex justify-center items-center hover:bg-rose-50 border border-rose-200 rounded-lg w-7 h-8 font-bold text-noir transition active:scale-95">-</button>
                             <input type="number" min="1" value="${item.cantidad}"
-                                onchange="actualizarCantidadManual(${item.id}, this.value)"
-                                class="bg-surface-container-low border border-outline-variant/30 rounded-lg w-10 h-8 font-semibold text-center text-on-surface text-xs outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                            <button type="button" onclick="cambiarCantidad(${item.id}, 1)" class="flex justify-center items-center bg-primary hover:bg-primary/90 rounded-lg w-7 h-8 text-on-primary transition active:scale-95">+</button>
+                                onchange="actualizarCantidadManual('${item.cart_key}', this.value)"
+                                class="bg-rose-50/40 border border-rose-200 rounded-lg w-10 h-8 font-bold text-center text-noir text-xs outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                            <button type="button" onclick="cambiarCantidad('${item.cart_key}', 1)" class="flex justify-center items-center bg-rose-600 hover:bg-rose-700 rounded-lg w-7 h-8 font-bold text-white transition active:scale-95">+</button>
                         </div>
                     </div>
 
                     <!-- BOTÓN QUITAR -->
                     <div class="sm:col-span-3 flex sm:justify-end pt-4 sm:pt-3">
-                        <button type="button" onclick="confirmarEliminarDelCarrito(${item.id})"
-                            class="flex justify-center items-center gap-1 bg-error-container/20 hover:bg-error-container/40 px-2.5 rounded-lg w-full sm:w-auto h-8 font-medium text-error text-[11px] transition-all active:scale-95">
+                        <button type="button" onclick="confirmarEliminarDelCarrito('${item.cart_key}')"
+                            class="flex justify-center items-center gap-1 bg-red-50 hover:bg-red-100 border border-red-200/80 px-2.5 rounded-lg w-full sm:w-auto h-8 font-bold text-red-600 text-[11px] transition-all active:scale-95">
                             <span class="material-symbols-outlined text-[14px]">delete</span>
                             <span>Quitar</span>
                         </button>
@@ -525,8 +673,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 icon: "warning",
                 title: "Carrito vacío",
                 text: "Agrega al menos un producto antes de registrar la compra.",
-                confirmButtonColor: '#7b5455',
-                confirmButtonText: "Entendido"
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: "Entendido",
+                customClass: swalClassesMaisonRose
             });
             return;
         }
@@ -541,8 +690,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 icon: "warning",
                 title: "Proveedor requerido",
                 text: "Selecciona un proveedor antes de registrar la compra.",
-                confirmButtonColor: '#7b5455',
-                confirmButtonText: "Entendido"
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: "Entendido",
+                customClass: swalClassesMaisonRose
             });
             return;
         }
@@ -559,8 +709,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 icon: "error",
                 title: "Número de orden inválido",
                 text: "No se pudo obtener el número de orden de compra.",
-                confirmButtonColor: '#ba1a1a',
-                confirmButtonText: "Entendido"
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: "Entendido",
+                customClass: swalClassesMaisonRose
             });
             return;
         }
@@ -575,21 +726,22 @@ document.addEventListener("DOMContentLoaded", function () {
         const confirmacion = await Swal.fire({
             title: '¿Confirmar Orden de Compra?',
             html: `
-                <div class="text-left text-sm space-y-1 bg-surface-container-low p-3 rounded-xl border border-outline-variant/30">
-                    <p><b>N° Orden:</b> #${numero_orden}</p>
+                <div class="text-left text-sm space-y-1.5 bg-rose-50/70 p-4 rounded-2xl border border-rose-200/80 text-noir">
+                    <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span></p>
                     <p><b>Proveedor:</b> ${nombreProveedor}</p>
                     <p><b>Productos:</b> ${carritoCompra.length} ítem(s)</p>
-                    <p class="text-primary font-bold text-base mt-2">Total: C$ ${totalActual.toFixed(2)}</p>
+                    <p class="text-rose-700 font-black text-base pt-2 border-t border-rose-200/60 mt-2">Total: C$ ${totalActual.toFixed(2)}</p>
                 </div>
-                <p class="text-xs text-on-surface-variant mt-3">La orden se creará en estado <b>PENDIENTE</b> (el stock se ingresará al finalizar la compra).</p>
+                <p class="text-xs text-muted mt-3">La orden se creará en estado <b class="text-amber-700">PENDIENTE</b> (el stock se ingresará al finalizar la compra).</p>
             `,
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#7b5455',
-            cancelButtonColor: '#6c757d',
+            confirmButtonColor: '#e11d48',
+            cancelButtonColor: '#181114',
             confirmButtonText: 'Sí, generar orden',
             cancelButtonText: 'Revisar pedido',
-            reverseButtons: true
+            reverseButtons: true,
+            customClass: swalClassesMaisonRose
         });
 
         if (!confirmacion.isConfirmed) return;
@@ -623,8 +775,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     icon: "success",
                     title: "¡Orden registrada!",
                     text: `La orden #${data.numero_orden} quedó registrada en estado PENDIENTE.`,
-                    confirmButtonColor: '#7b5455',
-                    confirmButtonText: "Aceptar"
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: "Aceptar",
+                    customClass: swalClassesMaisonRose
                 });
 
                 window.location.reload();
@@ -634,8 +787,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     icon: "error",
                     title: "No se pudo registrar",
                     text: data.message || "Ocurrió un error al guardar la compra.",
-                    confirmButtonColor: '#ba1a1a',
-                    confirmButtonText: "Entendido"
+                    confirmButtonColor: '#dc2626',
+                    confirmButtonText: "Entendido",
+                    customClass: swalClassesMaisonRose
                 });
             }
 
@@ -645,8 +799,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 icon: "error",
                 title: "Error",
                 text: "No fue posible comunicarse con el servidor.",
-                confirmButtonColor: '#ba1a1a',
-                confirmButtonText: "Entendido"
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: "Entendido",
+                customClass: swalClassesMaisonRose
             });
         } finally {
             if (botonGuardar) {
@@ -708,7 +863,7 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
     inputFactura.value = "";
     inputNotas.value = "";
     productosOrdenActual = [];
-    contenedor.innerHTML = `<div class="p-6 text-center text-xs text-on-surface-variant flex items-center justify-center gap-2"><span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Cargando productos...</div>`;
+    contenedor.innerHTML = `<div class="p-6 text-center text-xs text-muted flex items-center justify-center gap-2"><span class="material-symbols-outlined animate-spin text-sm text-rose-500">progress_activity</span> Cargando productos...</div>`;
 
     modal.classList.remove("hidden");
     modal.classList.add("flex");
@@ -729,30 +884,30 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
                 const img = it.imagen_url ? `/Tienda_perfumenes/${it.imagen_url}` : null;
 
                 contenedor.innerHTML += `
-                    <div class="flex items-center justify-between p-2.5 bg-surface-bright rounded-xl border border-outline-variant/20 gap-3">
+                    <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-rose-200/80 gap-3 shadow-2xs">
                         <div class="flex items-center gap-2.5 flex-1 min-w-0">
-                            <div class="w-9 h-9 rounded-lg bg-surface-container-high flex justify-center items-center overflow-hidden shrink-0">
-                                ${img ? `<img src="${img}" class="w-full h-full object-cover" alt="${it.nombre}">` : `<span class="material-symbols-outlined text-outline text-[18px]">inventory_2</span>`}
+                            <div class="w-9 h-9 rounded-lg bg-rose-50/70 border border-rose-100 flex justify-center items-center overflow-hidden shrink-0">
+                                ${img ? `<img src="${img}" class="w-full h-full object-cover" alt="${it.nombre}">` : `<span class="material-symbols-outlined text-rose-400 text-[18px]">inventory_2</span>`}
                             </div>
                             <div class="min-w-0">
-                                <h4 class="font-semibold text-xs text-on-surface truncate">${it.nombre}</h4>
-                                <p class="text-[10px] text-outline">SKU: ${it.sku || 'S/N'} · Costo: C$ ${parseFloat(it.precio_costo).toFixed(2)}</p>
+                                <h4 class="font-bold text-xs text-noir truncate">${it.nombre}</h4>
+                                <p class="text-[10px] text-muted">SKU: ${it.sku || 'S/N'} · Costo: C$ ${parseFloat(it.precio_costo).toFixed(2)}</p>
                             </div>
                         </div>
 
                         <!-- Cantidad Fija Estática -->
-                        <div class="flex items-center gap-1.5 shrink-0 bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant/30 select-none">
-                            <span class="text-[10px] text-on-surface-variant font-medium">A ingresar:</span>
-                            <span class="text-xs font-bold text-primary font-mono">${it.cantidad} uds</span>
+                        <div class="flex items-center gap-1.5 shrink-0 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200/80 select-none">
+                            <span class="text-[10px] text-muted font-medium">A ingresar:</span>
+                            <span class="text-xs font-black text-rose-700 font-mono">${it.cantidad} uds</span>
                         </div>
                     </div>
                 `;
             });
         } else {
-            contenedor.innerHTML = `<div class="p-4 text-center text-xs text-error">Error al cargar productos de la orden.</div>`;
+            contenedor.innerHTML = `<div class="p-4 text-center text-xs text-red-600 font-semibold">Error al cargar productos de la orden.</div>`;
         }
     } catch (e) {
-        contenedor.innerHTML = `<div class="p-4 text-center text-xs text-error">Error de comunicación con el servidor.</div>`;
+        contenedor.innerHTML = `<div class="p-4 text-center text-xs text-red-600 font-semibold">Error de comunicación con el servidor.</div>`;
     }
 }
 
@@ -782,16 +937,18 @@ document.addEventListener("DOMContentLoaded", function () {
                     icon: 'warning',
                     title: 'N° de Factura Requerido',
                     text: 'Debes ingresar el número de factura física del proveedor para poder finalizar la compra.',
-                    confirmButtonColor: '#7b5455',
-                    confirmButtonText: 'Entendido'
+                    confirmButtonColor: '#e11d48',
+                    confirmButtonText: 'Entendido',
+                    customClass: swalClassesMaisonRose
                 });
                 return;
             }
 
-            // 2. Mapear los productos cargados con sus cantidades exactas
+            // 2. Mapear los productos cargados con sus cantidades exactas (incluyendo variante_id si aplica)
             const itemsRecibidos = productosOrdenActual.map(it => ({
                 detalle_id: parseInt(it.id),
                 producto_id: parseInt(it.producto_id),
+                variante_id: it.variante_id ? parseInt(it.variante_id) : null,
                 cantidad_recibida: parseInt(it.cantidad),
                 precio_costo: parseFloat(it.precio_costo)
             }));
@@ -822,8 +979,9 @@ document.addEventListener("DOMContentLoaded", function () {
                         icon: 'success',
                         title: '¡Compra Finalizada con Éxito!',
                         text: data.message,
-                        confirmButtonColor: '#7b5455',
-                        confirmButtonText: 'Aceptar'
+                        confirmButtonColor: '#e11d48',
+                        confirmButtonText: 'Aceptar',
+                        customClass: swalClassesMaisonRose
                     });
                     window.location.reload();
                 } else {
@@ -831,7 +989,8 @@ document.addEventListener("DOMContentLoaded", function () {
                         icon: 'error',
                         title: 'No se pudo finalizar',
                         text: data.message || 'Error en el servidor.',
-                        confirmButtonColor: '#ba1a1a'
+                        confirmButtonColor: '#dc2626',
+                        customClass: swalClassesMaisonRose
                     });
                 }
             } catch (err) {
@@ -840,7 +999,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     icon: 'error',
                     title: 'Error',
                     text: 'No fue posible comunicarse con el servidor.',
-                    confirmButtonColor: '#ba1a1a'
+                    confirmButtonColor: '#dc2626',
+                    customClass: swalClassesMaisonRose
                 });
             } finally {
                 btn.disabled = false;
@@ -891,8 +1051,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     icon: 'warning',
                     title: 'Motivo Requerido',
                     text: 'Debes ingresar el motivo de cancelación para registrarlo en la auditoría.',
-                    confirmButtonColor: '#ba1a1a',
-                    confirmButtonText: 'Entendido'
+                    confirmButtonColor: '#dc2626',
+                    confirmButtonText: 'Entendido',
+                    customClass: swalClassesMaisonRose
                 });
                 return;
             }
@@ -921,8 +1082,9 @@ document.addEventListener("DOMContentLoaded", function () {
                         icon: 'success',
                         title: '¡Orden Cancelada!',
                         text: data.message,
-                        confirmButtonColor: '#7b5455',
-                        confirmButtonText: 'Aceptar'
+                        confirmButtonColor: '#e11d48',
+                        confirmButtonText: 'Aceptar',
+                        customClass: swalClassesMaisonRose
                     });
                     window.location.reload();
                 } else {
@@ -930,7 +1092,8 @@ document.addEventListener("DOMContentLoaded", function () {
                         icon: 'error',
                         title: 'No se pudo cancelar',
                         text: data.message || 'Error en el servidor.',
-                        confirmButtonColor: '#ba1a1a'
+                        confirmButtonColor: '#dc2626',
+                        customClass: swalClassesMaisonRose
                     });
                 }
             } catch (err) {
@@ -939,7 +1102,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     icon: 'error',
                     title: 'Error',
                     text: 'No fue posible comunicarse con el servidor.',
-                    confirmButtonColor: '#ba1a1a'
+                    confirmButtonColor: '#dc2626',
+                    customClass: swalClassesMaisonRose
                 });
             } finally {
                 btn.disabled = false;
@@ -1267,4 +1431,170 @@ function imprimirComprobanteCompra() {
         ventana.print();
         ventana.close();
     }, 450);
+}
+
+/////////////////////////////////////////////////////////////
+//////////////// EXPORTAR COMPRAS (SWEETALERT2) //////////////
+/////////////////////////////////////////////////////////////
+
+window.toggleOpcionesExportarCompras = function(tipo) {
+    const selProveedor = document.getElementById('export_select_proveedor');
+    const selEstado    = document.getElementById('export_select_estado');
+    const inpDesde     = document.getElementById('export_input_desde');
+    const inpHasta     = document.getElementById('export_input_hasta');
+
+    if (selProveedor) selProveedor.disabled = (tipo !== 'proveedor');
+    if (selEstado)    selEstado.disabled    = (tipo !== 'estado');
+    if (inpDesde)     inpDesde.disabled     = (tipo !== 'fecha');
+    if (inpHasta)     inpHasta.disabled     = (tipo !== 'fecha');
+};
+
+function exportarComprasExcel() {
+    let opcionesProveedores = document.querySelector('select[name="proveedor"]')?.innerHTML || `
+        <option value="">Todos los proveedores</option>
+    `;
+
+    // Limpiar el atributo selected que venga del filtro actual de la vista
+    opcionesProveedores = opcionesProveedores.replace(/selected/gi, '');
+
+    Swal.fire({
+        title: 'Exportar Compras',
+        html: `
+            <div class="text-left space-y-4 pt-2">
+                <p class="text-xs text-zinc-500 mb-3">Selecciona una modalidad para generar tu reporte de compras:</p>
+                
+                <!-- Opción 1: Todo -->
+                <label class="flex items-center gap-3 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <input type="radio" name="tipo_exportacion_compras" value="todos" checked class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportarCompras('todos')">
+                    <div class="min-w-0">
+                        <span class="block text-xs font-bold text-noir">📋 Exportar Todo</span>
+                        <span class="block text-[10px] text-zinc-500">Incluye todo el historial de órdenes de compra sin filtros.</span>
+                    </div>
+                </label>
+
+                <!-- Opción 2: Por Proveedor -->
+                <label class="flex flex-col gap-2 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="tipo_exportacion_compras" value="proveedor" class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportarCompras('proveedor')">
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-noir">🏢 Filtrar por Proveedor</span>
+                            <span class="block text-[10px] text-zinc-500">Exporta las compras realizadas a un proveedor específico.</span>
+                        </div>
+                    </div>
+                    <select id="export_select_proveedor" disabled class="w-full bg-white border border-rose-200 text-xs rounded-xl px-3 py-2 text-noir focus:outline-none disabled:opacity-50 transition-opacity mt-1">
+                        ${opcionesProveedores}
+                    </select>
+                </label>
+
+                <!-- Opción 3: Por Estado -->
+                <label class="flex flex-col gap-2 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="tipo_exportacion_compras" value="estado" class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportarCompras('estado')">
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-noir">🏷️ Filtrar por Estado</span>
+                            <span class="block text-[10px] text-zinc-500">Exporta las órdenes según su estado actual (Pendientes, Recibidos o Cancelados).</span>
+                        </div>
+                    </div>
+                    <select id="export_select_estado" disabled class="w-full bg-white border border-rose-200 text-xs rounded-xl px-3 py-2 text-noir focus:outline-none disabled:opacity-50 transition-opacity mt-1">
+                        <option value="">Seleccione un estado...</option>
+                        <option value="PENDIENTE">Pendientes</option>
+                        <option value="RECIBIDO">Recibidos</option>
+                        <option value="CANCELADO">Cancelados</option>
+                    </select>
+                </label>
+
+                <!-- Opción 4: Por Fechas -->
+                <label class="flex flex-col gap-2 p-3 rounded-2xl bg-rose-50/50 border border-rose-200/80 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <div class="flex items-center gap-3">
+                        <input type="radio" name="tipo_exportacion_compras" value="fecha" class="accent-rose-600 w-4 h-4" onchange="toggleOpcionesExportarCompras('fecha')">
+                        <div class="min-w-0">
+                            <span class="block text-xs font-bold text-noir">📅 Filtrar por Rango de Fechas</span>
+                            <span class="block text-[10px] text-zinc-500">Exporta las órdenes de compra dentro de un periodo de tiempo.</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mt-1">
+                        <input type="date" id="export_input_desde" disabled class="bg-white border border-rose-200 px-3 py-2 rounded-xl w-full text-xs text-noir disabled:opacity-50">
+                        <input type="date" id="export_input_hasta" disabled class="bg-white border border-rose-200 px-3 py-2 rounded-xl w-full text-xs text-noir disabled:opacity-50">
+                    </div>
+                </label>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Descargar Excel',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#e11d48',
+        cancelButtonColor: '#181114',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        customClass: {
+            popup: 'rounded-3xl border border-rose-200/80 shadow-2xl',
+            title: 'font-serif text-xl font-bold text-noir',
+            confirmButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-4 py-3',
+            cancelButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-4 py-3'
+        },
+        preConfirm: () => {
+            let seleccion  = document.querySelector('input[name="tipo_exportacion_compras"]:checked').value;
+            let proveedor  = '';
+            let estado     = '';
+            let fechaDesde = '';
+            let fechaHasta = '';
+
+            if (seleccion === 'proveedor') {
+                proveedor = document.getElementById('export_select_proveedor').value;
+                if (!proveedor) {
+                    Swal.showValidationMessage('Por favor selecciona un proveedor válido.');
+                    return false;
+                }
+            } else if (seleccion === 'estado') {
+                estado = document.getElementById('export_select_estado').value;
+                if (!estado) {
+                    Swal.showValidationMessage('Por favor selecciona un estado válido.');
+                    return false;
+                }
+            } else if (seleccion === 'fecha') {
+                fechaDesde = document.getElementById('export_input_desde').value;
+                fechaHasta = document.getElementById('export_input_hasta').value;
+                if (!fechaDesde || !fechaHasta) {
+                    Swal.showValidationMessage('Por favor completa ambas fechas.');
+                    return false;
+                }
+                if (fechaDesde > fechaHasta) {
+                    Swal.showValidationMessage('La fecha inicial no puede ser mayor que la fecha final.');
+                    return false;
+                }
+            }
+
+            return { proveedor, estado, fechaDesde, fechaHasta };
+        }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            let filtros = result.value;
+
+            let url = "../../controllers/crud_compras.php?accion=exportar_compras";
+            url += "&proveedor_id=" + encodeURIComponent(filtros.proveedor || '');
+            url += "&estado=" + encodeURIComponent(filtros.estado || '');
+            url += "&fecha_desde=" + encodeURIComponent(filtros.fechaDesde || '');
+            url += "&fecha_hasta=" + encodeURIComponent(filtros.fechaHasta || '');
+
+            const iframe = document.createElement("iframe");
+            iframe.style.display = "none";
+            iframe.src = url;
+            document.body.appendChild(iframe);
+
+            Swal.fire({
+                icon: "success",
+                title: "Descarga iniciada",
+                text: "El archivo se está descargando correctamente.",
+                confirmButtonText: "OK",
+                confirmButtonColor: '#e11d48',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                customClass: swalClassesMaisonRose
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    location.reload();
+                }
+            });
+        }
+    });
 }
