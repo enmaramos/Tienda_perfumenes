@@ -1,1364 +1,741 @@
-// =====================================================
-// MODAL AGREGAR USUARIO
-// =====================================================
-
-const btnAbrirModalUsuario =
-    document.getElementById(
-        "abrir-modal-usuario"
-    );
-
-const modalUsuario =
-    document.getElementById(
-        "modal-usuario"
-    );
-
-const btnCerrarModalUsuario =
-    document.getElementById(
-        "cerrar-modal-usuario"
-    );
-
-const btnCancelarModalUsuario =
-    document.getElementById(
-        "cancelar-modal-usuario"
-    );
-
-
-// =====================================================
-// FUNCIÓN LIMPIAR MODAL
-// =====================================================
-
-function limpiarModalUsuario() {
-
-    document.getElementById(
-        "form-usuario"
-    ).reset();
-
-    previewFotoUsuario.src = "";
-
-    previewFotoUsuario.classList.add(
-        "hidden"
-    );
-
-    iconoFotoUsuario.classList.remove(
-        "hidden"
-    );
-
-    inputFotoUsuario.value = "";
-
-}
-
-
-// =====================================================
-// FUNCIÓN CERRAR MODAL
-// =====================================================
-
-function cerrarModalUsuario() {
-
-    limpiarModalUsuario();
-
-    modalUsuario.classList.add(
-        "hidden"
-    );
-
-    modalUsuario.classList.remove(
-        "flex"
-    );
-
-}
-
-
-// =====================================================
-// ABRIR MODAL
-// =====================================================
-
-btnAbrirModalUsuario?.addEventListener(
-    "click",
-    () => {
-
-        limpiarModalUsuario();
-
-        modalUsuario.classList.remove(
-            "hidden"
-        );
-
-        modalUsuario.classList.add(
-            "flex"
-        );
-
-    }
-);
-
-
-// =====================================================
-// CERRAR CON X
-// =====================================================
-
-btnCerrarModalUsuario?.addEventListener(
-    "click",
-    cerrarModalUsuario
-);
-
-
-// =====================================================
-// CERRAR CON CANCELAR
-// =====================================================
-
-btnCancelarModalUsuario?.addEventListener(
-    "click",
-    cerrarModalUsuario
-);
-
-
-// =====================================================
-// GUARDAR USUARIO
-// =====================================================
-
-const btnGuardarUsuario =
-    document.getElementById(
-        "guardar-usuario"
-    );
-
-btnGuardarUsuario?.addEventListener(
-    "click",
-    () => {
-
-        const nombre =
-            document.getElementById(
-                "nombre-usuario"
-            ).value.trim();
-
-        const email =
-            document.getElementById(
-                "email-usuario"
-            ).value.trim();
-
-        const password =
-            document.getElementById(
-                "password-usuario"
-            ).value;
-
-        const confirmarPassword =
-            document.getElementById(
-                "confirmar-password-usuario"
-            ).value;
-
-        const rol =
-            document.getElementById(
-                "rol-usuario"
-            ).value;
-
-        const foto =
-            document.getElementById(
-                "foto-usuario"
-            ).files[0];
-
-
-        // ========================
-        // VALIDACIONES
-        // ========================
-
-        if (
-            nombre === "" ||
-            email === "" ||
-            password === "" ||
-            confirmarPassword === "" ||
-            rol === ""
-        ) {
-
-            Swal.fire({
-                icon: "warning",
-                title: "Campos incompletos",
-                text: "Debe completar todos los campos."
-            });
-
-            return;
-        }
-
-        if (password !== confirmarPassword) {
-
-            Swal.fire({
-                icon: "warning",
-                title: "Contraseñas diferentes",
-                text: "Las contraseñas no coinciden."
-            });
-
-            return;
-        }
-
-
-        // ========================
-        // VALIDAR SEGURIDAD CONTRASEÑA
-        // ========================
-
-        const regexPassword =
-            /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#_-]).{8,}$/;
-
-        if (!regexPassword.test(password)) {
-
-            Swal.fire({
-                icon: "warning",
-                title: "Contraseña insegura",
-                html: `
-            La contraseña debe tener:
-            <br><br>
-            • Mínimo 8 caracteres<br>
-            • Una letra mayúscula<br>
-            • Una letra minúscula<br>
-            • Un número<br>
-            • Un carácter especial
-        `
-            });
-
-            return;
-        }
-
-        // ========================
-        // FORMDATA
-        // ========================
-
-        const datos =
-            new FormData();
-
-        datos.append(
-            "accion",
-            "guardar"
-        );
-
-        datos.append(
-            "nombre",
-            nombre
-        );
-
-        datos.append(
-            "email",
-            email
-        );
-
-        datos.append(
-            "password",
-            password
-        );
-
-        datos.append(
-            "rol_id",
-            rol
-        );
-
-        if (foto) {
-
-            datos.append(
-                "foto",
-                foto
-            );
-
-        }
-
-
-        // ========================
-        // PETICIÓN AJAX
-        // ========================
-
-        fetch(
-            "../../controllers/crud_usuario.php",
-            {
-                method: "POST",
-                body: datos
+/**
+ * usuarios.js - Gestión del Módulo de Usuarios (Maison Rose Theme)
+ * Soporta creación, edición, visualización, cambio de estado (auditoría limpia), filtros y exportación a Excel.
+ * Los modales únicamente se cierran con sus botones específicos (X y Cancelar).
+ */
+
+document.addEventListener("DOMContentLoaded", function () {
+    initModalesUsuarios();
+    initAccionesUsuarios();
+    initBuscadorEnVivo();
+    initTogglePasswords();
+});
+
+/* ==========================================================================
+   1. CONTROLADORES DE MODALES (CREAR, EDITAR Y VER FICHA)
+   ========================================================================== */
+function initModalesUsuarios() {
+    const modalCrear = document.getElementById("modal-usuario");
+    const modalEditar = document.getElementById("modal-editar-usuario");
+    const modalVer = document.getElementById("modal-ver-usuario");
+
+    const btnAbrirCrear = document.getElementById("abrir-modal-usuario");
+    const btnCerrarCrear = document.getElementById("cancelar-modal-usuario");
+    const btnCerrarCrearX = document.getElementById("cerrar-modal-usuario-x");
+
+    const btnCerrarEditar = document.getElementById("cancelar-modal-editar-usuario");
+    const btnCerrarEditarX = document.getElementById("cerrar-modal-editar-x");
+
+    const btnCerrarVer = document.getElementById("cerrar-modal-ver");
+    const btnCerrarVerX = document.getElementById("cerrar-modal-ver-x");
+
+    // Selectores de foto Crear
+    const btnSubirFotoCrear = document.getElementById("btn-seleccionar-foto-crear");
+    const inputFotoCrear = document.getElementById("crear-foto-input");
+    const containerFotoCrear = document.getElementById("crear-avatar-container");
+    const previewFotoCrear = document.getElementById("crear-preview-foto");
+    const iconoFotoCrear = document.getElementById("crear-icono-foto");
+
+    // Selectores de foto Editar
+    const btnSubirFotoEditar = document.getElementById("btn-seleccionar-foto-editar");
+    const inputFotoEditar = document.getElementById("editar-foto-input");
+    const containerFotoEditar = document.getElementById("editar-avatar-container");
+    const previewFotoEditar = document.getElementById("editar-preview-foto");
+    const iconoFotoEditar = document.getElementById("editar-icono-foto");
+
+    // Subir foto en Crear
+    const triggerFotoCrear = () => inputFotoCrear?.click();
+    btnSubirFotoCrear?.addEventListener("click", triggerFotoCrear);
+    containerFotoCrear?.addEventListener("click", triggerFotoCrear);
+
+    inputFotoCrear?.addEventListener("change", function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            if (previewFotoCrear) {
+                previewFotoCrear.src = ev.target.result;
+                previewFotoCrear.classList.remove("hidden");
             }
-        )
-            .then(response => response.json())
-            .then(data => {
+            if (iconoFotoCrear) iconoFotoCrear.classList.add("hidden");
+        };
+        reader.readAsDataURL(file);
+    });
 
-                if (data.success) {
+    // Subir foto en Editar
+    const triggerFotoEditar = () => inputFotoEditar?.click();
+    btnSubirFotoEditar?.addEventListener("click", triggerFotoEditar);
+    containerFotoEditar?.addEventListener("click", triggerFotoEditar);
 
-                    Swal.fire({
-                        icon: "success",
-                        title: "Usuario guardado",
-                        text: data.mensaje,
-                        confirmButtonColor: "#7B5455"
-                    }).then(() => {
+    inputFotoEditar?.addEventListener("change", function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            if (previewFotoEditar) {
+                previewFotoEditar.src = ev.target.result;
+                previewFotoEditar.classList.remove("hidden");
+            }
+            if (iconoFotoEditar) iconoFotoEditar.classList.add("hidden");
+        };
+        reader.readAsDataURL(file);
+    });
 
-                        cerrarModalUsuario();
+    // Abrir Modal Crear
+    btnAbrirCrear?.addEventListener("click", () => {
+        document.getElementById("form-usuario")?.reset();
+        if (previewFotoCrear) {
+            previewFotoCrear.src = "";
+            previewFotoCrear.classList.add("hidden");
+        }
+        if (iconoFotoCrear) iconoFotoCrear.classList.remove("hidden");
+        modalCrear?.classList.remove("hidden");
+        modalCrear?.classList.add("flex");
+        document.getElementById("crear-nombre")?.focus();
+    });
 
-                        location.reload();
+    // Funciones de cierre (SOLO mediante botones X o Cancelar)
+    const cerrarCrear = () => {
+        modalCrear?.classList.add("hidden");
+        modalCrear?.classList.remove("flex");
+    };
+    btnCerrarCrear?.addEventListener("click", cerrarCrear);
+    btnCerrarCrearX?.addEventListener("click", cerrarCrear);
 
-                    });
+    const cerrarEditar = () => {
+        modalEditar?.classList.add("hidden");
+        modalEditar?.classList.remove("flex");
+    };
+    btnCerrarEditar?.addEventListener("click", cerrarEditar);
+    btnCerrarEditarX?.addEventListener("click", cerrarEditar);
 
-                } else {
+    const cerrarVer = () => {
+        modalVer?.classList.add("hidden");
+        modalVer?.classList.remove("flex");
+    };
+    btnCerrarVer?.addEventListener("click", cerrarVer);
+    btnCerrarVerX?.addEventListener("click", cerrarVer);
 
-                    Swal.fire({
-                        icon: "error",
-                        title: "Error",
-                        text: data.mensaje
-                    });
+    // Los modales no se cierran al hacer click fuera del contenedor ni con clics en el backdrop.
+}
 
-                }
+/* ==========================================================================
+   2. TOGGLE VISIBILIDAD DE CONTRASEÑAS
+   ========================================================================== */
+function initTogglePasswords() {
+    const bindToggle = (btnId, inputId) => {
+        const btn = document.getElementById(btnId);
+        const input = document.getElementById(inputId);
+        if (!btn || !input) return;
 
-            })
-            .catch(error => {
+        btn.addEventListener("click", () => {
+            const esPassword = input.type === "password";
+            input.type = esPassword ? "text" : "password";
+            const icon = btn.querySelector("i");
+            if (icon) {
+                icon.className = esPassword ? "ph-bold ph-eye-slash text-base text-rose-600" : "ph-bold ph-eye text-base text-zinc-400";
+            }
+        });
+    };
 
-                console.error(error);
+    bindToggle("toggle-crear-pass", "crear-password");
+    bindToggle("toggle-crear-confirm-pass", "crear-confirmar-password");
+    bindToggle("toggle-editar-pass", "editar-password");
+    bindToggle("toggle-editar-confirm-pass", "editar-confirmar-password");
+}
 
+/* ==========================================================================
+   3. ACCIONES CRUD (GUARDAR, EDITAR, VER, CAMBIAR ESTADO)
+   ========================================================================== */
+function initAccionesUsuarios() {
+    const modalCrear = document.getElementById("modal-usuario");
+    const modalEditar = document.getElementById("modal-editar-usuario");
+    const modalVer = document.getElementById("modal-ver-usuario");
+
+    // A) GUARDAR NUEVO USUARIO
+    const btnGuardar = document.getElementById("guardar-usuario");
+    btnGuardar?.addEventListener("click", function () {
+        const nombre = document.getElementById("crear-nombre")?.value.trim();
+        const email = document.getElementById("crear-email")?.value.trim();
+        const password = document.getElementById("crear-password")?.value;
+        const confirmPass = document.getElementById("crear-confirmar-password")?.value;
+        const rolId = document.getElementById("crear-rol")?.value;
+        const inputFoto = document.getElementById("crear-foto-input");
+
+        if (!nombre || !email || !password || !rolId) {
+            Swal.fire({
+                icon: "warning",
+                title: "Campos obligatorios",
+                text: "Por favor completa el nombre, correo, contraseña y rol del usuario.",
+                confirmButtonColor: "#e11d48",
+                customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+            });
+            return;
+        }
+
+        if (password !== confirmPass) {
+            Swal.fire({
+                icon: "warning",
+                title: "Contraseñas no coinciden",
+                text: "La confirmación de la contraseña no coincide con la original.",
+                confirmButtonColor: "#e11d48",
+                customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+            });
+            document.getElementById("crear-confirmar-password")?.focus();
+            return;
+        }
+
+        if (password.length < 6) {
+            Swal.fire({
+                icon: "warning",
+                title: "Contraseña muy corta",
+                text: "La contraseña debe tener al menos 6 caracteres por seguridad.",
+                confirmButtonColor: "#e11d48",
+                customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+            });
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("accion", "guardar");
+        formData.append("nombre", nombre);
+        formData.append("email", email);
+        formData.append("password", password);
+        formData.append("rol_id", rolId);
+
+        if (inputFoto && inputFoto.files.length > 0) {
+            formData.append("foto", inputFoto.files[0]);
+        }
+
+        btnGuardar.disabled = true;
+        btnGuardar.classList.add("opacity-50", "cursor-not-allowed");
+
+        fetch("../../controllers/crud_usuario.php", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            btnGuardar.disabled = false;
+            btnGuardar.classList.remove("opacity-50", "cursor-not-allowed");
+
+            if (data.success || data.ok) {
+                Swal.fire({
+                    icon: "success",
+                    title: "¡Usuario Registrado!",
+                    text: data.mensaje || "El usuario fue creado correctamente.",
+                    confirmButtonColor: "#e11d48",
+                    customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+                }).then(() => {
+                    modalCrear?.classList.add("hidden");
+                    modalCrear?.classList.remove("flex");
+                    location.reload();
+                });
+            } else {
                 Swal.fire({
                     icon: "error",
-                    title: "Error",
-                    text: "No se pudo guardar el usuario."
+                    title: "Error al registrar",
+                    text: data.mensaje || "Ocurrió un error al crear la cuenta.",
+                    confirmButtonColor: "#e11d48",
+                    customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
                 });
-
+            }
+        })
+        .catch(err => {
+            btnGuardar.disabled = false;
+            btnGuardar.classList.remove("opacity-50", "cursor-not-allowed");
+            console.error(err);
+            Swal.fire({
+                icon: "error",
+                title: "Error de conexión",
+                text: "No se pudo conectar con el servidor.",
+                confirmButtonColor: "#e11d48"
             });
+        });
+    });
 
-    }
-);
+    // B) ABRIR MODAL EDITAR CON DATOS
+    document.addEventListener("click", function (e) {
+        const btnEdit = e.target.closest(".editar-usuario");
+        if (!btnEdit) return;
 
+        const fila = btnEdit.closest("tr");
+        if (!fila) return;
 
+        const id = fila.dataset.id;
+        const nombre = fila.dataset.nombre || "";
+        const email = fila.dataset.email || "";
+        const rolId = fila.dataset.rolId || "";
+        const fotoUrl = fila.dataset.foto || "";
 
-// =====================================================
-// SELECCIONAR FOTO USUARIO
-// =====================================================
+        document.getElementById("editar-id").value = id;
+        document.getElementById("editar-nombre").value = nombre;
+        document.getElementById("editar-email").value = email;
+        document.getElementById("editar-rol").value = rolId;
 
-const selectorFotoUsuario =
-    document.getElementById(
-        "abrir-selector-foto-usuario"
-    );
+        // Limpiar inputs de contraseña
+        const pass = document.getElementById("editar-password");
+        const confirmPass = document.getElementById("editar-confirmar-password");
+        if (pass) pass.value = "";
+        if (confirmPass) confirmPass.value = "";
 
-const inputFotoUsuario =
-    document.getElementById(
-        "foto-usuario"
-    );
+        // Reset file input
+        const fileInput = document.getElementById("editar-foto-input");
+        if (fileInput) fileInput.value = "";
 
-const previewFotoUsuario =
-    document.getElementById(
-        "preview-foto-usuario"
-    );
+        // Preview foto
+        const previewFoto = document.getElementById("editar-preview-foto");
+        const iconoFoto = document.getElementById("editar-icono-foto");
 
-const iconoFotoUsuario =
-    document.getElementById(
-        "icono-foto-usuario"
-    );
-
-
-// Abrir explorador de archivos
-selectorFotoUsuario?.addEventListener(
-    "click",
-    () => {
-
-        inputFotoUsuario.click();
-
-    }
-);
-
-
-// Mostrar vista previa
-inputFotoUsuario?.addEventListener(
-    "change",
-    function () {
-
-        const archivo =
-            this.files[0];
-
-        if (!archivo) return;
-
-        const lector =
-            new FileReader();
-
-        lector.onload =
-            function (e) {
-
-                previewFotoUsuario.src =
-                    e.target.result;
-
-                previewFotoUsuario.classList.remove(
-                    "hidden"
-                );
-
-                iconoFotoUsuario.classList.add(
-                    "hidden"
-                );
-
-            };
-
-        lector.readAsDataURL(
-            archivo
-        );
-
-    }
-);
-
-
-
-// =====================================================
-// MOSTRAR / OCULTAR CONTRASEÑA
-// =====================================================
-
-// Contraseña
-document.getElementById(
-    "toggle-password"
-)?.addEventListener(
-    "click",
-    () => {
-
-        const input =
-            document.getElementById(
-                "password-usuario"
-            );
-
-        const icono =
-            document.getElementById(
-                "icon-password"
-            );
-
-        if (input.type === "password") {
-
-            input.type = "text";
-
-            icono.textContent =
-                "visibility_off";
-
+        if (fotoUrl) {
+            previewFoto.src = fotoUrl;
+            previewFoto.classList.remove("hidden");
+            iconoFoto?.classList.add("hidden");
         } else {
-
-            input.type = "password";
-
-            icono.textContent =
-                "visibility";
-
+            previewFoto.src = "";
+            previewFoto.classList.add("hidden");
+            iconoFoto?.classList.remove("hidden");
         }
 
-    }
-);
-
-
-// Confirmar contraseña
-document.getElementById(
-    "toggle-confirmar-password"
-)?.addEventListener(
-    "click",
-    () => {
-
-        const input =
-            document.getElementById(
-                "confirmar-password-usuario"
-            );
-
-        const icono =
-            document.getElementById(
-                "icon-confirmar-password"
-            );
-
-        if (input.type === "password") {
-
-            input.type = "text";
-
-            icono.textContent =
-                "visibility_off";
-
-        } else {
-
-            input.type = "password";
-
-            icono.textContent =
-                "visibility";
-
-        }
-
-    }
-);
-
-
-// ====================================================================================
-// MODAL EDITAR USUARIO
-// ====================================================================================
-
-const modalEditarUsuario =
-    document.getElementById(
-        "modal-editar-usuario"
-    );
-
-const btnCerrarModalEditarUsuario =
-    document.getElementById(
-        "cerrar-modal-editar-usuario"
-    );
-
-const btnCancelarModalEditarUsuario =
-    document.getElementById(
-        "cancelar-modal-editar-usuario"
-    );
-
-const previewFotoEditarUsuario =
-    document.getElementById(
-        "preview-foto-editar-usuario"
-    );
-
-const iconoFotoEditarUsuario =
-    document.getElementById(
-        "icono-foto-editar-usuario"
-    );
-
-const inputFotoEditarUsuario =
-    document.getElementById(
-        "foto-editar-usuario"
-    );
-
-
-// =====================================================
-// LIMPIAR MODAL EDITAR
-// =====================================================
-
-function limpiarModalEditarUsuario() {
-
-    document.getElementById(
-        "form-editar-usuario"
-    ).reset();
-
-    previewFotoEditarUsuario.src = "";
-
-    previewFotoEditarUsuario.classList.add(
-        "hidden"
-    );
-
-    iconoFotoEditarUsuario.classList.remove(
-        "hidden"
-    );
-
-    inputFotoEditarUsuario.value = "";
-
-}
-
-
-// =====================================================
-// CERRAR MODAL EDITAR
-// =====================================================
-
-function cerrarModalEditarUsuario() {
-
-    limpiarModalEditarUsuario();
-
-    modalEditarUsuario.classList.add(
-        "hidden"
-    );
-
-    modalEditarUsuario.classList.remove(
-        "flex"
-    );
-
-}
-
-
-// =====================================================
-// BOTONES EDITAR 
-// =====================================================
-
-document.addEventListener(
-    "click",
-    (e) => {
-
-        const boton =
-            e.target.closest(
-                ".editar-usuario"
-            );
-
-        if (!boton) return;
-
-        limpiarModalEditarUsuario();
-
-        // ID
-        document.getElementById(
-            "editar-id-usuario"
-        ).value =
-            boton.dataset.id;
-
-        // Nombre
-        document.getElementById(
-            "editar-nombre-usuario"
-        ).value =
-            boton.dataset.nombre;
-
-        // Email
-        document.getElementById(
-            "editar-email-usuario"
-        ).value =
-            boton.dataset.email;
-
-        // Rol
-        document.getElementById(
-            "editar-rol-usuario"
-        ).value =
-            boton.dataset.rol;
-
-        // Contraseñas vacías
-        document.getElementById(
-            "editar-password-usuario"
-        ).value = "";
-
-        document.getElementById(
-            "editar-confirmar-password-usuario"
-        ).value = "";
-
-        // Limpiar vista previa primero
-        previewFotoEditarUsuario.classList.add(
-            "hidden"
-        );
-
-        iconoFotoEditarUsuario.classList.remove(
-            "hidden"
-        );
-
-        // FOTO ACTUAL
-        const foto =
-            boton.dataset.foto;
-
-        if (
-            foto &&
-            foto !== "" &&
-            foto !== "null"
-        ) {
-
-            previewFotoEditarUsuario.src =
-                "../../" + foto;
-
-            previewFotoEditarUsuario.classList.remove(
-                "hidden"
-            );
-
-            iconoFotoEditarUsuario.classList.add(
-                "hidden"
-            );
-
-        }
-
-        // ABRIR MODAL
-        modalEditarUsuario.classList.remove(
-            "hidden"
-        );
-
-        modalEditarUsuario.classList.add(
-            "flex"
-        );
-
-    }
-);
-
-
-// =====================================================
-// CERRAR CON X
-// =====================================================
-
-btnCerrarModalEditarUsuario?.addEventListener(
-    "click",
-    cerrarModalEditarUsuario
-);
-
-
-// =====================================================
-// CERRAR CON CANCELAR
-// =====================================================
-
-btnCancelarModalEditarUsuario?.addEventListener(
-    "click",
-    cerrarModalEditarUsuario
-);
-
-// =====================================================
-// SELECCIONAR FOTO EDITAR USUARIO
-// =====================================================
-
-document.getElementById(
-    "abrir-selector-foto-editar-usuario"
-)?.addEventListener(
-    "click",
-    () => {
-
-        inputFotoEditarUsuario.click();
-
-    }
-);
-
-
-inputFotoEditarUsuario?.addEventListener(
-    "change",
-    function () {
-
-        const archivo =
-            this.files[0];
-
-        if (!archivo) return;
-
-        const lector =
-            new FileReader();
-
-        lector.onload =
-            function (e) {
-
-                previewFotoEditarUsuario.src =
-                    e.target.result;
-
-                previewFotoEditarUsuario.classList.remove(
-                    "hidden"
-                );
-
-                iconoFotoEditarUsuario.classList.add(
-                    "hidden"
-                );
-
-            };
-
-        lector.readAsDataURL(
-            archivo
-        );
-
-    }
-);
-
-
-// =====================================================
-// ACTUALIZAR USUARIO
-// =====================================================
-
-const btnActualizarUsuario =
-    document.getElementById(
-        "actualizar-usuario"
-    );
-
-btnActualizarUsuario?.addEventListener(
-    "click",
-    () => {
-
-        const id =
-            document.getElementById(
-                "editar-id-usuario"
-            ).value;
-
-        const nombre =
-            document.getElementById(
-                "editar-nombre-usuario"
-            ).value.trim();
-
-        const email =
-            document.getElementById(
-                "editar-email-usuario"
-            ).value.trim();
-
-        const password =
-            document.getElementById(
-                "editar-password-usuario"
-            ).value;
-
-        const confirmarPassword =
-            document.getElementById(
-                "editar-confirmar-password-usuario"
-            ).value;
-
-        const rol =
-            document.getElementById(
-                "editar-rol-usuario"
-            ).value;
-
-        const foto =
-            document.getElementById(
-                "foto-editar-usuario"
-            ).files[0];
-
-        // VALIDACIONES
-        if (
-            id === "" ||
-            nombre === "" ||
-            email === "" ||
-            rol === ""
-        ) {
-
+        modalEditar?.classList.remove("hidden");
+        modalEditar?.classList.add("flex");
+        document.getElementById("editar-nombre")?.focus();
+    });
+
+    // C) ACTUALIZAR USUARIO
+    const btnActualizar = document.getElementById("actualizar-usuario");
+    btnActualizar?.addEventListener("click", function () {
+        const id = document.getElementById("editar-id")?.value;
+        const nombre = document.getElementById("editar-nombre")?.value.trim();
+        const email = document.getElementById("editar-email")?.value.trim();
+        const rolId = document.getElementById("editar-rol")?.value;
+        const password = document.getElementById("editar-password")?.value;
+        const confirmPass = document.getElementById("editar-confirmar-password")?.value;
+        const inputFoto = document.getElementById("editar-foto-input");
+
+        if (!id || !nombre || !email || !rolId) {
             Swal.fire({
                 icon: "warning",
-                title: "Campos incompletos",
-                text: "Debe completar todos los campos obligatorios."
+                title: "Campos requeridos",
+                text: "Nombre, correo y rol son obligatorios.",
+                confirmButtonColor: "#e11d48",
+                customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
             });
-
             return;
         }
 
-        // Validar contraseña solo si se escribió
-        if (password !== "") {
-
-            if (password !== confirmarPassword) {
-
+        if (password) {
+            if (password !== confirmPass) {
                 Swal.fire({
                     icon: "warning",
-                    title: "Contraseñas diferentes",
-                    text: "Las contraseñas no coinciden."
+                    title: "Contraseñas no coinciden",
+                    text: "La confirmación de la nueva contraseña no coincide.",
+                    confirmButtonColor: "#e11d48"
                 });
-
                 return;
             }
-
-            const regexPassword =
-                /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#_-]).{8,}$/;
-
-            if (!regexPassword.test(password)) {
-
+            if (password.length < 6) {
                 Swal.fire({
                     icon: "warning",
-                    title: "Contraseña insegura",
-                    html: `
-                        La contraseña debe tener:
-                        <br><br>
-                        • Mínimo 8 caracteres<br>
-                        • Una letra mayúscula<br>
-                        • Una letra minúscula<br>
-                        • Un número<br>
-                        • Un carácter especial
-                    `
+                    title: "Contraseña muy corta",
+                    text: "La nueva contraseña debe tener mínimo 6 caracteres.",
+                    confirmButtonColor: "#e11d48"
                 });
-
                 return;
             }
         }
 
-        const datos =
-            new FormData();
+        const formData = new FormData();
+        formData.append("accion", "editar");
+        formData.append("id", id);
+        formData.append("nombre", nombre);
+        formData.append("email", email);
+        formData.append("rol_id", rolId);
 
-        datos.append(
-            "accion",
-            "editar"
-        );
-
-        datos.append(
-            "id",
-            id
-        );
-
-        datos.append(
-            "nombre",
-            nombre
-        );
-
-        datos.append(
-            "email",
-            email
-        );
-
-        datos.append(
-            "password",
-            password
-        );
-
-        datos.append(
-            "rol_id",
-            rol
-        );
-
-        if (foto) {
-
-            datos.append(
-                "foto",
-                foto
-            );
-
+        if (password) {
+            formData.append("password", password);
         }
 
-        fetch(
-            "../../controllers/crud_usuario.php",
-            {
-                method: "POST",
-                body: datos
-            }
-        )
-            .then(response => response.json())
-            .then(data => {
+        if (inputFoto && inputFoto.files.length > 0) {
+            formData.append("foto", inputFoto.files[0]);
+        }
 
-                if (data.success) {
+        btnActualizar.disabled = true;
+        btnActualizar.classList.add("opacity-50", "cursor-not-allowed");
 
-                    Swal.fire({
-                        icon: "success",
-                        title: "Usuario actualizado",
-                        text: data.mensaje,
-                        confirmButtonColor: "#7B5455"
-                    }).then(() => {
+        fetch("../../controllers/crud_usuario.php", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            btnActualizar.disabled = false;
+            btnActualizar.classList.remove("opacity-50", "cursor-not-allowed");
 
-                        cerrarModalEditarUsuario();
-
-                        location.reload();
-
-                    });
-
-                } else {
-
-                    Swal.fire({
-                        icon: "error",
-                        title: "Error",
-                        text: data.mensaje
-                    });
-
-                }
-
-            })
-            .catch(error => {
-
-                console.error(error);
-
+            if (data.success || data.ok) {
+                Swal.fire({
+                    icon: "success",
+                    title: "¡Usuario Actualizado!",
+                    text: data.mensaje || "Los cambios fueron guardados exitosamente.",
+                    confirmButtonColor: "#e11d48",
+                    customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+                }).then(() => {
+                    modalEditar?.classList.add("hidden");
+                    modalEditar?.classList.remove("flex");
+                    location.reload();
+                });
+            } else {
                 Swal.fire({
                     icon: "error",
-                    title: "Error",
-                    text: "No se pudo actualizar el usuario."
+                    title: "Error al actualizar",
+                    text: data.mensaje || "No se pudo actualizar el usuario.",
+                    confirmButtonColor: "#e11d48",
+                    customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
                 });
-
+            }
+        })
+        .catch(err => {
+            btnActualizar.disabled = false;
+            btnActualizar.classList.remove("opacity-50", "cursor-not-allowed");
+            console.error(err);
+            Swal.fire({
+                icon: "error",
+                title: "Error de conexión",
+                text: "No se pudo conectar con el servidor.",
+                confirmButtonColor: "#e11d48"
             });
+        });
+    });
 
-    }
-);
+    // D) VER FICHA DE USUARIO
+    document.addEventListener("click", function (e) {
+        const btnVer = e.target.closest(".ver-usuario");
+        if (!btnVer) return;
 
+        const fila = btnVer.closest("tr");
+        if (!fila) return;
 
-// =====================================================
-// MOSTRAR / OCULTAR CONTRASEÑAS - MODAL EDITAR
-// =====================================================
+        const nombre = fila.dataset.nombre || "";
+        const email = fila.dataset.email || "Sin correo registrado";
+        const rolNombre = fila.dataset.rolNombre || "Sin rol";
+        const fotoUrl = fila.dataset.foto || "";
+        const estado = fila.dataset.estado;
 
-// Nueva contraseña
-const btnToggleEditarPassword =
-    document.getElementById(
-        "toggle-editar-password"
-    );
+        const totalVentas = fila.querySelector("td:nth-child(5) span:first-child")?.innerText.trim() || "0 ventas";
+        const totalCompras = fila.querySelector("td:nth-child(5) span:last-child")?.innerText.trim() || "0 compras";
 
-btnToggleEditarPassword?.addEventListener(
-    "click",
-    () => {
+        document.getElementById("ver-usuario-nombre").textContent = nombre;
+        document.getElementById("ver-usuario-email").textContent = email;
+        document.getElementById("ver-usuario-rol").textContent = rolNombre;
+        document.getElementById("ver-usuario-ventas").textContent = totalVentas;
+        document.getElementById("ver-usuario-compras").textContent = totalCompras;
 
-        const input =
-            document.getElementById(
-                "editar-password-usuario"
-            );
+        // Foto / Inicial
+        const verFoto = document.getElementById("ver-usuario-foto");
+        const verInicial = document.getElementById("ver-usuario-inicial");
 
-        const icono =
-            document.getElementById(
-                "icon-editar-password"
-            );
-
-        if (input.type === "password") {
-
-            input.type = "text";
-
-            icono.textContent =
-                "visibility_off";
-
+        if (fotoUrl) {
+            verFoto.src = fotoUrl;
+            verFoto.classList.remove("hidden");
+            verInicial?.classList.add("hidden");
         } else {
-
-            input.type = "password";
-
-            icono.textContent =
-                "visibility";
-
+            verFoto.src = "";
+            verFoto.classList.add("hidden");
+            if (verInicial) {
+                verInicial.textContent = nombre.charAt(0).toUpperCase();
+                verInicial.classList.remove("hidden");
+            }
         }
 
-    }
-);
-
-
-// Confirmar contraseña
-const btnToggleEditarConfirmarPassword =
-    document.getElementById(
-        "toggle-editar-confirmar-password"
-    );
-
-btnToggleEditarConfirmarPassword?.addEventListener(
-    "click",
-    () => {
-
-        const input =
-            document.getElementById(
-                "editar-confirmar-password-usuario"
-            );
-
-        const icono =
-            document.getElementById(
-                "icon-editar-confirmar-password"
-            );
-
-        if (input.type === "password") {
-
-            input.type = "text";
-
-            icono.textContent =
-                "visibility_off";
-
+        // Badge Estado
+        const badgeEstado = document.getElementById("ver-usuario-estado-badge");
+        if (estado === "1") {
+            badgeEstado.className = "mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200";
+            badgeEstado.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Usuario Activo';
         } else {
-
-            input.type = "password";
-
-            icono.textContent =
-                "visibility";
-
+            badgeEstado.className = "mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-zinc-100 text-zinc-600 border border-zinc-200";
+            badgeEstado.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span> Usuario Inactivo';
         }
 
-    }
+        modalVer?.classList.remove("hidden");
+        modalVer?.classList.add("flex");
+    });
 
-);
+    // E) CAMBIAR ESTADO (DAR DE BAJA O REACTIVAR)
+    document.addEventListener("click", function (e) {
+        const btnEliminar = e.target.closest(".eliminar-usuario");
+        if (!btnEliminar) return;
 
-// =====================================================
-// CAMBIAR ESTADO - FUNCIONA CON AJAX Y HTML ORIGINAL
-// =====================================================
+        const fila = btnEliminar.closest("tr");
+        if (!fila) return;
 
-document.addEventListener("click", (e) => {
+        if (fila.dataset.esSesion === "1") {
+            Swal.fire({
+                icon: "info",
+                title: "Acción no permitida",
+                text: "No puedes dar de baja tu propia cuenta de usuario en sesión activa.",
+                confirmButtonColor: "#e11d48"
+            });
+            return;
+        }
 
-    const boton = e.target.closest(".eliminar-usuario");
+        const id = fila.dataset.id;
+        const nombre = fila.dataset.nombre || "este usuario";
+        const estadoActual = parseInt(fila.dataset.estado || "1");
 
-    if (!boton) return;
+        const esBaja = (estadoActual === 1);
+        const accionTexto = esBaja ? "dar de baja" : "reactivar";
+        const confirmBtnTexto = esBaja ? "Sí, dar de baja" : "Sí, reactivar";
+        const nuevoEstado = esBaja ? 0 : 1;
 
-    const id = boton.dataset.id;
-    const estadoActual = boton.dataset.estado;
+        Swal.fire({
+            title: esBaja ? `¿Dar de baja a ${nombre}?` : `¿Reactivar a ${nombre}?`,
+            text: esBaja 
+                ? "El usuario quedará inactivo y no podrá iniciar sesión en el punto de venta ni en el sistema." 
+                : "El usuario volverá a estar activo y podrá acceder al sistema con sus credenciales.",
+            icon: esBaja ? "warning" : "question",
+            showCancelButton: true,
+            confirmButtonText: confirmBtnTexto,
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: esBaja ? "#e11d48" : "#10b981",
+            cancelButtonColor: "#181114",
+            customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+        }).then((result) => {
+            if (!result.isConfirmed) return;
 
-    const nuevoEstado = estadoActual == 1 ? 0 : 1;
-
-    const mensaje = estadoActual == 1
-        ? "¿Deseas desactivar este usuario?"
-        : "¿Deseas reactivar este usuario?";
-
-    Swal.fire({
-        title: "Confirmar",
-        text: mensaje,
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#7B5455",
-        cancelButtonColor: "#6B7280",
-        confirmButtonText: "Sí",
-        cancelButtonText: "Cancelar"
-    }).then((result) => {
-
-        if (result.isConfirmed) {
-
-            const datos = new FormData();
-
-            datos.append("accion", "cambiar_estado");
-            datos.append("id", id);
-            datos.append("activo", nuevoEstado);
+            const formData = new URLSearchParams();
+            formData.append("accion", "cambiar_estado");
+            formData.append("id", id);
+            formData.append("activo", nuevoEstado);
 
             fetch("../../controllers/crud_usuario.php", {
                 method: "POST",
-                body: datos
+                body: formData
             })
-                .then(response => response.json())
-                .then(data => {
-
-                    if (data.success) {
-
-                        Swal.fire({
-                            icon: "success",
-                            title: "Correcto",
-                            text: data.mensaje
-                        }).then(() => {
-
-                            location.reload();
-
-                        });
-
-                    } else {
-
-                        Swal.fire({
-                            icon: "error",
-                            title: "Error",
-                            text: data.mensaje
-                        });
-
-                    }
-
-                })
-                .catch(error => {
-
-                    console.error(error);
-
+            .then(res => res.json())
+            .then(data => {
+                if (data.success || data.ok) {
+                    Swal.fire({
+                        icon: "success",
+                        title: data.titulo || "Operación exitosa",
+                        text: data.mensaje || "El estado del usuario fue modificado.",
+                        confirmButtonColor: "#e11d48",
+                        customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
                     Swal.fire({
                         icon: "error",
                         title: "Error",
-                        text: "Ocurrió un error al procesar la solicitud."
+                        text: data.mensaje || "No se pudo cambiar el estado.",
+                        confirmButtonColor: "#e11d48"
                     });
-
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                Swal.fire({
+                    icon: "error",
+                    title: "Error de conexión",
+                    text: "Error de comunicación con el servidor.",
+                    confirmButtonColor: "#e11d48"
                 });
-
-        }
-
-    });
-
-});
-
-// =====================================================
-// BUSCAR USUARIOS AJAX
-// =====================================================
-
-const inputBuscarUsuario =
-    document.getElementById(
-        "buscar-usuario"
-    );
-
-const contenedorUsuarios =
-    document.getElementById(
-        "contenedor-usuario"
-    );
-
-let temporizadorUsuarios;
-
-inputBuscarUsuario?.addEventListener(
-    "input",
-    function () {
-
-        clearTimeout(
-            temporizadorUsuarios
-        );
-
-        temporizadorUsuarios =
-            setTimeout(() => {
-
-                buscarUsuarios(
-                    this.value.trim()
-                );
-
-            }, 300);
-
-    }
-);
-
-function buscarUsuarios(
-    texto
-) {
-
-    fetch(
-        "../../controllers/crud_usuario.php",
-        {
-            method: "POST",
-
-            headers: {
-                "Content-Type":
-                    "application/x-www-form-urlencoded"
-            },
-
-            body:
-                "accion=buscar&buscar=" +
-                encodeURIComponent(
-                    texto
-                )
-        }
-    )
-        .then(
-            response => response.json()
-        )
-        .then(data => {
-
-            if (!data.success)
-                return;
-
-            contenedorUsuarios.innerHTML = "";
-
-            if (
-                data.usuarios.length === 0
-            ) {
-
-                contenedorUsuarios.innerHTML = `
-                <div class="col-span-full py-24 text-center">
-                    No se encontraron usuarios
-                </div>
-            `;
-
-                return;
-            }
-
-            data.usuarios.forEach(usuario => {
-
-                const fotoHTML = usuario.foto_url
-                    ? `
-            <img
-                src="/Tienda_perfumenes/${usuario.foto_url}"
-                class="w-full h-full object-cover">
-        `
-                    : `
-            <div
-                class="flex justify-center items-center w-full h-full">
-
-                <span
-                    class="text-[50px] text-primary material-symbols-outlined">
-
-                    person
-
-                </span>
-
-            </div>
-        `;
-
-                contenedorUsuarios.innerHTML += `
-
-    <div
-        data-estado="${usuario.activo}"
-        data-nombre="${usuario.nombre.toLowerCase()}"
-        class="relative bg-surface-container-lowest shadow-[0_25px_55px_rgba(244,194,194,.15)] mt-16 px-5 pt-20 pb-8 border-[3px] border-primary/15 hover:border-primary/30 rounded-[32px] transition-all hover:-translate-y-2 card-proveedor">
-
-        <!-- FOTO -->
-        <div class="-top-16 left-1/2 absolute -translate-x-1/2">
-
-            <div
-                class="bg-white border-[8px] border-primary/15 rounded-full w-32 h-32 overflow-hidden">
-
-                ${fotoHTML}
-
-            </div>
-
-        </div>
-
-        <!-- ESTADO -->
-        <div class="flex justify-center mb-6">
-
-            <span
-                class="
-                px-5
-                py-2
-                rounded-full
-                text-xs
-                ${usuario.activo == 1
-                        ? "bg-green-100 text-green-700"
-                        : "bg-orange-100 text-orange-700"}">
-
-                ${usuario.activo == 1
-                        ? "Activo"
-                        : "Inactivo"}
-
-            </span>
-
-        </div>
-
-        <!-- TITULO -->
-        <div class="text-center">
-
-            <h3
-                class="font-semibold text-primary text-xl md:text-2xl">
-
-                ${usuario.nombre}
-
-            </h3>
-
-            <p
-                class="mt-2 text-secondary">
-
-                ${usuario.rol_nombre ?? "Sin rol"}
-
-            </p>
-
-        </div>
-
-        <!-- INFO -->
-        <div class="space-y-4 mt-8">
-
-            <div
-                class="flex gap-3 bg-primary/5 p-3 rounded-xl min-w-0">
-
-                <span
-                    class="text-primary material-symbols-outlined shrink-0">
-
-                    mail
-
-                </span>
-
-                <span
-                    class="min-w-0 text-sm break-all">
-
-                    ${usuario.email}
-
-                </span>
-
-            </div>
-
-        </div>
-
-        <!-- BOTONES -->
-        <div
-            class="flex justify-center gap-4 mt-8">
-
-            <button
-                data-id="${usuario.id}"
-                data-nombre="${usuario.nombre}"
-                data-email="${usuario.email}"
-                data-rol="${usuario.rol_id}"
-                data-foto="${usuario.foto_url ?? ""}"
-
-                class="bg-secondary-container/20 rounded-full w-12 h-12 hover:scale-110 transition editar-usuario">
-
-                <span class="material-symbols-outlined">
-
-                    edit
-
-                </span>
-
-            </button>
-
-            <button
-                data-id="${usuario.id}"
-                data-estado="${usuario.activo}"
-
-                class="eliminar-usuario
-                w-12 h-12 rounded-full
-                ${usuario.activo == 1
-                        ? "bg-error-container/20 text-error"
-                        : "bg-green-100 text-green-700"}">
-
-                <span class="material-symbols-outlined">
-
-                    ${usuario.activo == 1
-                        ? "delete"
-                        : "restart_alt"}
-
-                </span>
-
-            </button>
-
-        </div>
-
-    </div>
-    `;
             });
-
-        })
-
-        .catch(error => {
-
-            console.error(error);
-
         });
-
+    });
 }
 
-// =====================================================
-// BOTON DE FILTROS USUARIOS
-// =====================================================
+/* ==========================================================================
+   4. BUSCADOR EN VIVO Y CONTROL DE FILTROS
+   ========================================================================== */
+function initBuscadorEnVivo() {
+    const inputBuscar = document.getElementById("buscar-usuario");
+    const tabla = document.getElementById("tabla-usuarios");
+    if (!inputBuscar || !tabla) return;
 
-const btnFiltrosUsuarios =
-    document.getElementById(
-        "btn-filtros-usuario"
-    );
+    let timeoutBuscador;
 
-const menuFiltrosUsuarios =
-    document.getElementById(
-        "menu-filtros-usuarios"
-    );
+    // Filtro instantáneo en cliente en tiempo real
+    inputBuscar.addEventListener("input", function () {
+        clearTimeout(timeoutBuscador);
+        const query = this.value.trim().toLowerCase();
 
-btnFiltrosUsuarios?.addEventListener(
-    "click",
-    function (e) {
+        timeoutBuscador = setTimeout(() => {
+            const filas = tabla.querySelectorAll("tbody tr");
+            let visibles = 0;
 
-        e.stopPropagation();
+            filas.forEach(fila => {
+                if (fila.querySelector("td[colspan]")) return;
 
-        menuFiltrosUsuarios.classList.toggle(
-            "hidden"
-        );
+                const textoFila = fila.textContent.toLowerCase();
+                if (query === "" || textoFila.includes(query)) {
+                    fila.style.display = "";
+                    visibles++;
+                } else {
+                    fila.style.display = "none";
+                }
+            });
+        }, 150);
+    });
 
-    }
-);
-
-// Cerrar el menú al hacer clic fuera
-document.addEventListener(
-    "click",
-    function (e) {
-
-        if (
-            menuFiltrosUsuarios &&
-            !menuFiltrosUsuarios.contains(e.target) &&
-            !btnFiltrosUsuarios.contains(e.target)
-        ) {
-
-            menuFiltrosUsuarios.classList.add(
-                "hidden"
-            );
-
+    // Al presionar Enter, enviar formulario para búsqueda completa por base de datos
+    inputBuscar.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            document.getElementById("form-filtros-usuarios")?.submit();
         }
+    });
+}
 
+/* ==========================================================================
+   5. EXPORTACIÓN A EXCEL USANDO SHEETJS
+   ========================================================================== */
+function exportarUsuariosExcel() {
+    Swal.fire({
+        title: 'Exportar Usuarios a Excel',
+        html: `
+            <div class="text-left space-y-3 pt-2">
+                <p class="text-xs text-zinc-500 mb-3">Selecciona el alcance del reporte que deseas generar:</p>
+                
+                <!-- Opción 1: Todos los Usuarios -->
+                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-rose-50/50 border border-rose-200 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <input type="radio" name="tipo_export_user" value="todos" checked class="accent-rose-600 w-4 h-4">
+                    <div class="min-w-0">
+                        <span class="block text-xs font-bold text-noir">👥 Exportar Todos los Usuarios</span>
+                        <span class="block text-[10px] text-zinc-500">Incluye todo el personal activo e inactivo.</span>
+                    </div>
+                </label>
+
+                <!-- Opción 2: Solo Activos -->
+                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-rose-50/50 border border-rose-200 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <input type="radio" name="tipo_export_user" value="activos" class="accent-rose-600 w-4 h-4">
+                    <div class="min-w-0">
+                        <span class="block text-xs font-bold text-noir">✅ Solo Usuarios Activos</span>
+                        <span class="block text-[10px] text-zinc-500">Filtra únicamente las cuentas con acceso habilitado.</span>
+                    </div>
+                </label>
+
+                <!-- Opción 3: Solo Inactivos -->
+                <label class="flex items-center gap-3 p-3.5 rounded-2xl bg-rose-50/50 border border-rose-200 cursor-pointer hover:bg-rose-100/50 transition-all">
+                    <input type="radio" name="tipo_export_user" value="inactivos" class="accent-rose-600 w-4 h-4">
+                    <div class="min-w-0">
+                        <span class="block text-xs font-bold text-noir">⏸️ Solo Usuarios Inactivos</span>
+                        <span class="block text-[10px] text-zinc-500">Cuentas dadas de baja o suspendidas.</span>
+                    </div>
+                </label>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: '<i class="ph-bold ph-file-arrow-down mr-1"></i> Descargar Excel',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#e11d48',
+        cancelButtonColor: '#181114',
+        customClass: {
+            popup: 'rounded-3xl border border-rose-200/80 shadow-2xl',
+            title: 'font-serif text-xl font-bold text-noir',
+            confirmButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-5 py-3',
+            cancelButton: 'rounded-xl text-xs uppercase font-bold tracking-wider px-5 py-3'
+        },
+        preConfirm: () => {
+            const radio = document.querySelector('input[name="tipo_export_user"]:checked');
+            return radio ? radio.value : 'todos';
+        }
+    }).then((result) => {
+        if (!result.isConfirmed) return;
+        generarExcelUsuarios(result.value);
+    });
+}
+
+function generarExcelUsuarios(modo) {
+    if (typeof XLSX === "undefined") {
+        Swal.fire({
+            icon: "error",
+            title: "Librería no cargada",
+            text: "No se pudo cargar la herramienta de exportación a Excel.",
+            confirmButtonColor: "#e11d48"
+        });
+        return;
     }
-);
+
+    const tabla = document.getElementById("tabla-usuarios");
+    if (!tabla) {
+        Swal.fire({
+            icon: "error",
+            title: "Error",
+            text: "No se encontró la tabla de usuarios.",
+            confirmButtonColor: "#e11d48"
+        });
+        return;
+    }
+
+    const datosExportar = [];
+    const filas = tabla.querySelectorAll("tbody tr");
+
+    filas.forEach(fila => {
+        if (fila.querySelector("td[colspan]")) return;
+
+        const id = fila.dataset.id || "";
+        const nombre = fila.dataset.nombre || "";
+        const email = fila.dataset.email || "";
+        const rol = fila.dataset.rolNombre || "";
+        const totalVentas = fila.querySelector("td:nth-child(5) span:first-child")?.innerText.trim() || "";
+        const totalCompras = fila.querySelector("td:nth-child(5) span:last-child")?.innerText.trim() || "";
+        const estado = (fila.dataset.estado === "1") ? "Activo" : "Inactivo";
+
+        // Filtrado según el modal
+        if (modo === "activos" && estado !== "Activo") return;
+        if (modo === "inactivos" && estado !== "Inactivo") return;
+
+        datosExportar.push({
+            "ID Usuario": id,
+            "Nombre Completo": nombre,
+            "Correo Electrónico": email,
+            "Rol en el Sistema": rol,
+            "Ventas Emitidas": totalVentas,
+            "Compras Registradas": totalCompras,
+            "Estado": estado
+        });
+    });
+
+    if (datosExportar.length === 0) {
+        Swal.fire({
+            icon: "info",
+            title: "Sin registros",
+            text: "No hay usuarios para exportar con el filtro seleccionado.",
+            confirmButtonColor: "#e11d48"
+        });
+        return;
+    }
+
+    // Crear libro de trabajo Excel
+    const hoja = XLSX.utils.json_to_sheet(datosExportar);
+
+    // Ajustar ancho de columnas automáticamente
+    hoja['!cols'] = [
+        { wch: 12 },
+        { wch: 32 },
+        { wch: 30 },
+        { wch: 22 },
+        { wch: 18 },
+        { wch: 20 },
+        { wch: 14 }
+    ];
+
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, "Usuarios");
+
+    const fechaHoy = new Date().toISOString().slice(0, 10);
+    const nombreArchivo = `Usuarios_Garagon_${modo}_${fechaHoy}.xlsx`;
+
+    XLSX.writeFile(libro, nombreArchivo);
+
+    Swal.fire({
+        icon: "success",
+        title: "¡Exportación Exitosa!",
+        text: `Se descargó el archivo ${nombreArchivo} con éxito.`,
+        timer: 2200,
+        showConfirmButton: false,
+        customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+    });
+}

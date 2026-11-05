@@ -15,12 +15,30 @@ function activarEventosAuditoria() {
             document.getElementById("ver-tabla").textContent = fila.dataset.tabla || "";
             document.getElementById("ver-elemento").textContent = fila.dataset.elemento || "";
             document.getElementById("ver-campo").textContent = fila.dataset.campo || "";
-            document.getElementById("ver-anterior").textContent = fila.dataset.anterior || "-";
+
+            const esCancelacionCompra = (fila.dataset.campo || "").trim().toLowerCase() === "solicitud de compra cancelada";
+            const esCompraModal = (fila.dataset.campo || "").toLowerCase().includes("compra") || (fila.dataset.tabla || "").toLowerCase() === "compras";
+
+            let valorAntRaw = (fila.dataset.anterior || "").trim();
+            if (esCancelacionCompra) {
+                document.getElementById("ver-anterior").textContent = "";
+            } else {
+                if (esCompraModal && /^\d+$/.test(valorAntRaw)) {
+                    valorAntRaw = `Stock: ${valorAntRaw}`;
+                }
+                document.getElementById("ver-anterior").textContent = valorAntRaw || "-";
+            }
+
             document.getElementById("ver-usuario").textContent = fila.dataset.usuario || "Sistema";
             document.getElementById("ver-fecha").textContent = fila.dataset.fecha || "";
 
             // Formatear y ordenar de forma limpia el "Valor Nuevo"
-            let valorNuevoRaw = fila.dataset.nuevo || "-";
+            let valorNuevoRaw = (fila.dataset.nuevo || "-").trim();
+            if (esCancelacionCompra) {
+                valorNuevoRaw = valorNuevoRaw.replace(/^CANCELADO\s*\([^)]*\)\s*/i, "CANCELADO ");
+            } else if (esCompraModal && /^\d+$/.test(valorNuevoRaw)) {
+                valorNuevoRaw = `Stock: ${valorNuevoRaw}`;
+            }
             let valorNuevoFormateado = valorNuevoRaw;
 
             if (valorNuevoRaw !== "-") {
@@ -287,22 +305,65 @@ function buscarAuditoria(texto) {
 
         data.auditoria.forEach(cambio => {
             let modulo = cambio.tabla_afectada;
+            const esEventoCompra = (cambio.campo_modificado || "").toLowerCase().includes("compra") || modulo === "compras";
 
-            switch (modulo) {
-                case "productos": modulo = "Productos"; break;
-                case "proveedores": modulo = "Proveedores"; break;
-                case "categorias": modulo = "Categorías"; break;
-                case "usuarios": modulo = "Usuarios"; break;
-                case "compras": modulo = "Compras"; break;
-                default: modulo = cambio.tabla_afectada;
+            if (esEventoCompra) {
+                modulo = "Compras";
+            } else {
+                switch (modulo) {
+                    case "productos":
+                    case "variantes_producto":
+                        modulo = "Productos";
+                        break;
+                    case "proveedores": modulo = "Proveedores"; break;
+                    case "categorias": modulo = "Categorías"; break;
+                    case "usuarios": modulo = "Usuarios"; break;
+                    case "compras": modulo = "Compras"; break;
+                    default: modulo = cambio.tabla_afectada;
+                }
             }
 
             // Renderizado adaptado al nuevo diseño de la tabla
+            let campoMostrar = cambio.campo_modificado ?? '';
+            if (cambio.tabla_afectada === 'compras' && campoMostrar === 'Estado' && (cambio.valor_nuevo || '').toUpperCase().includes('CANCELADO')) {
+                campoMostrar = 'Solicitud de compra cancelada';
+            }
+
+            campoMostrar = campoMostrar
+                .replace(/Imagen_Url/gi, 'Imagen')
+                .replace(/Precio_Venta/gi, 'Precio de Venta')
+                .replace(/Stock_Minimo/gi, 'Stock Mínimo')
+                .replace(/Stock_Maximo/gi, 'Stock Máximo')
+                .replace(/Descripcion/gi, 'Descripción')
+                .replace(/\bSku\b/gi, 'SKU')
+                .replace(/Categoria_Id/gi, 'Categoría')
+                .replace(/Proveedor_Id/gi, 'Proveedor');
+
+            let esBajaOReactivacion = false;
+            if (cambio.tabla_afectada === 'productos' || cambio.tabla_afectada === 'variantes_producto') {
+                const valNvoUpper = (cambio.valor_nuevo || '').trim().toLowerCase();
+                if (campoMostrar === 'Estado') {
+                    if (valNvoUpper === 'inactivo') {
+                        campoMostrar = 'producto dado de baja';
+                        esBajaOReactivacion = true;
+                    } else if (valNvoUpper === 'activo') {
+                        campoMostrar = 'producto reactivado';
+                        esBajaOReactivacion = true;
+                    }
+                } else if (campoMostrar.toLowerCase() === 'producto dado de baja' || campoMostrar.toLowerCase() === 'producto reactivado') {
+                    esBajaOReactivacion = true;
+                }
+            }
+
+            const htmlCampoSuceso = esBajaOReactivacion
+                ? `Modificación: <span class="font-bold text-noir">${campoMostrar}</span>`
+                : `Modificación en <span class="font-bold text-noir">${campoMostrar}</span>`;
+
             cuerpoAuditorias.innerHTML += `
                 <tr class="hover:bg-rose-50/40 transition-colors cursor-pointer"
-                    data-tabla="${cambio.tabla_afectada}"
+                    data-tabla="${modulo}"
                     data-elemento="${cambio.elemento_modificado ?? ''}"
-                    data-campo="${cambio.campo_modificado ?? ''}"
+                    data-campo="${campoMostrar}"
                     data-anterior="${cambio.valor_anterior ?? ''}"
                     data-nuevo="${cambio.valor_nuevo ?? ''}"
                     data-usuario="${cambio.usuario ?? ''}"
@@ -337,7 +398,7 @@ function buscarAuditoria(texto) {
 
                     <!-- CAMPO / SUCESO -->
                     <td class="py-4 px-6 text-xs text-zinc-700">
-                        Modificación en <span class="font-bold text-noir">${cambio.campo_modificado ?? ''}</span>
+                        ${htmlCampoSuceso}
                     </td>
 
                     <!-- ACCIONES -->

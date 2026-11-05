@@ -8,20 +8,20 @@ $seccion = isset($_GET['url']) ? $_GET['url'] : 'inicio';
 switch ($seccion) {
 
     case 'inicio':
+    case 'catalogo':
+    case 'contacto':
         include 'views/public/home.php';
         break;
 
-    case 'catalogo':
-        include 'views/public/catalogo.php';
+    case 'producto':
+    case 'detalle-producto':
+    case 'detalle_produc':
+        include 'views/public/detalle_produc.php';
         break;
-    case 'contacto':
-        include 'views/public/contacto.php';
-        break;
+
     case 'panel-secreto': // Este es tu link oculto para trabajadores
         include 'views/admin/login.php';
         break;
-
-    // Añade esto debajo de 'panel-secreto' en tu index.php
 
     case 'admin-login':
         include 'views/admin/login.php';
@@ -34,6 +34,7 @@ switch ($seccion) {
     case 'admin-dashboard':
         include 'views/admin/dashboard.php';
         break;
+
     case 'admin-inventario':
         include 'views/admin/inventario.php';
         break;
@@ -73,7 +74,6 @@ switch ($seccion) {
     case 'admin-auditoria':
         include 'views/admin/auditoria.php';
         break;
-
 
     default:
         echo "Lo siento, esta página no existe.";

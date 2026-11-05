@@ -1,264 +1,618 @@
-let seccionActual = 'nuevo'; // Guarda si es 'nuevo' o 'bestseller'
+/**
+ * confi_web.js - Panel de Configuración Web (Maison Rose)
+ * Gestiona Identidad, Nombre de Tienda, Logo, Estilos/Colores Integrales, Fuentes, Escala de Tamaño y Visibilidad Web.
+ */
 
-// Variables independientes para la paginación de cada sección
-let paginaActualNuevos = 0;
-let paginaActualBest = 0;
+document.addEventListener("DOMContentLoaded", function () {
+    initIdentidad();
+    initEstilos();
+    initLogoPreview();
+    actualizarEstiloEnVivo();
+});
+
+/* ==========================================================================
+   1. CONTROL DE PESTAÑAS (MAISON ROSE)
+   ========================================================================== */
+function mostrarTabConfi(tabNombre) {
+    const tabs = document.querySelectorAll(".tab-contenido");
+    tabs.forEach(t => t.classList.add("hidden"));
+
+    const targetTab = document.getElementById(`tab-${tabNombre}`);
+    if (targetTab) targetTab.classList.remove("hidden");
+
+    // Actualizar estilos de los botones
+    const botones = document.querySelectorAll("#tabs-config-web .tab-btn");
+    botones.forEach(b => {
+        b.classList.remove("bg-rose-600", "text-white", "shadow-sm", "shadow-rose-600/30");
+        b.classList.add("bg-white", "text-zinc-600", "hover:bg-rose-50", "border", "border-rose-200");
+    });
+
+    const botonActivo = window.event ? window.event.currentTarget : null;
+    if (botonActivo) {
+        botonActivo.classList.remove("bg-white", "text-zinc-600", "hover:bg-rose-50", "border", "border-rose-200");
+        botonActivo.classList.add("bg-rose-600", "text-white", "shadow-sm", "shadow-rose-600/30");
+    }
+}
+
+/* ==========================================================================
+   2. PREVIEW DE LOGO Y NOMBRE DE ARCHIVO
+   ========================================================================== */
+function initLogoPreview() {
+    const inputLogo = document.getElementById("input-logo");
+    const previewImg = document.getElementById("preview-logo-img");
+    const labelNombre = document.getElementById("nombre-archivo-logo");
+
+    inputLogo?.addEventListener("change", function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (labelNombre) labelNombre.textContent = file.name;
+
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+            if (previewImg) previewImg.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+/* ==========================================================================
+   3. GUARDAR IDENTIDAD (NOMBRE DE TIENDA, ESLOGAN Y LOGO)
+   ========================================================================== */
+function initIdentidad() {
+    const btnGuardar = document.getElementById("btn-guardar-identidad");
+    const form = document.getElementById("form-identidad");
+
+    btnGuardar?.addEventListener("click", function () {
+        const nombreTienda = document.getElementById("nombre_tienda")?.value.trim();
+
+        if (!nombreTienda) {
+            Swal.fire({
+                icon: "warning",
+                title: "Campo requerido",
+                text: "Por favor ingresa el nombre de la tienda web.",
+                confirmButtonColor: "#e11d48",
+                customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+            });
+            return;
+        }
+
+        const formData = new FormData(form);
+
+        btnGuardar.disabled = true;
+        btnGuardar.classList.add("opacity-50", "cursor-not-allowed");
+
+        fetch("../../controllers/crud_confi_web.php", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            btnGuardar.disabled = false;
+            btnGuardar.classList.remove("opacity-50", "cursor-not-allowed");
+
+            if (data.success) {
+                Swal.fire({
+                    icon: "success",
+                    title: "¡Identidad Actualizada!",
+                    text: data.mensaje || "El nombre y logotipo de la tienda fueron guardados con éxito.",
+                    confirmButtonColor: "#e11d48",
+                    customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+                }).then(() => {
+                    location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: "error",
+                    title: "Error al guardar",
+                    text: data.mensaje || "No se pudo actualizar la identidad.",
+                    confirmButtonColor: "#e11d48"
+                });
+            }
+        })
+        .catch(err => {
+            btnGuardar.disabled = false;
+            btnGuardar.classList.remove("opacity-50", "cursor-not-allowed");
+            console.error(err);
+            Swal.fire({
+                icon: "error",
+                title: "Error de conexión",
+                text: "No se pudo comunicar con el servidor.",
+                confirmButtonColor: "#e11d48"
+            });
+        });
+    });
+}
+
+/* ==========================================================================
+   4. ESTILOS, COLORES INTEGRALES, FUENTES Y TAMAÑO NUMÉRICO CON SIMULADOR EN VIVO
+   ========================================================================== */
+function initEstilos() {
+    const btnGuardarEstilos = document.getElementById("btn-guardar-estilos");
+    const formEstilos = document.getElementById("form-estilos");
+
+    // Guardar estilos
+    btnGuardarEstilos?.addEventListener("click", function () {
+        const formData = new FormData(formEstilos);
+
+        btnGuardarEstilos.disabled = true;
+        btnGuardarEstilos.classList.add("opacity-50", "cursor-not-allowed");
+
+        fetch("../../controllers/crud_confi_web.php", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            btnGuardarEstilos.disabled = false;
+            btnGuardarEstilos.classList.remove("opacity-50", "cursor-not-allowed");
+
+            if (data.success) {
+                Swal.fire({
+                    icon: "success",
+                    title: "¡Diseño Visual Guardado!",
+                    text: data.mensaje || "La apariencia integral de la tienda web fue actualizada con éxito.",
+                    confirmButtonColor: "#e11d48",
+                    customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
+                }).then(() => {
+                    location.reload();
+                });
+            } else {
+                Swal.fire({
+                    icon: "error",
+                    title: "Error al guardar",
+                    text: data.mensaje || "No se pudieron actualizar los estilos.",
+                    confirmButtonColor: "#e11d48"
+                });
+            }
+        })
+        .catch(err => {
+            btnGuardarEstilos.disabled = false;
+            btnGuardarEstilos.classList.remove("opacity-50", "cursor-not-allowed");
+            console.error(err);
+            Swal.fire({
+                icon: "error",
+                title: "Error de conexión",
+                text: "No se pudo comunicar con el servidor.",
+                confirmButtonColor: "#e11d48"
+            });
+        });
+    });
+}
 
 /**
- * Abre el modal de selección de productos
- * @param {string} seccion - 'nuevo' o 'bestseller'
+ * Actualiza en tiempo real el simulador de la tienda web con los valores seleccionados
  */
-function abrirModalAgregar(seccion) {
-    seccionActual = seccion;
+function actualizarEstiloEnVivo() {
+    const colorFondo = document.getElementById("color_fondo")?.value || "#0b0910";
+    const colorCards = document.getElementById("color_cards")?.value || "#15121e";
+    const colorPrimario = document.getElementById("color_primario")?.value || "#d4af37";
+    const colorTexto = document.getElementById("color_texto")?.value || "#ffffff";
+    const fuenteTitulos = document.getElementById("fuente_titulos")?.value || "Cinzel";
+    const tamanoLetra = parseInt(document.getElementById("tamano_letra")?.value || "14", 10);
 
-    const tituloModal = document.getElementById('modal_titulo_seccion');
-    if (tituloModal) {
-        tituloModal.innerText = seccion === 'nuevo'
-            ? 'Agregar a Nuevos Ingresos'
-            : 'Agregar a Best Sellers';
+    // Sincronizar inputs hex y cuadros de color (swatches)
+    const hexFondo = document.getElementById("hex_fondo");
+    if (hexFondo) hexFondo.value = colorFondo;
+    const swFondo = document.getElementById("swatch-box-color_fondo");
+    if (swFondo) swFondo.style.backgroundColor = colorFondo;
+
+    const hexCards = document.getElementById("hex_cards");
+    if (hexCards) hexCards.value = colorCards;
+    const swCards = document.getElementById("swatch-box-color_cards");
+    if (swCards) swCards.style.backgroundColor = colorCards;
+
+    const hexPrimario = document.getElementById("hex_primario");
+    if (hexPrimario) hexPrimario.value = colorPrimario;
+    const swPrimario = document.getElementById("swatch-box-color_primario");
+    if (swPrimario) swPrimario.style.backgroundColor = colorPrimario;
+
+    const hexTexto = document.getElementById("hex_texto");
+    if (hexTexto) hexTexto.value = colorTexto;
+    const swTexto = document.getElementById("swatch-box-color_texto");
+    if (swTexto) swTexto.style.backgroundColor = colorTexto;
+
+    // Actualizar contenedor general simulador
+    const simuladorTienda = document.getElementById("simulador-tienda");
+    if (simuladorTienda) {
+        simuladorTienda.style.backgroundColor = colorFondo;
+        simuladorTienda.style.color = colorTexto;
+        simuladorTienda.style.borderColor = "rgba(255, 255, 255, 0.15)";
     }
 
-    const contenedorLista = document.getElementById('lista_productos_modal');
-    const items = Array.from(document.querySelectorAll('.item-producto-modal'));
+    // Logo y etiqueta
+    const simuladorLogo = document.getElementById("simulador-logo");
+    if (simuladorLogo) {
+        simuladorLogo.style.backgroundColor = colorPrimario;
+        simuladorLogo.style.color = colorFondo;
+    }
 
-    // 1. EVALUAR ESTADOS Y APLICAR ESTILOS
-    items.forEach(item => {
-        const chk = item.querySelector('.chk-producto');
-        const badgeSpan = item.querySelector('.badge-estado-modal');
-        const esActivo = item.getAttribute('data-activo') === '1';
-        const yaAgregado = (seccion === 'nuevo')
-            ? item.getAttribute('data-nuevo') === '1'
-            : item.getAttribute('data-bestseller') === '1';
+    const simuladorTag = document.getElementById("simulador-tag");
+    if (simuladorTag) {
+        simuladorTag.style.color = colorPrimario;
+    }
 
-        // Atributo temporal para ordenar fácilmente con JS
-        let grupoOrden = 1; // Grupo 1: Disponibles
+    // Marca
+    const simuladorMarca = document.getElementById("simulador-marca");
+    if (simuladorMarca) {
+        simuladorMarca.style.fontFamily = `"${fuenteTitulos}", serif`;
+        simuladorMarca.style.fontSize = `${tamanoLetra + 2}px`;
+    }
 
-        // Reset de clases
-        chk.checked = false;
-        chk.disabled = false;
-        item.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-stone-100/50', 'hover:bg-surface-container-high', 'cursor-pointer');
+    // Tarjeta simulada de perfume
+    const simuladorCard = document.getElementById("simulador-card");
+    if (simuladorCard) {
+        simuladorCard.style.backgroundColor = colorCards;
+    }
 
-        if (!esActivo) {
-            // Caso 3: Inactivo en inventario (Abajo del todo)
-            grupoOrden = 3;
-            chk.disabled = true;
-            item.classList.add('opacity-50', 'cursor-not-allowed', 'bg-stone-100/50');
-            if (badgeSpan) badgeSpan.innerHTML = '<span class="text-red-500">(Inactivo)</span>';
-        } else if (yaAgregado) {
-            // Caso 2: Ya agregado previamente (Medio)
-            grupoOrden = 2;
-            chk.checked = true;
-            chk.disabled = true;
-            item.classList.add('opacity-50', 'cursor-not-allowed', 'bg-stone-100/50');
-            if (badgeSpan) badgeSpan.innerHTML = '<span class="text-stone-500 font-medium">(Ya agregado)</span>';
+    // Título de perfume
+    const prodNombre = document.getElementById("simulador-prod-nombre");
+    if (prodNombre) {
+        prodNombre.style.fontFamily = `"${fuenteTitulos}", serif`;
+        prodNombre.style.fontSize = `${tamanoLetra + 1}px`;
+    }
+
+    // Descripción del perfume
+    const prodDesc = document.getElementById("simulador-prod-desc");
+    if (prodDesc) {
+        prodDesc.style.fontSize = `${tamanoLetra}px`;
+    }
+
+    // Precio y botón
+    const precio = document.getElementById("simulador-precio");
+    if (precio) {
+        precio.style.color = colorPrimario;
+        precio.style.fontSize = `${tamanoLetra + 3}px`;
+    }
+
+    const btn = document.getElementById("simulador-btn");
+    if (btn) {
+        btn.style.backgroundColor = colorPrimario;
+        btn.style.color = colorFondo;
+        btn.style.fontSize = `${Math.max(10, tamanoLetra - 2)}px`;
+    }
+}
+
+/**
+ * Fija el tamaño de letra mediante los botones numéricos (12, 13, 14, 15, 16, 17, 18, 20)
+ */
+function fijarTamanoLetra(num) {
+    const inputRango = document.getElementById("tamano_letra");
+    const labelActual = document.getElementById("label-tamano-actual");
+
+    if (inputRango) inputRango.value = num;
+    if (labelActual) labelActual.textContent = `${num}px`;
+
+    // Resaltar el botón activo
+    const botones = document.querySelectorAll(".btn-num-tam");
+    botones.forEach(btn => {
+        if (parseInt(btn.dataset.tam, 10) === parseInt(num, 10)) {
+            btn.classList.add("bg-rose-600", "text-white", "border-rose-600", "shadow-xs");
+            btn.classList.remove("bg-white", "border-rose-200", "text-zinc-700", "hover:bg-rose-50");
         } else {
-            // Caso 1: Disponible para marcar (Arriba del todo)
-            grupoOrden = 1;
-            item.classList.add('hover:bg-surface-container-high', 'cursor-pointer');
-            if (badgeSpan) badgeSpan.innerHTML = '';
+            btn.classList.remove("bg-rose-600", "text-white", "border-rose-600", "shadow-xs");
+            btn.classList.add("bg-white", "border-rose-200", "text-zinc-700", "hover:bg-rose-50");
         }
-
-        item.setAttribute('data-grupo-orden', grupoOrden);
     });
 
-    // 2. ORDENAR FÍSICAMENTE EN EL DOM (Grupo 1 -> Grupo 2 -> Grupo 3)
-    items.sort((a, b) => {
-        let ordenA = parseInt(a.getAttribute('data-grupo-orden'));
-        let ordenB = parseInt(b.getAttribute('data-grupo-orden'));
-
-        if (ordenA !== ordenB) {
-            return ordenA - ordenB; // Ordena por grupo (1, 2, 3)
-        }
-
-        // Si son del mismo grupo, ordena alfabéticamente A-Z
-        let nombreA = a.querySelector('.text-prod-nombre').innerText.toLowerCase();
-        let nombreB = b.querySelector('.text-prod-nombre').innerText.toLowerCase();
-        return nombreA.localeCompare(nombreB);
-    });
-
-    // Reinsertar elementos ordenados
-    items.forEach(item => contenedorLista.appendChild(item));
-
-    // Limpiar buscador al abrir
-    const buscador = document.getElementById('buscar_producto_modal');
-    if (buscador) {
-        buscador.value = '';
-        filtrarProductosModal();
-    }
-
-    const modal = document.getElementById('modalAgregarProducto');
-    if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-    }
+    actualizarEstiloEnVivo();
 }
 
 /**
- * Cierra el modal de selección
+ * Escucha el slider de rango continuo y sincroniza el valor numérico
  */
-function cerrarModalAgregar() {
-    const modal = document.getElementById('modalAgregarProducto');
-    if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-    }
-}
+function sliderTamanoLetra(num) {
+    const labelActual = document.getElementById("label-tamano-actual");
+    if (labelActual) labelActual.textContent = `${num}px`;
 
-/**
- * Filtra los elementos del modal en tiempo real por Nombre o SKU
- */
-function filtrarProductosModal() {
-    const input = document.getElementById('buscar_producto_modal').value.toLowerCase();
-    const items = document.querySelectorAll('.item-producto-modal');
-
-    items.forEach(item => {
-        const nombre = item.querySelector('.text-prod-nombre').innerText.toLowerCase();
-        item.style.display = nombre.includes(input) ? 'flex' : 'none';
-    });
-}
-
-/**
- * Guarda todos los productos seleccionados en el modal (Sincronización masiva)
- */
-function guardarProductosSeleccionados() {
-    let seleccionados = [];
-    let desmarcados = [];
-
-    // Capturamos únicamente los elementos que NO están deshabilitados
-    document.querySelectorAll('.chk-producto:not([disabled])').forEach(chk => {
-        if (chk.checked) {
-            seleccionados.push(chk.value);
+    const botones = document.querySelectorAll(".btn-num-tam");
+    botones.forEach(btn => {
+        if (parseInt(btn.dataset.tam, 10) === parseInt(num, 10)) {
+            btn.classList.add("bg-rose-600", "text-white", "border-rose-600", "shadow-xs");
+            btn.classList.remove("bg-white", "border-rose-200", "text-zinc-700", "hover:bg-rose-50");
         } else {
-            desmarcados.push(chk.value);
+            btn.classList.remove("bg-rose-600", "text-white", "border-rose-600", "shadow-xs");
+            btn.classList.add("bg-white", "border-rose-200", "text-zinc-700", "hover:bg-rose-50");
         }
     });
 
-    if (seleccionados.length === 0) {
-        alert('Por favor selecciona al menos un producto.');
+    actualizarEstiloEnVivo();
+}
+
+/**
+ * Sincroniza la entrada de texto Hexadecimal manual
+ */
+function sincronizarHexManual(idPicker, valor) {
+    if (/^#[0-9A-Fa-f]{6}$/.test(valor)) {
+        const hiddenInput = document.getElementById(idPicker);
+        const swatchBox = document.getElementById(`swatch-box-${idPicker}`);
+        if (hiddenInput) hiddenInput.value = valor;
+        if (swatchBox) swatchBox.style.backgroundColor = valor;
+        actualizarEstiloEnVivo();
+    }
+}
+
+/**
+ * Aplica un color rápido desde los puntos predefinidos
+ */
+function aplicarColorRapido(pickerId, hexId, valor) {
+    const hiddenInput = document.getElementById(pickerId);
+    const hexInput = document.getElementById(hexId);
+    const swatchBox = document.getElementById(`swatch-box-${pickerId}`);
+
+    if (hiddenInput) hiddenInput.value = valor;
+    if (hexInput) hexInput.value = valor;
+    if (swatchBox) swatchBox.style.backgroundColor = valor;
+
+    actualizarEstiloEnVivo();
+}
+
+/* ==========================================================================
+   4.1 PALETA CROMÁTICA DESPLEGABLE (160 TONOS EN POPOVER FLOTANTE)
+   ========================================================================== */
+let paletaActiva = {
+    idPicker: 'color_fondo',
+    idHex: 'hex_fondo',
+    nombre: 'Fondo General de la Web'
+};
+
+/**
+ * Abre el popover flotante con las 120 tonalidades exactas de la paleta
+ */
+function abrirPaletaColor(idPicker, idHex, nombre, event) {
+    if (event) event.stopPropagation();
+
+    const popover = document.getElementById("popover-paleta-colores");
+    if (!popover) return;
+
+    // Si ya está abierto para el mismo campo, actuar como toggle (cerrar)
+    if (!popover.classList.contains("hidden") && paletaActiva && paletaActiva.idPicker === idPicker) {
+        cerrarPaletaColor();
         return;
     }
 
-    fetch('../../controllers/actualizar_home.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: `accion=sincronizar_masivo&seccion=${seccionActual}&ids_marcados=${JSON.stringify(seleccionados)}&ids_desmarcados=${JSON.stringify(desmarcados)}`
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                location.reload();
+    paletaActiva = { idPicker, idHex, nombre };
+
+    // Obtener valor actual
+    const hiddenInput = document.getElementById(idPicker);
+    const hexVal = hiddenInput ? hiddenInput.value : "#0b0910";
+
+    // Actualizar encabezado del popover
+    const tit = document.getElementById("popover-titulo-campo");
+    if (tit) tit.textContent = nombre;
+
+    const sw = document.getElementById("popover-swatch-actual");
+    if (sw) sw.style.backgroundColor = hexVal;
+
+    const hx = document.getElementById("popover-hex-actual");
+    if (hx) hx.textContent = hexVal;
+
+    // Mostrar el popover para poder medir sus dimensiones
+    popover.classList.remove("hidden");
+
+    // Posicionar de forma inteligente respecto al elemento pulsado
+    const triggerEl = event ? event.currentTarget : document.getElementById(`btn-swatch-${idPicker}`);
+    if (triggerEl) {
+        const rect = triggerEl.getBoundingClientRect();
+        const popWidth = Math.min(440, window.innerWidth - 24);
+        const popHeight = popover.offsetHeight || 290;
+
+        let left = rect.left;
+        if (left + popWidth > window.innerWidth - 12) {
+            left = window.innerWidth - popWidth - 12;
+        }
+        if (left < 12) left = 12;
+
+        let top = rect.bottom + 8;
+        if (top + popHeight > window.innerHeight - 12) {
+            if (rect.top - popHeight - 8 > 12) {
+                top = rect.top - popHeight - 8;
             } else {
-                alert('Ocurrió un error al actualizar los productos.');
+                top = Math.max(12, window.innerHeight - popHeight - 12);
             }
-        })
-        .catch(err => console.error('Error:', err));
-}
+        }
 
-/**
- * Enciende/Apaga el interruptor de visibilidad en el Home
- */
-function cambiarEstadoHome(idProducto, tipoSeccion, estado) {
-    fetch('../../controllers/actualizar_home.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: `accion=toggle&id=${idProducto}&seccion=${tipoSeccion}&estado=${estado ? 1 : 0}`
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                // Si apaga un producto en automático, recarga para actualizar el ranking
-                const esAutomatico = document.querySelector('input[name="modo_bestseller"][value="automatico"]')?.checked;
-                if (tipoSeccion === 'bestseller' && esAutomatico && !estado) {
-                    location.reload();
-                }
-            } else {
-                alert('Ocurrió un error al actualizar el estado.');
-            }
-        })
-        .catch(err => console.error('Error:', err));
-}
-
-/**
- * Elimina (desmarca) el producto de la sección en el Home
- */
-function quitarDelHome(idProducto, tipoSeccion) {
-    if (confirm('¿Deseas quitar este producto de esta sección?')) {
-        fetch('../../controllers/actualizar_home.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: `accion=quitar&id=${idProducto}&seccion=${tipoSeccion}`
-        })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('Error al intentar quitar el producto.');
-                }
-            })
-            .catch(err => console.error('Error:', err));
+        popover.style.top = `${top}px`;
+        popover.style.left = `${left}px`;
     }
 }
 
 /**
- * Controla la paginación dinámica para Nuevos Ingresos y Best Sellers (4 columnas x 2 filas)
+ * Cierra el popover flotante de la paleta
  */
-function cambiarPagina(seccion, direccion) {
-    const esNuevo = (seccion === 'nuevos' || seccion === 'nuevo');
-    const clasePagina = esNuevo ? '.pagina-nuevos' : '.pagina-bestsellers';
-    const labelId = esNuevo ? 'label-pagina-nuevos' : 'label-pagina-bestseller';
-
-    const paginas = document.querySelectorAll(clasePagina);
-    const totalPaginas = paginas.length;
-
-    if (totalPaginas <= 1) return;
-
-    let paginaActual = esNuevo ? paginaActualNuevos : paginaActualBest;
-
-    paginas[paginaActual].classList.add('hidden');
-    paginaActual += direccion;
-
-    if (paginaActual < 0) paginaActual = 0;
-    if (paginaActual >= totalPaginas) paginaActual = totalPaginas - 1;
-
-    if (esNuevo) {
-        paginaActualNuevos = paginaActual;
-    } else {
-        paginaActualBest = paginaActual;
-    }
-
-    paginas[paginaActual].classList.remove('hidden');
-
-    const label = document.getElementById(labelId);
-    if (label) {
-        label.innerText = `Página ${paginaActual + 1} de ${totalPaginas}`;
-    }
+function cerrarPaletaColor() {
+    const popover = document.getElementById("popover-paleta-colores");
+    if (popover) popover.classList.add("hidden");
 }
 
 /**
- * Cambia entre modo Manual y Automático para Best Sellers
+ * Aplica el color seleccionado de la paleta al campo activo
  */
-function cambiarModoBestSeller(nuevoModo) {
-    fetch('../../controllers/actualizar_home.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: `accion=cambiar_modo_bestseller&modo=${nuevoModo}`
+function aplicarColorDesdePaleta(hex) {
+    if (!paletaActiva || !paletaActiva.idPicker) return;
+
+    const hiddenInput = document.getElementById(paletaActiva.idPicker);
+    const hexInput = document.getElementById(paletaActiva.idHex);
+    const swatchBox = document.getElementById(`swatch-box-${paletaActiva.idPicker}`);
+
+    if (hiddenInput) hiddenInput.value = hex;
+    if (hexInput) hexInput.value = hex;
+    if (swatchBox) swatchBox.style.backgroundColor = hex;
+
+    // Actualizar indicador en el popover
+    const sw = document.getElementById("popover-swatch-actual");
+    if (sw) sw.style.backgroundColor = hex;
+
+    const hx = document.getElementById("popover-hex-actual");
+    if (hx) hx.textContent = hex;
+
+    // Actualizar tienda en vivo
+    actualizarEstiloEnVivo();
+}
+
+// Cerrar la paleta flotante si se hace clic afuera de ella
+document.addEventListener("click", function (e) {
+    const popover = document.getElementById("popover-paleta-colores");
+    if (!popover || popover.classList.contains("hidden")) return;
+
+    if (!popover.contains(e.target) && !e.target.closest("[id^='btn-swatch-']") && !e.target.closest("[id^='btn-paleta-']")) {
+        cerrarPaletaColor();
+    }
+});
+
+/* ==========================================================================
+   5. QUITAR / MOSTRAR CATEGORÍA EN LA WEB (SWITCH TOGGLE)
+   ========================================================================== */
+function toggleCategoriaWeb(catId, isChecked) {
+    const visible = isChecked ? 1 : 0;
+    const badgeContainer = document.getElementById(`badge-cat-status-${catId}`);
+
+    const formData = new URLSearchParams();
+    formData.append("accion", "toggle_categoria_web");
+    formData.append("categoria_id", catId);
+    formData.append("visible", visible);
+
+    fetch("../../controllers/crud_confi_web.php", {
+        method: "POST",
+        body: formData
     })
     .then(res => res.json())
     .then(data => {
         if (data.success) {
-            location.reload();
+            // Actualizar badge visual inmediato
+            if (badgeContainer) {
+                if (data.visible) {
+                    badgeContainer.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            <span>Visible en Web</span>
+                        </span>
+                    `;
+                } else {
+                    badgeContainer.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            <span>Oculta temporalmente</span>
+                        </span>
+                    `;
+                }
+            }
+
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2500,
+                timerProgressBar: true
+            });
+            Toast.fire({
+                icon: data.visible ? 'success' : 'info',
+                title: data.titulo,
+                text: data.mensaje
+            });
         } else {
-            alert('Error al cambiar el modo');
+            Swal.fire({
+                icon: "error",
+                title: "Error",
+                text: data.mensaje || "No se pudo cambiar la visibilidad de la categoría.",
+                confirmButtonColor: "#e11d48"
+            });
         }
     })
-    .catch(err => console.error('Error:', err));
+    .catch(err => {
+        console.error(err);
+        Swal.fire({
+            icon: "error",
+            title: "Error de conexión",
+            text: "No se pudo conectar con el servidor.",
+            confirmButtonColor: "#e11d48"
+        });
+    });
+}
+
+/* ==========================================================================
+   6. QUITAR / MOSTRAR PRODUCTO EN LA WEB (SWITCH TOGGLE)
+   ========================================================================== */
+function toggleProductoWeb(prodId, isChecked) {
+    const visible = isChecked ? 1 : 0;
+    const badgeContainer = document.getElementById(`badge-prod-status-${prodId}`);
+
+    const formData = new URLSearchParams();
+    formData.append("accion", "toggle_producto_web");
+    formData.append("producto_id", prodId);
+    formData.append("visible", visible);
+
+    fetch("../../controllers/crud_confi_web.php", {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            // Actualizar badge visual inmediato
+            if (badgeContainer) {
+                if (data.visible) {
+                    badgeContainer.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            <span>Visible en Web</span>
+                        </span>
+                    `;
+                } else {
+                    badgeContainer.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            <span>Oculto en Web</span>
+                        </span>
+                    `;
+                }
+            }
+
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2500,
+                timerProgressBar: true
+            });
+            Toast.fire({
+                icon: data.visible ? 'success' : 'info',
+                title: data.titulo,
+                text: data.mensaje
+            });
+        } else {
+            Swal.fire({
+                icon: "error",
+                title: "Error",
+                text: data.mensaje || "No se pudo cambiar la visibilidad del producto.",
+                confirmButtonColor: "#e11d48"
+            });
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        Swal.fire({
+            icon: "error",
+            title: "Error de conexión",
+            text: "No se pudo conectar con el servidor.",
+            confirmButtonColor: "#e11d48"
+        });
+    });
+}
+
+/* ==========================================================================
+   7. BUSCADOR EN VIVO DE PRODUCTOS EN TABLA DE VISIBILIDAD
+   ========================================================================== */
+function filtrarProductosOcultar(query) {
+    const q = query.trim().toLowerCase();
+    const filas = document.querySelectorAll(".fila-prod-ocultar");
+
+    filas.forEach(fila => {
+        const texto = fila.dataset.nombre || "";
+        if (q === "" || texto.includes(q)) {
+            fila.style.display = "";
+        } else {
+            fila.style.display = "none";
+        }
+    });
 }

@@ -253,7 +253,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
                 $tablaAudit = "variantes_producto";
                 $campoMod = "Solicitud de compra (#$numero_orden)";
-                $strAnt = (string)$stockActual;
+                $strAnt = "Stock: $stockActual";
                 $strNvo = "Nueva orden (+$cantidad)";
 
                 $stmtAuditoria->bind_param("sisssi", $tablaAudit, $variante_id, $campoMod, $strAnt, $strNvo, $usuario_id);
@@ -267,7 +267,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
                 $tablaProd = "productos";
                 $campoMod = "Solicitud de compra (#$numero_orden)";
-                $strAnt = (string)$stockActual;
+                $strAnt = "Stock: $stockActual";
                 $strNvo = "Nueva orden (+$cantidad)";
 
                 $stmtAuditoria->bind_param("sisssi", $tablaProd, $producto_id, $campoMod, $strAnt, $strNvo, $usuario_id);
@@ -415,9 +415,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
                         // Auditoría de la variante recibida
                         $tablaVariantes  = "variantes_producto";
-                        $campoModificado = "Recepción de compra (#$numeroOrden - $nomVar)";
-                        $strAnt = (string)$stockAnt;
-                        $strNvo = (string)$stockNvo;
+                        $campoModificado = "Recepción de compra (#$numeroOrden)";
+                        $strAnt = "Stock: $stockAnt";
+                        $strNvo = "Stock: $stockNvo";
 
                         $stmtAuditoria->bind_param("sisssi", $tablaVariantes, $variante_id, $campoModificado, $strAnt, $strNvo, $usuario_id);
                         $stmtAuditoria->execute();
@@ -441,8 +441,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                         // Auditoría del producto recibido
                         $tablaProductos  = "productos";
                         $campoModificado = "Recepción de compra (#$numeroOrden)";
-                        $strAnt = (string)$stockAnt;
-                        $strNvo = (string)$stockNvo;
+                        $strAnt = "Stock: $stockAnt";
+                        $strNvo = "Stock: $stockNvo";
 
                         $stmtAuditoria->bind_param("sisssi", $tablaProductos, $prod_id, $campoModificado, $strAnt, $strNvo, $usuario_id);
                         $stmtAuditoria->execute();
@@ -454,15 +454,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             $stmtUpdateCompra = $conn->prepare("UPDATE compras SET status = 'RECIBIDO', numero_factura_proveedor = ?, notas = ?, total = ?, fecha_entrega = NOW() WHERE id = ?");
             $stmtUpdateCompra->bind_param("ssdi", $factura_prov, $nota_usuario, $nuevoTotalCalculado, $compra_id);
             $stmtUpdateCompra->execute();
-
-            // Auditoría del cambio de estado de la compra (CAMPO: Estado)
-            $tablaCompras    = "compras";
-            $campoModificado = "Estado";
-            $valorAnterior   = $estadoActual;
-            $valorNuevo      = "RECIBIDO (Fac: $factura_prov)" . (!empty($nota_usuario) ? " | Notas: $nota_usuario" : "");
-
-            $stmtAuditoria->bind_param("sisssi", $tablaCompras, $compra_id, $campoModificado, $valorAnterior, $valorNuevo, $usuario_id);
-            $stmtAuditoria->execute();
 
         // ====================================================================
         // CASO 2: CANCELAR COMPRA (CANCELADO -> REGISTRA MOTIVO OBLIGATORIO)
@@ -477,11 +468,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             $stmtUpdate->bind_param("si", $nota_usuario, $compra_id);
             $stmtUpdate->execute();
 
-            // Auditoría de cancelación (CAMPO: Estado)
+            // Auditoría de cancelación
             $tablaCompras    = "compras";
-            $campoModificado = "Estado";
-            $valorAnterior   = $estadoActual;
-            $valorNuevo      = "CANCELADO (Orden #$numeroOrden) | Motivo: $nota_usuario";
+            $campoModificado = "Solicitud de compra cancelada";
+            $valorAnterior   = "";
+            $valorNuevo      = "CANCELADO | Motivo: $nota_usuario";
 
             $stmtAuditoria->bind_param("sisssi", $tablaCompras, $compra_id, $campoModificado, $valorAnterior, $valorNuevo, $usuario_id);
             $stmtAuditoria->execute();

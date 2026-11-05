@@ -19,14 +19,22 @@ $filtroFecha  = isset($_GET['fecha']) ? trim($_GET['fecha']) : '';
 /* ==========================================
    CONSTRUCCIÓN DE CONDICIONES WHERE
 ========================================== */
-$whereClauses = [];
+$whereClauses = [
+    "NOT (ac.tabla_afectada = 'compras' AND ac.campo_modificado = 'Estado' AND ac.valor_nuevo LIKE 'RECIBIDO%')"
+];
 $params = [];
 $types = "";
 
 if (!empty($filtroModulo)) {
-    $whereClauses[] = "ac.tabla_afectada = ?";
-    $params[] = $filtroModulo;
-    $types .= "s";
+    if ($filtroModulo === 'compras') {
+        $whereClauses[] = "(ac.tabla_afectada = 'compras' OR ac.campo_modificado LIKE '%compra%')";
+    } elseif ($filtroModulo === 'productos') {
+        $whereClauses[] = "(ac.tabla_afectada IN ('productos', 'variantes_producto') AND ac.campo_modificado NOT LIKE '%compra%')";
+    } else {
+        $whereClauses[] = "ac.tabla_afectada = ?";
+        $params[] = $filtroModulo;
+        $types .= "s";
+    }
 }
 
 if (!empty($filtroFecha)) {
@@ -71,14 +79,47 @@ SELECT
     CASE
         WHEN ac.tabla_afectada = 'productos'
             THEN p.nombre
+        WHEN ac.tabla_afectada = 'variantes_producto'
+            THEN vp.nombre_variante
         WHEN ac.tabla_afectada = 'compras'
-            THEN cm.numero_orden
+            THEN COALESCE(
+                (
+                    SELECT GROUP_CONCAT(DISTINCT 
+                        CASE 
+                            WHEN dc.variante_id IS NOT NULL AND vp2.id IS NOT NULL 
+                            THEN vp2.nombre_variante 
+                            ELSE p2.nombre 
+                        END 
+                        SEPARATOR ', '
+                    )
+                    FROM detalle_compras dc
+                    INNER JOIN productos p2 ON dc.producto_id = p2.id
+                    LEFT JOIN variantes_producto vp2 ON dc.variante_id = vp2.id
+                    WHERE dc.compra_id = ac.registro_id
+                ),
+                cm.numero_orden
+            )
+        WHEN ac.tabla_afectada = 'ventas'
+            THEN COALESCE(
+                (
+                    SELECT GROUP_CONCAT(DISTINCT p3.nombre SEPARATOR ', ')
+                    FROM detalle_ventas dv
+                    INNER JOIN productos p3 ON dv.producto_id = p3.id
+                    WHERE dv.venta_id = ac.registro_id
+                ),
+                v.numero_factura,
+                CONCAT('ID: ', ac.registro_id)
+            )
         WHEN ac.tabla_afectada = 'proveedores'
             THEN pr.nombre
         WHEN ac.tabla_afectada = 'categorias'
             THEN c.nombre
         WHEN ac.tabla_afectada = 'usuarios'
             THEN us.nombre
+        WHEN ac.tabla_afectada = 'promociones'
+            THEN COALESCE(pr_promo.nombre, CONCAT('Promo #', ac.registro_id))
+        WHEN ac.tabla_afectada = 'configuracion_web'
+            THEN 'Portal Web & Tienda'
         ELSE CONCAT('ID: ', ac.registro_id)
     END AS elemento,
 
@@ -95,9 +136,17 @@ LEFT JOIN productos p
     ON ac.tabla_afectada = 'productos'
     AND ac.registro_id = p.id
 
+LEFT JOIN variantes_producto vp
+    ON ac.tabla_afectada = 'variantes_producto'
+    AND ac.registro_id = vp.id
+
 LEFT JOIN compras cm
     ON ac.tabla_afectada = 'compras'
     AND ac.registro_id = cm.id
+
+LEFT JOIN ventas v
+    ON ac.tabla_afectada = 'ventas'
+    AND ac.registro_id = v.id
 
 LEFT JOIN proveedores pr
     ON ac.tabla_afectada = 'proveedores'
@@ -110,6 +159,10 @@ LEFT JOIN categorias c
 LEFT JOIN usuarios us
     ON ac.tabla_afectada = 'usuarios'
     AND ac.registro_id = us.id
+
+LEFT JOIN promociones pr_promo
+    ON ac.tabla_afectada = 'promociones'
+    AND ac.registro_id = pr_promo.id
 
 LEFT JOIN usuarios u
     ON ac.usuario_id = u.id
@@ -183,6 +236,8 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                     <option value="categorias" <?= $filtroModulo === 'categorias' ? 'selected' : '' ?>>Categorías</option>
                     <option value="usuarios" <?= $filtroModulo === 'usuarios' ? 'selected' : '' ?>>Usuarios</option>
                     <option value="compras" <?= $filtroModulo === 'compras' ? 'selected' : '' ?>>Compras</option>
+                    <option value="promociones" <?= $filtroModulo === 'promociones' ? 'selected' : '' ?>>Promociones</option>
+                    <option value="configuracion_web" <?= $filtroModulo === 'configuracion_web' ? 'selected' : '' ?>>Configuración Web</option>
                 </select>
 
                 <!-- Filtro por Fecha -->
@@ -235,13 +290,105 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                     <tbody id="cuerpo-auditorias" class="divide-y divide-rose-100 text-noir">
                         <?php if ($resultado->num_rows > 0): ?>
                             <?php while ($cambio = $resultado->fetch_assoc()) : ?>
+                                <?php
+                                $esEventoCompra = (stripos($cambio['campo_modificado'] ?? '', 'compra') !== false) || ($cambio['tabla_afectada'] === 'compras');
+                                $nombreModuloVista = $esEventoCompra ? 'Compras' : match ($cambio['tabla_afectada']) {
+                                    'productos', 'variantes_producto' => 'Productos',
+                                    'proveedores' => 'Proveedores',
+                                    'categorias' => 'Categorías',
+                                    'usuarios' => 'Usuarios',
+                                    'compras' => 'Compras',
+                                    'promociones' => 'Promociones',
+                                    'configuracion_web' => 'Configuración Web',
+                                    default => ucfirst($cambio['tabla_afectada'])
+                                };
+                                $campoVista = preg_replace('/^(Recepción de compra \(#[A-Za-z0-9-]+)\s+-\s+.*$/u', '$1)', $cambio['campo_modificado'] ?? '');
+                                if ($cambio['tabla_afectada'] === 'compras' && $campoVista === 'Estado' && stripos($cambio['valor_nuevo'] ?? '', 'CANCELADO') !== false) {
+                                    $campoVista = 'Solicitud de compra cancelada';
+                                }
+                                if ($cambio['tabla_afectada'] === 'ventas') {
+                                    $campoRawVenta = trim($cambio['campo_modificado'] ?? '');
+                                    $campoVista = (stripos($campoRawVenta, 'anulad') !== false) ? 'Venta anulada' : 'Venta exitosa';
+                                    if (preg_match('/Productos:\s*([^|]+)/i', $cambio['valor_nuevo'] ?? '', $mProdVenta)) {
+                                        $cambio['elemento'] = trim($mProdVenta[1]);
+                                    }
+                                }
+                                if ($cambio['tabla_afectada'] === 'cajas') {
+                                    $campoUpper = mb_strtoupper(trim($cambio['campo_modificado'] ?? ''));
+                                    if ($campoUpper === 'APERTURA') {
+                                        $cambio['elemento'] = 'Apertura de caja';
+                                        $campoVista = 'Caja aperturada correctamente';
+                                    } elseif ($campoUpper === 'CIERRE') {
+                                        $cambio['elemento'] = 'Cierre de caja';
+                                        $campoVista = 'Caja cerrada correctamente';
+                                    } elseif ($campoUpper === 'ENTRADA CAJA') {
+                                        $cambio['elemento'] = 'Entrada de efectivo';
+                                        $campoVista = 'Entrada registrada en caja';
+                                    } elseif ($campoUpper === 'RETIRO CAJA') {
+                                        $cambio['elemento'] = 'Retiro de efectivo';
+                                        $campoVista = 'Retiro registrado en caja';
+                                    } else {
+                                        $cambio['elemento'] = 'Apertura de caja';
+                                        $campoVista = 'Caja aperturada correctamente';
+                                    }
+                                }
+
+                                // Normalizar nombres técnicos de columnas de productos
+                                $reemplazosCampos = [
+                                    'Imagen_Url'   => 'Imagen',
+                                    'Precio_Venta' => 'Precio de Venta',
+                                    'Stock_Minimo' => 'Stock Mínimo',
+                                    'Stock_Maximo' => 'Stock Máximo',
+                                    'Descripcion'  => 'Descripción',
+                                    'Sku'          => 'SKU',
+                                    'Categoria_Id' => 'Categoría',
+                                    'Proveedor_Id' => 'Proveedor'
+                                ];
+                                $campoVista = str_ireplace(array_keys($reemplazosCampos), array_values($reemplazosCampos), $campoVista);
+
+                                $valAntRaw = trim((string)($cambio['valor_anterior'] ?? ''));
+                                $valNvoRaw = trim((string)($cambio['valor_nuevo'] ?? ''));
+
+                                // Baja y reactivación de productos y variantes
+                                $esBajaOReactivacionProducto = false;
+                                if (in_array($cambio['tabla_afectada'], ['productos', 'variantes_producto', 'categorias', 'proveedores', 'usuarios'])) {
+                                    if ($campoVista === 'Estado') {
+                                        if (strcasecmp($valNvoRaw, 'Inactivo') === 0) {
+                                            $campoVista = match ($cambio['tabla_afectada']) {
+                                                'categorias' => 'categoría dada de baja',
+                                                'proveedores' => 'proveedor dado de baja',
+                                                'usuarios' => 'usuario dado de baja',
+                                                default => 'producto dado de baja'
+                                            };
+                                            $esBajaOReactivacionProducto = true;
+                                        } elseif (strcasecmp($valNvoRaw, 'Activo') === 0) {
+                                            $campoVista = match ($cambio['tabla_afectada']) {
+                                                'categorias' => 'categoría reactivada',
+                                                'proveedores' => 'proveedor reactivado',
+                                                'usuarios' => 'usuario reactivado',
+                                                default => 'producto reactivado'
+                                            };
+                                            $esBajaOReactivacionProducto = true;
+                                        }
+                                    } elseif (in_array(mb_strtolower($campoVista), ['producto dado de baja', 'producto reactivado', 'categoría dada de baja', 'categoría reactivada', 'categoria dada de baja', 'categoria reactivada', 'proveedor dado de baja', 'proveedor reactivado', 'usuario dado de baja', 'usuario reactivado'])) {
+                                        $esBajaOReactivacionProducto = true;
+                                    }
+                                }
+                                if ($campoVista === 'Solicitud de compra cancelada') {
+                                    $valorAntVista = '';
+                                    $valorNvoVista = preg_replace('/^CANCELADO\s*\([^)]*\)\s*/i', 'CANCELADO ', $valNvoRaw);
+                                } else {
+                                    $valorAntVista = ($esEventoCompra && $valAntRaw !== '' && is_numeric($valAntRaw)) ? "Stock: $valAntRaw" : $valAntRaw;
+                                    $valorNvoVista = ($esEventoCompra && $valNvoRaw !== '' && is_numeric($valNvoRaw)) ? "Stock: $valNvoRaw" : $valNvoRaw;
+                                }
+                                ?>
                                 <tr
                                     class="hover:bg-rose-50/40 transition-colors cursor-pointer"
-                                    data-tabla="<?= htmlspecialchars($cambio['tabla_afectada']) ?>"
+                                    data-tabla="<?= htmlspecialchars($nombreModuloVista) ?>"
                                     data-elemento="<?= htmlspecialchars($cambio['elemento']) ?>"
-                                    data-campo="<?= htmlspecialchars($cambio['campo_modificado']) ?>"
-                                    data-anterior="<?= htmlspecialchars($cambio['valor_anterior']) ?>"
-                                    data-nuevo="<?= htmlspecialchars($cambio['valor_nuevo']) ?>"
+                                    data-campo="<?= htmlspecialchars($campoVista) ?>"
+                                    data-anterior="<?= htmlspecialchars($valorAntVista) ?>"
+                                    data-nuevo="<?= htmlspecialchars($valorNvoVista) ?>"
                                     data-usuario="<?= htmlspecialchars($cambio['usuario'] ?? 'Sistema') ?>"
                                     data-fecha="<?= date('d/m/Y H:i', strtotime($cambio['fecha'])) ?>">
 
@@ -263,14 +410,7 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                                     <!-- MÓDULO / TABLA -->
                                     <td class="py-4 px-6">
                                         <span class="px-3 py-1 rounded-full bg-rose-100/80 text-rose-800 text-xs font-semibold uppercase">
-                                            <?= match ($cambio['tabla_afectada']) {
-                                                'productos' => 'Productos',
-                                                'proveedores' => 'Proveedores',
-                                                'categorias' => 'Categorías',
-                                                'usuarios' => 'Usuarios',
-                                                'compras' => 'Compras',
-                                                default => ucfirst($cambio['tabla_afectada'])
-                                            } ?>
+                                            <?= htmlspecialchars($nombreModuloVista) ?>
                                         </span>
                                     </td>
 
@@ -281,7 +421,13 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
 
                                     <!-- CAMPO / SUCESO -->
                                     <td class="py-4 px-6 text-xs text-zinc-700">
-                                        Modificación en <span class="font-bold text-noir"><?= htmlspecialchars($cambio['campo_modificado']) ?></span>
+                                        <?php if (in_array($cambio['tabla_afectada'], ['ventas', 'cajas'])): ?>
+                                            <span class="font-bold text-noir"><?= htmlspecialchars($campoVista) ?></span>
+                                        <?php elseif ($esBajaOReactivacionProducto): ?>
+                                            Modificación: <span class="font-bold text-noir"><?= htmlspecialchars($campoVista) ?></span>
+                                        <?php else: ?>
+                                            Modificación en <span class="font-bold text-noir"><?= htmlspecialchars($campoVista) ?></span>
+                                        <?php endif; ?>
                                     </td>
 
                                     <!-- ACCIONES -->

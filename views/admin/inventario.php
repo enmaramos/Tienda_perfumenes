@@ -6,11 +6,14 @@ include '../../config/conexion.php';
 
 /*
 |--------------------------------------------------------------------------
-| CONSULTAR CATEGORÍAS (PARA FILTRO Y MODAL AGREGAR)
+| CONSULTAR CATEGORÍAS Y PROVEEDORES (PARA FILTRO Y MODALES)
 |--------------------------------------------------------------------------
 */
 $sql_categorias = "SELECT id, nombre FROM categorias ORDER BY nombre ASC";
 $resultado_categorias = $conn->query($sql_categorias);
+
+$sql_proveedores = "SELECT id, nombre FROM proveedores ORDER BY nombre ASC";
+$resultado_proveedores = $conn->query($sql_proveedores);
 
 /*
 |--------------------------------------------------------------------------
@@ -41,10 +44,13 @@ $sql = "SELECT
             productos.stock_maximo,
             productos.imagen_url,
             productos.categoria_id,
+            productos.proveedor_id,
             productos.activo,
-            categorias.nombre AS categoria
+            categorias.nombre AS categoria,
+            proveedores.nombre AS proveedor
         FROM productos
         LEFT JOIN categorias ON productos.categoria_id = categorias.id
+        LEFT JOIN proveedores ON productos.proveedor_id = proveedores.id
         WHERE 1=1";
 
 $params = [];
@@ -163,15 +169,14 @@ $resultado = $stmt->get_result();
                         </tr>
                     </thead>
                     <tbody id="cuerpo-inventario" class="divide-y divide-rose-100 text-noir">
-                        <?php while ($producto = $resultado->fetch_assoc()) : ?>
-                            <?php
+                        <?php while ($producto = $resultado->fetch_assoc()) :
                             $imagen = !empty($producto['imagen_url'])
                                 ? '/Tienda_perfumenes/' . $producto['imagen_url']
                                 : 'https://via.placeholder.com/150';
 
                             $precio_compra = $producto['precio_venta'] * 0.55;
-                            ?>
-                            <tr class="fila-producto hover:bg-rose-50/40 transition-colors cursor-pointer"
+                        ?>
+                            <tr class="hover:bg-rose-50/40 transition-colors cursor-pointer"
                                 onclick="abrirModalVer(this)"
                                 data-id="<?= $producto['id'] ?>"
                                 data-imagen="<?= $imagen ?>"
@@ -179,6 +184,7 @@ $resultado = $stmt->get_result();
                                 data-sku="<?= htmlspecialchars($producto['sku']) ?>"
                                 data-precio="<?= number_format($producto['precio_venta'], 2) ?>"
                                 data-categoria="<?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>"
+                                data-proveedor="<?= htmlspecialchars($producto['proveedor'] ?? 'Sin proveedor') ?>"
                                 data-stock="<?= $producto['stock_actual'] ?>"
                                 data-stock-minimo="<?= $producto['stock_minimo'] ?>"
                                 data-stock-maximo="<?= $producto['stock_maximo'] ?>"
@@ -193,13 +199,14 @@ $resultado = $stmt->get_result();
                                         </div>
                                         <div>
                                             <span class="font-bold text-rose-700 block text-sm"><?= htmlspecialchars($producto['sku']) ?></span>
+                                            <span class="inline-block mt-0.5 text-[9px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded">Principal</span>
                                         </div>
                                     </div>
                                 </td>
 
                                 <!-- PERFUME -->
-                                <td class="py-4 px-6">
-                                    <div class="font-bold text-noir text-base"><?= htmlspecialchars($producto['nombre']) ?></div>
+                                <td class="py-4 px-6 font-bold text-noir text-base">
+                                    <?= htmlspecialchars($producto['nombre']) ?>
                                 </td>
 
                                 <!-- FAMILIA -->
@@ -335,6 +342,10 @@ $resultado = $stmt->get_result();
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Categoría / Familia</label>
                         <div id="view_categoria" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-noir"></div>
                     </div>
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Proveedor</label>
+                        <div id="view_proveedor" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-noir"></div>
+                    </div>
                 </div>
             </div>
 
@@ -457,6 +468,18 @@ $resultado = $stmt->get_result();
                             <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
                                 <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
                             <?php endwhile; ?>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Proveedor</label>
+                        <?php if ($resultado_proveedores) $resultado_proveedores->data_seek(0); ?>
+                        <select id="add_proveedor" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="">Seleccione proveedor</option>
+                            <?php if ($resultado_proveedores): ?>
+                                <?php while ($prov = $resultado_proveedores->fetch_assoc()): ?>
+                                    <option value="<?= $prov['id'] ?>"><?= htmlspecialchars($prov['nombre']) ?></option>
+                                <?php endwhile; ?>
+                            <?php endif; ?>
                         </select>
                     </div>
                 </div>
@@ -673,6 +696,18 @@ $resultado = $stmt->get_result();
                             <?php endwhile; ?>
                         </select>
                     </div>
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Proveedor</label>
+                        <?php if ($resultado_proveedores) $resultado_proveedores->data_seek(0); ?>
+                        <select id="edit_proveedor" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="">Seleccione proveedor</option>
+                            <?php if ($resultado_proveedores): ?>
+                                <?php while ($prov = $resultado_proveedores->fetch_assoc()): ?>
+                                    <option value="<?= $prov['id'] ?>"><?= htmlspecialchars($prov['nombre']) ?></option>
+                                <?php endwhile; ?>
+                            <?php endif; ?>
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -825,8 +860,8 @@ $resultado = $stmt->get_result();
 
     $(document).ready(function() {
         $('#buscador').on('keyup', function() {
-            let valor = $(this).val().toLowerCase();
-            $('#tabla-inventario tbody tr').filter(function() {
+            var valor = $(this).val().toLowerCase();
+            $('#cuerpo-inventario tr').filter(function() {
                 $(this).toggle($(this).text().toLowerCase().indexOf(valor) > -1);
             });
         });
@@ -946,7 +981,8 @@ $resultado = $stmt->get_result();
         // Clonamos la tabla para filtrar sin alterar la vista principal
         let tablaClon = tabla.cloneNode(true);
 
-        // Quitar la columna "Acciones" (última columna)
+        // Limpiar botones desplegables de variantes y quitar la columna "Acciones" (última columna)
+        $(tablaClon).find('.btn-toggle-variantes').remove();
         $(tablaClon).find('tr').each(function() {
             $(this).find('th:last-child, td:last-child').remove();
         });

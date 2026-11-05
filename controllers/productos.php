@@ -147,7 +147,7 @@ if (isset($_GET['accion']) && $_GET['accion'] == 'cambiar_estado') {
     $stmt_auditoria = $conn->prepare($sql_auditoria);
 
     $tabla = 'productos';
-    $campo = 'Estado';
+    $campo = ($activo == 1) ? 'producto reactivado' : 'producto dado de baja';
 
     $stmt_auditoria->bind_param(
         "sisssi",
@@ -200,6 +200,7 @@ if (
         $stock_maximo = intval($_POST['stock_maximo']);
         $descripcion = trim($_POST['descripcion']);
         $categoria = intval($_POST['categoria']);
+        $proveedor_id = !empty($_POST['proveedor_id']) ? intval($_POST['proveedor_id']) : null;
         $stock_actual = 0;
         $imagen = null;
         $nombreImagen = 'Sin imagen';
@@ -269,12 +270,13 @@ if (
             stock_maximo,
             imagen_url,
             categoria_id,
+            proveedor_id,
             activo
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
         $stmt = $conn->prepare($sql);
         $stmt->bind_param(
-            "sssdiiisi",
+            "sssdiiisii",
             $sku,
             $nombre,
             $descripcion,
@@ -283,7 +285,8 @@ if (
             $stock_minimo,
             $stock_maximo,
             $imagen,
-            $categoria
+            $categoria,
+            $proveedor_id
         );
         $stmt->execute();
 
@@ -474,6 +477,7 @@ if (
         $stock_maximo = intval($_POST['stock_maximo'] ?? 0);
         $descripcion = trim($_POST['descripcion'] ?? '');
         $categoria_id = !empty($_POST['categoria_id']) ? intval($_POST['categoria_id']) : null;
+        $proveedor_id = !empty($_POST['proveedor_id']) ? intval($_POST['proveedor_id']) : null;
         $usuario = $_SESSION['id_usuario'] ?? null;
         
         // Capturar y decodificar el JSON de variantes que envía el JS
@@ -567,12 +571,13 @@ if (
                 stock_minimo=?,
                 stock_maximo=?,
                 imagen_url=?,
-                categoria_id=?
+                categoria_id=?,
+                proveedor_id=?
                 WHERE id=?";
 
         $stmt = $conn->prepare($sql);
         $stmt->bind_param(
-            "sssdiisii",
+            "sssdiisiii",
             $nombre,
             $sku,
             $descripcion,
@@ -581,6 +586,7 @@ if (
             $stock_maximo,
             $imagen,
             $categoria_id,
+            $proveedor_id,
             $id
         );
         $stmt->execute();
@@ -679,36 +685,61 @@ if (
         |--------------------------------------------------------------------------
         */
 
-        $nuevos = [
-            'Nombre' => trim($nombre),
-            'Sku' => trim($sku),
-            'Descripcion' => trim($descripcion),
-            'Precio_Venta' => number_format((float)$precio, 2, '.', ''),
-            'Stock_Minimo' => (int)$stock_minimo,
-            'Stock_Maximo' => (int)$stock_maximo,
-            'Imagen_Url' => $imagenAuditoria
+        // Obtener nombres de Categoría y Proveedor anteriores y nuevos si cambiaron
+        $catAntId = intval($anterior['categoria_id'] ?? 0);
+        $catNvoId = intval($categoria_id ?? 0);
+        $provAntId = intval($anterior['proveedor_id'] ?? 0);
+        $provNvoId = intval($proveedor_id ?? 0);
+
+        $mapaAuditorias = [
+            'Nombre'          => [trim((string)($anterior['nombre'] ?? '')), trim($nombre)],
+            'SKU'             => [trim((string)($anterior['sku'] ?? '')), trim($sku)],
+            'Descripción'     => [trim((string)($anterior['descripcion'] ?? '')), trim($descripcion)],
+            'Precio de Venta' => [number_format((float)($anterior['precio_venta'] ?? 0), 2, '.', ''), number_format((float)$precio, 2, '.', '')],
+            'Stock Mínimo'    => [(string)(int)($anterior['stock_minimo'] ?? 0), (string)(int)$stock_minimo],
+            'Stock Máximo'    => [(string)(int)($anterior['stock_maximo'] ?? 0), (string)(int)$stock_maximo],
+            'Imagen'          => [basename($anterior['imagen_url'] ?? ''), $imagenAuditoria]
         ];
+
+        if ($catAntId !== $catNvoId) {
+            $nomCatAnt = 'Sin categoría';
+            $nomCatNvo = 'Sin categoría';
+            if ($catAntId > 0) {
+                $resCA = $conn->query("SELECT nombre FROM categorias WHERE id = $catAntId LIMIT 1");
+                if ($resCA && $rowCA = $resCA->fetch_assoc()) $nomCatAnt = $rowCA['nombre'];
+            }
+            if ($catNvoId > 0) {
+                $resCN = $conn->query("SELECT nombre FROM categorias WHERE id = $catNvoId LIMIT 1");
+                if ($resCN && $rowCN = $resCN->fetch_assoc()) $nomCatNvo = $rowCN['nombre'];
+            }
+            $mapaAuditorias['Categoría'] = [$nomCatAnt, $nomCatNvo];
+        }
+
+        if ($provAntId !== $provNvoId) {
+            $nomProvAnt = 'Sin proveedor';
+            $nomProvNvo = 'Sin proveedor';
+            if ($provAntId > 0) {
+                $resPA = $conn->query("SELECT nombre FROM proveedores WHERE id = $provAntId LIMIT 1");
+                if ($resPA && $rowPA = $resPA->fetch_assoc()) $nomProvAnt = $rowPA['nombre'];
+            }
+            if ($provNvoId > 0) {
+                $resPN = $conn->query("SELECT nombre FROM proveedores WHERE id = $provNvoId LIMIT 1");
+                if ($resPN && $rowPN = $resPN->fetch_assoc()) $nomProvNvo = $rowPN['nombre'];
+            }
+            $mapaAuditorias['Proveedor'] = [$nomProvAnt, $nomProvNvo];
+        }
 
         $campos = [];
         $anteriores = [];
         $nuevosValores = [];
 
-        foreach ($nuevos as $campo => $nuevo) {
-            $viejo = $anterior[strtolower($campo)] ?? '';
+        foreach ($mapaAuditorias as $etiquetaCampo => $parValores) {
+            $viejo = trim((string)$parValores[0]);
+            $nuevo = trim((string)$parValores[1]);
 
-            if ($campo === 'Precio_Venta') {
-                $viejo = number_format((float)$viejo, 2, '.', '');
-            }
-
-            if ($campo === 'Stock_Minimo' || $campo === 'Stock_Maximo') {
-                $viejo = (int)$viejo;
-            }
-
-            $viejo = trim((string)$viejo);
-
-            if ($viejo != $nuevo) {
-                $campos[] = $campo;
-                $anteriores[] = ($campo === 'Imagen_Url') ? basename($anterior['imagen_url'] ?? '') : $viejo;
+            if ($viejo !== $nuevo) {
+                $campos[] = $etiquetaCampo;
+                $anteriores[] = $viejo;
                 $nuevosValores[] = $nuevo;
             }
         }

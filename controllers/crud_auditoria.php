@@ -22,13 +22,35 @@ if (
     $sql = "
     SELECT
 
-        ac.id,
+        ac.id AS id_log,
         ac.tabla_afectada,
 
         CASE
 
             WHEN ac.tabla_afectada = 'productos'
                 THEN p.nombre
+
+            WHEN ac.tabla_afectada = 'variantes_producto'
+                THEN vp.nombre_variante
+
+            WHEN ac.tabla_afectada = 'compras'
+                THEN COALESCE(
+                    (
+                        SELECT GROUP_CONCAT(DISTINCT 
+                            CASE 
+                                WHEN dc.variante_id IS NOT NULL AND vp2.id IS NOT NULL 
+                                THEN vp2.nombre_variante 
+                                ELSE p2.nombre 
+                            END 
+                            SEPARATOR ', '
+                        )
+                        FROM detalle_compras dc
+                        INNER JOIN productos p2 ON dc.producto_id = p2.id
+                        LEFT JOIN variantes_producto vp2 ON dc.variante_id = vp2.id
+                        WHERE dc.compra_id = ac.registro_id
+                    ),
+                    cm.numero_orden
+                )
 
             WHEN ac.tabla_afectada = 'proveedores'
                 THEN pr.nombre
@@ -38,6 +60,11 @@ if (
 
             WHEN ac.tabla_afectada = 'usuarios'
                 THEN us.nombre
+
+        WHEN ac.tabla_afectada = 'promociones'
+            THEN COALESCE(pr_promo.nombre, CONCAT('Promo #', ac.registro_id))
+            WHEN ac.tabla_afectada = 'promociones'
+                THEN COALESCE(pr_promo.nombre, CONCAT('Promo #', ac.registro_id))
 
             ELSE CONCAT('ID: ', ac.registro_id)
 
@@ -56,6 +83,14 @@ if (
         ON ac.tabla_afectada = 'productos'
         AND ac.registro_id = p.id
 
+    LEFT JOIN variantes_producto vp
+        ON ac.tabla_afectada = 'variantes_producto'
+        AND ac.registro_id = vp.id
+
+    LEFT JOIN compras cm
+        ON ac.tabla_afectada = 'compras'
+        AND ac.registro_id = cm.id
+
     LEFT JOIN proveedores pr
         ON ac.tabla_afectada = 'proveedores'
         AND ac.registro_id = pr.id
@@ -68,10 +103,16 @@ if (
         ON ac.tabla_afectada = 'usuarios'
         AND ac.registro_id = us.id
 
+LEFT JOIN promociones pr_promo
+    ON ac.tabla_afectada = 'promociones'
+    AND ac.registro_id = pr_promo.id
+
+
+
     LEFT JOIN usuarios u
         ON ac.usuario_id = u.id
 
-    WHERE 1=1
+    WHERE NOT (ac.tabla_afectada = 'compras' AND ac.campo_modificado = 'Estado' AND ac.valor_nuevo LIKE 'RECIBIDO%')
     ";
 
     $params = [];
@@ -87,6 +128,10 @@ if (
             OR ac.campo_modificado LIKE ?
 
             OR p.nombre LIKE ?
+
+            OR vp.nombre_variante LIKE ?
+
+            OR cm.numero_orden LIKE ?
 
             OR pr.nombre LIKE ?
 
@@ -104,7 +149,7 @@ if (
         $busqueda =
             "%{$buscar}%";
 
-        for ($i = 0; $i < 8; $i++) {
+        for ($i = 0; $i < 10; $i++) {
 
             $params[] =
                 $busqueda;
@@ -205,6 +250,28 @@ SELECT
         WHEN ac.tabla_afectada = 'productos'
             THEN p.nombre
 
+        WHEN ac.tabla_afectada = 'variantes_producto'
+            THEN vp.nombre_variante
+
+        WHEN ac.tabla_afectada = 'compras'
+            THEN COALESCE(
+                (
+                    SELECT GROUP_CONCAT(DISTINCT 
+                        CASE 
+                            WHEN dc.variante_id IS NOT NULL AND vp2.id IS NOT NULL 
+                            THEN vp2.nombre_variante 
+                            ELSE p2.nombre 
+                        END 
+                        SEPARATOR ', '
+                    )
+                    FROM detalle_compras dc
+                    INNER JOIN productos p2 ON dc.producto_id = p2.id
+                    LEFT JOIN variantes_producto vp2 ON dc.variante_id = vp2.id
+                    WHERE dc.compra_id = ac.registro_id
+                ),
+                cm.numero_orden
+            )
+
         WHEN ac.tabla_afectada = 'proveedores'
             THEN pr.nombre
 
@@ -213,6 +280,9 @@ SELECT
 
         WHEN ac.tabla_afectada = 'usuarios'
             THEN us.nombre
+
+        WHEN ac.tabla_afectada = 'promociones'
+            THEN COALESCE(pr_promo.nombre, CONCAT('Promo #', ac.registro_id))
 
         ELSE CONCAT('ID: ', ac.registro_id)
 
@@ -231,6 +301,14 @@ LEFT JOIN productos p
     ON ac.tabla_afectada = 'productos'
     AND ac.registro_id = p.id
 
+LEFT JOIN variantes_producto vp
+    ON ac.tabla_afectada = 'variantes_producto'
+    AND ac.registro_id = vp.id
+
+LEFT JOIN compras cm
+    ON ac.tabla_afectada = 'compras'
+    AND ac.registro_id = cm.id
+
 LEFT JOIN proveedores pr
     ON ac.tabla_afectada = 'proveedores'
     AND ac.registro_id = pr.id
@@ -243,10 +321,14 @@ LEFT JOIN usuarios us
     ON ac.tabla_afectada = 'usuarios'
     AND ac.registro_id = us.id
 
+LEFT JOIN promociones pr_promo
+    ON ac.tabla_afectada = 'promociones'
+    AND ac.registro_id = pr_promo.id
+
 LEFT JOIN usuarios u
     ON ac.usuario_id = u.id
 
-WHERE 1=1
+WHERE NOT (ac.tabla_afectada = 'compras' AND ac.campo_modificado = 'Estado' AND ac.valor_nuevo LIKE 'RECIBIDO%')
 ";
 
 /*
@@ -288,13 +370,18 @@ MÓDULO
 */
 
 if (!empty($tabla)) {
+    if ($tabla === 'compras') {
+        $sql .= " AND (ac.tabla_afectada = 'compras' OR ac.campo_modificado LIKE '%compra%') ";
+    } elseif ($tabla === 'productos') {
+        $sql .= " AND (ac.tabla_afectada IN ('productos', 'variantes_producto') AND ac.campo_modificado NOT LIKE '%compra%') ";
+    } else {
+        $sql .= "
+            AND ac.tabla_afectada = ?
+        ";
 
-    $sql .= "
-        AND ac.tabla_afectada = ?
-    ";
-
-    $params[] = $tabla;
-    $types .= "s";
+        $params[] = $tabla;
+        $types .= "s";
+    }
 }
 
 /*
@@ -396,29 +483,70 @@ while (
     $fila =
     $resultado->fetch_assoc()
 ) {
+    $esCompraExport = (stripos($fila["campo_modificado"] ?? "", "compra") !== false) || ($fila["tabla_afectada"] === "compras");
+    $nombreModuloExport = $esCompraExport ? "Compras" : (
+        $fila["tabla_afectada"] === "variantes_producto" ? "Productos" : ucfirst($fila["tabla_afectada"])
+    );
+
+    $valAntExport = trim((string)($fila["valor_anterior"] ?? ""));
+    $valNvoExport = trim((string)($fila["valor_nuevo"] ?? ""));
+    if ($esCompraExport && $valAntExport !== "" && is_numeric($valAntExport)) {
+        $valAntExport = "Stock: $valAntExport";
+    }
+    if ($esCompraExport && $valNvoExport !== "" && is_numeric($valNvoExport)) {
+        $valNvoExport = "Stock: $valNvoExport";
+    }
+
+    $campoExport = $fila["campo_modificado"] ?? "";
+    if ($fila["tabla_afectada"] === "compras" && $campoExport === "Estado" && stripos($fila["valor_nuevo"] ?? "", "CANCELADO") !== false) {
+        $campoExport = "Solicitud de compra cancelada";
+    }
+
+    $reemplazosExport = [
+        'Imagen_Url'   => 'Imagen',
+        'Precio_Venta' => 'Precio de Venta',
+        'Stock_Minimo' => 'Stock Mínimo',
+        'Stock_Maximo' => 'Stock Máximo',
+        'Descripcion'  => 'Descripción',
+        'Sku'          => 'SKU',
+        'Categoria_Id' => 'Categoría',
+        'Proveedor_Id' => 'Proveedor'
+    ];
+    $campoExport = str_ireplace(array_keys($reemplazosExport), array_values($reemplazosExport), $campoExport);
+
+    if ($fila["tabla_afectada"] === "productos" && $campoExport === "Estado") {
+        if (strcasecmp($valNvoExport, "Inactivo") === 0) {
+            $campoExport = "producto dado de baja";
+        } elseif (strcasecmp($valNvoExport, "Activo") === 0) {
+            $campoExport = "producto reactivado";
+        }
+    }
+
+    if ($campoExport === "Solicitud de compra cancelada") {
+        $valAntExport = "";
+        $valNvoExport = preg_replace('/^CANCELADO\s*\([^)]*\)\s*/i', 'CANCELADO ', $valNvoExport);
+    }
 
     fputcsv(
         $salida,
         [
 
-            ucfirst(
-                $fila["tabla_afectada"]
-            ),
+            $nombreModuloExport,
 
             $fila["elemento_modificado"],
 
-            $fila["campo_modificado"],
+            $campoExport,
 
             str_replace(
                 ["\r", "\n"],
                 " ",
-                $fila["valor_anterior"] ?? ""
+                $valAntExport
             ),
 
             str_replace(
                 ["\r", "\n"],
                 " ",
-                $fila["valor_nuevo"] ?? ""
+                $valNvoExport
             ),
 
             $fila["usuario"] ?? "",

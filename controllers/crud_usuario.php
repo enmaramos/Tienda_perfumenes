@@ -143,6 +143,8 @@ if ($accion === "guardar") {
 
     if ($stmt->execute()) {
 
+        $usuarioSesion = $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
+
         $idUsuarioNuevo =
             $conn->insert_id;
 
@@ -153,7 +155,7 @@ if ($accion === "guardar") {
         */
 
         $usuarioSesion =
-            $_SESSION["usuario_id"] ?? null;
+            $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
 
         $sqlAuditoria = "
             INSERT INTO auditoria_cambios
@@ -174,7 +176,7 @@ if ($accion === "guardar") {
 
         $tabla = "usuarios";
 
-        $campo = "CREACIÓN";
+        $campo = "Ingreso de nuevo usuario";
 
         $valorAnterior = null;
 
@@ -201,6 +203,8 @@ if ($accion === "guardar") {
 
         echo json_encode([
             "success" => true,
+            "ok" => true,
+            "titulo" => ($activo == 1) ? "Usuario reactivado" : "Usuario dado de baja",
             "mensaje" => "Usuario registrado correctamente"
         ]);
     } else {
@@ -450,6 +454,8 @@ if ($accion === "editar") {
 
     if ($stmt->execute()) {
 
+        $usuarioSesion = $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
+
         /*
         =====================================
         AUDITORÍA
@@ -565,7 +571,7 @@ FOTO
 
             $tabla = "usuarios";
 
-            $campo = "EDICIÓN";
+            $campo = "Edición de usuario";
 
             $valorAnterior =
                 implode(
@@ -602,6 +608,8 @@ FOTO
 
         echo json_encode([
             "success" => true,
+            "ok" => true,
+            "titulo" => ($activo == 1) ? "Usuario reactivado" : "Usuario dado de baja",
             "mensaje" => "Usuario actualizado correctamente."
         ]);
     } else {
@@ -627,6 +635,15 @@ if ($accion === "cambiar_estado") {
     $activo = intval($_POST["activo"] ?? 0);
 
     if (empty($id)) {
+        echo json_encode(["success" => false, "mensaje" => "Usuario inválido."]);
+        exit;
+    }
+    $usuarioSesion = $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
+    if ($id == $usuarioSesion && $activo == 0) {
+        echo json_encode(["success" => false, "mensaje" => "No puedes dar de baja tu propia cuenta de usuario en sesión."]);
+        exit;
+    }
+    if (false) {
 
         echo json_encode([
             "success" => false,
@@ -690,6 +707,8 @@ if ($accion === "cambiar_estado") {
 
     if ($stmt->execute()) {
 
+        $usuarioSesion = $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
+
         /*
         =====================================
         AUDITORÍA
@@ -697,11 +716,11 @@ if ($accion === "cambiar_estado") {
         */
 
         $usuarioSesion =
-            $_SESSION["usuario_id"] ?? null;
+            $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
 
         $tabla = "usuarios";
 
-        $campo = "ESTADO";
+        $campo = ($activo == 1) ? "usuario reactivado" : "usuario dado de baja";
 
         $valorAnterior =
             $usuarioActual["activo"] == 1
@@ -743,6 +762,8 @@ if ($accion === "cambiar_estado") {
 
         echo json_encode([
             "success" => true,
+            "ok" => true,
+            "titulo" => ($activo == 1) ? "Usuario reactivado" : "Usuario dado de baja",
             "mensaje" => $activo == 1
                 ? "Usuario reactivado correctamente."
                 : "Usuario desactivado correctamente."

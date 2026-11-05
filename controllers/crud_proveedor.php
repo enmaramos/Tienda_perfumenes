@@ -72,7 +72,7 @@ if ($accion === "buscar") {
 // ======================================================================
 if ($accion === "guardar") {
 
-    $usuario_id = $_SESSION['id_usuario'] ?? null;
+    $usuario_id = $_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 1;
 
     $nombre = trim($_POST["nombre_empresa"] ?? "");
     $contacto = trim($_POST["contacto_nombre"] ?? "");
@@ -265,6 +265,7 @@ if ($accion === "guardar") {
     $stmtAuditoria->close();
 
     echo json_encode([
+        "success" => true,
         "ok" => true,
         "mensaje" => "Proveedor guardado correctamente"
     ]);
@@ -294,7 +295,7 @@ if ($accion === "editar") {
     }
 
     $usuario_id =
-        $_SESSION['id_usuario'] ?? null;
+        $_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 1;
 
     $nombre =
         trim($_POST["nombre_empresa"] ?? "");
@@ -552,6 +553,7 @@ if ($accion === "editar") {
     }
 
     echo json_encode([
+        "success" => true,
         "ok" => true,
         "mensaje" => "Proveedor actualizado correctamente"
     ]);
@@ -590,7 +592,7 @@ if ($accion === "dar_baja") {
         exit;
     }
 
-    $usuario_id = $_SESSION['id_usuario'] ?? null;
+    $usuario_id = $_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 1;
 
     // Obtener datos actuales
     $stmt = $conn->prepare(
@@ -637,7 +639,7 @@ if ($accion === "dar_baja") {
     // AUDITORÍA
     // ==========================
     $tabla = "proveedores";
-    $campo = "Estado";
+    $campo = ($estadoNuevo == 1) ? "proveedor reactivado" : "proveedor dado de baja";
 
     $stmtAuditoria = $conn->prepare(
         "INSERT INTO auditoria_cambios
@@ -670,6 +672,7 @@ if ($accion === "dar_baja") {
     // RESPUESTA
     // ==========================
     echo json_encode([
+        "success" => true,
         "ok" => true,
         "mensaje" => "Proveedor dado de baja correctamente"
     ]);
@@ -687,7 +690,7 @@ if ($accion === "cambiar_estado") {
     $id = (int)($_POST["id"] ?? 0);
 
     $usuario_id =
-        $_SESSION['id_usuario'] ?? null;
+        $_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 1;
 
     $stmt =
         $conn->prepare(
@@ -744,7 +747,7 @@ if ($accion === "cambiar_estado") {
     // AUDITORÍA
 
     $tabla = "proveedores";
-    $campo = "Estado";
+    $campo = ($estadoNuevo == 1) ? "proveedor reactivado" : "proveedor dado de baja";
 
     $stmtAuditoria = $conn->prepare(
         "INSERT INTO auditoria_cambios
@@ -778,6 +781,7 @@ if ($accion === "cambiar_estado") {
 
     echo json_encode([
 
+        "success" => true,
         "ok" => true,
 
         "titulo" =>

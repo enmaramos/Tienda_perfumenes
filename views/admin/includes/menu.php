@@ -1,25 +1,26 @@
 <?php
 $pagina_actual = basename($_SERVER['PHP_SELF'], ".php");
 
-// Mapeo dinámico de títulos según la página activa
+// Mapeo amigable de títulos según la página activa (Sin términos técnicos confusos)
 $titulos_paginas = [
-    'dashboard'     => 'Dashboard Principal',
-    'pos'           => 'Punto de Venta (POS)',
-    'ventas'        => 'Control de Caja & Arqueo',
-    'historial_fac' => 'Historial de Facturas',
+    'dashboard'     => 'Inicio',
+    'pos'           => 'Punto de Venta',
+    'caja_arqueo'   => 'Caja y Turnos',
+    'ventas'        => 'Caja y Turnos',
+    'historial_fac' => 'Historial de Ventas',
     'detalles_fac'  => 'Detalle de Factura',
-    'descuentos'    => 'Promociones & Descuentos',
-    'promociones'   => 'Promociones & Descuentos',
-    'compras'       => 'Gestión de Compras',
-    'inventario'    => 'Inventario / Perfumes',
-    'categoria'     => 'Gestión de Categorías',
+    'descuentos'    => 'Promociones y Ofertas',
+    'promociones'   => 'Promociones y Ofertas',
+    'compras'       => 'Registro de Compras',
+    'inventario'    => 'Perfumes y Stock',
+    'categoria'     => 'Categorías de Perfumes',
     'proveedor'     => 'Directorio de Proveedores',
-    'confi_web'     => 'Configuración Web',
-    'usuarios'      => 'Gestión de Usuarios',
-    'auditoria'     => 'Auditorías y Logs'
+    'confi_web'     => 'Personalizar Tienda Web',
+    'usuarios'      => 'Control de Usuarios',
+    'auditoria'     => 'Historial de Actividades'
 ];
 
-$titulo_seccion = $titulos_paginas[$pagina_actual] ?? 'Panel Administrativo';
+$titulo_seccion = $titulos_paginas[$pagina_actual] ?? 'Panel de Control';
 
 // Datos reales de sesión
 $nombre_usuario = $_SESSION['nombre_usuario'] ?? 'Usuario';
@@ -49,10 +50,10 @@ if (count($palabras) >= 2) {
 <header class="fixed top-0 w-full flex justify-between items-center px-6 h-20 bg-white/70 backdrop-blur-md border-b border-rose-200/80 shadow-sm shadow-rose-200/20 z-40">
     <div class="flex items-center gap-4">
         <!-- Botón Hamburguesa -->
-        <button id="menu-toggle" type="button" class="w-10 h-10 rounded-xl bg-rose-100/60 border border-rose-200/60 flex items-center justify-center text-rose-700 hover:bg-rose-200/50 transition-all active:scale-95">
+        <button id="menu-toggle" type="button" class="w-10 h-10 rounded-xl bg-rose-100/60 border border-rose-200/60 flex items-center justify-center text-rose-700 hover:bg-rose-200/50 transition-all active:scale-95 cursor-pointer">
             <i class="ph-bold ph-list text-2xl"></i>
         </button>
-        <!-- Título Dinámico -->
+        <!-- Título Dinámico No Técnico -->
         <div class="flex items-center gap-2.5">
             <h1 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-noir">
                 <?= $titulo_seccion; ?>
@@ -82,133 +83,173 @@ if (count($palabras) >= 2) {
     </div>
 </header>
 
-<!-- ======================= SIDEBAR (ROSE LUXE DESLIZANTE) ======================= -->
-<aside id="side-drawer" class="fixed left-0 top-0 h-full w-80 bg-gradient-to-br from-rose-50 via-pink-50 to-rose-100 frosted-sidebar flex flex-col justify-between shrink-0 shadow-xl shadow-rose-200/50 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out">
-    <div class="flex flex-col h-full">
+<!-- ======================= SIDEBAR (ROSE LUXE DESLIZANTE CON CATEGORÍAS) ======================= -->
+<aside id="side-drawer" class="fixed left-0 top-0 h-full w-80 bg-gradient-to-br from-rose-50 via-pink-50 to-rose-100 frosted-sidebar flex flex-col justify-between shrink-0 shadow-2xl shadow-rose-950/20 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out">
+    <div class="flex flex-col h-full overflow-hidden">
 
         <!-- Header del Menú Lateral -->
-        <div class="h-20 flex items-center justify-between px-4 sm:px-5 border-b border-rose-200/80 bg-white/60">
+        <div class="h-20 flex items-center justify-between px-5 border-b border-rose-200/80 bg-white/70 backdrop-blur-xs shrink-0">
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-12 h-12 rounded-2xl bg-white border border-rose-200/80 flex items-center justify-center p-0.5 shadow-md shadow-rose-500/10 overflow-hidden shrink-0">
+                <div class="w-11 h-11 rounded-2xl bg-white border border-rose-200/80 flex items-center justify-center p-0.5 shadow-md shadow-rose-500/10 overflow-hidden shrink-0">
                     <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain">
                 </div>
                 <div class="min-w-0">
-                    <span class="font-serif text-lg sm:text-xl font-extrabold tracking-tight text-noir block leading-none whitespace-nowrap">
+                    <span class="font-serif text-lg font-extrabold tracking-tight text-noir block leading-none">
                         Perfumería <span class="text-rose-600">Garagon</span>
                     </span>
+                    <span class="text-[10px] text-zinc-500 font-semibold tracking-wider uppercase mt-1 block">Panel de Control</span>
                 </div>
             </div>
-            <button id="close-drawer" class="w-8 h-8 rounded-xl flex items-center justify-center text-rose-700 hover:bg-rose-100 transition-colors shrink-0 ml-2">
+            <button id="close-drawer" class="w-8 h-8 rounded-xl flex items-center justify-center text-rose-700 hover:bg-rose-100 transition-colors shrink-0 cursor-pointer">
                 <i class="ph-bold ph-x text-xl"></i>
             </button>
         </div>
 
-        <!-- Links de Navegación PHP con Filtro de Rol -->
-        <nav class="flex-1 p-4 space-y-2 overflow-y-auto text-sm font-semibold hide-scrollbar">
+        <!-- Links de Navegación Organizados por Grupos Operativos -->
+        <nav class="flex-1 px-3 py-3 space-y-4 overflow-y-auto text-sm font-semibold hide-scrollbar">
 
-            <!-- DASHBOARD (Solo Administrador) -->
-            <?php if ($es_admin): ?>
+            <!-- ==========================================
+                 GRUPO 1: VENTAS Y CAJA (Operación diaria)
+                 ========================================== -->
+            <div class="space-y-1">
+                <div class="px-3 pt-1 pb-1 flex items-center gap-2">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-rose-900/60">
+                        Ventas y Caja
+                    </span>
+                    <div class="h-px bg-rose-200/70 flex-1"></div>
+                </div>
+
+                <!-- INICIO -->
                 <a href="dashboard.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'dashboard') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-chart-polar text-xl <?= ($pagina_actual == 'dashboard') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Dashboard (Inicio)</span>
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'dashboard') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-house-line text-lg <?= ($pagina_actual == 'dashboard') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Inicio</span>
                 </a>
-            <?php endif; ?>
 
-            <!-- PUNTO DE VENTA POS (Todos) -->
-            <a href="pos.php"
-                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'pos') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                <i class="ph-duotone ph-shopping-cart-simple text-xl <?= ($pagina_actual == 'pos') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                <span>Punto de Venta (POS)</span>
-            </a>
+                <!-- PUNTO DE VENTA -->
+                <a href="pos.php"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'pos') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-shopping-cart-simple text-lg <?= ($pagina_actual == 'pos') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Punto de Venta</span>
+                </a>
 
-            <!-- CAJA & ARQUEO (Todos) -->
-            <a href="ventas.php"
-                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'ventas' || $pagina_actual == 'facturacion') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                <i class="ph-duotone ph-cash-register text-xl <?= ($pagina_actual == 'ventas' || $pagina_actual == 'facturacion') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                <span>Caja & Arqueo</span>
-            </a>
+                <!-- CAJA Y TURNOS -->
+                <a href="caja_arqueo.php"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'caja_arqueo' || $pagina_actual == 'ventas' || $pagina_actual == 'facturacion') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-cash-register text-lg <?= ($pagina_actual == 'caja_arqueo' || $pagina_actual == 'ventas' || $pagina_actual == 'facturacion') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Caja y Turnos</span>
+                </a>
 
-            <!-- HISTORIAL DE FACTURAS (Todos) -->
-            <a href="historial_fac.php"
-                class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                <i class="ph-duotone ph-receipt text-xl <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                <span>Historial de Facturas</span>
-            </a>
+                <!-- HISTORIAL DE VENTAS -->
+                <a href="historial_fac.php"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-receipt text-lg <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Historial de Ventas</span>
+                </a>
+            </div>
 
-            <!-- PROMOCIONES / DESCUENTOS (Solo Administrador) -->
-            <?php if ($es_admin): ?>
+            <!-- ==========================================
+                 GRUPO 2: CATÁLOGO Y OFERTAS (Productos)
+                 ========================================== -->
+            <div class="space-y-1">
+                <div class="px-3 pt-1 pb-1 flex items-center gap-2">
+                    <span class="text-[10px] font-black uppercase tracking-widest text-rose-900/60">
+                        Catálogo y Ofertas
+                    </span>
+                    <div class="h-px bg-rose-200/70 flex-1"></div>
+                </div>
+
+                <!-- PERFUMES Y STOCK (Solo Admin) -->
+                <?php if ($es_admin): ?>
+                    <a href="inventario.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'inventario') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-spray-bottle text-lg <?= ($pagina_actual == 'inventario') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Perfumes y Stock</span>
+                    </a>
+                <?php endif; ?>
+
+                <!-- CATEGORÍAS (Solo Admin) -->
+                <?php if ($es_admin): ?>
+                    <a href="categoria.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'categoria') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-circles-three-plus text-lg <?= ($pagina_actual == 'categoria') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Categorías</span>
+                    </a>
+                <?php endif; ?>
+
+                <!-- PROMOCIONES Y OFERTAS (Todos) -->
                 <a href="descuentos.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-tag-chevron text-xl <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Promociones & Descuentos</span>
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones' || (isset($menu_activo) && $menu_activo == 'promociones')) ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-tag-chevron text-lg <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Promociones y Ofertas</span>
                 </a>
+            </div>
+
+            <!-- ==========================================
+                 GRUPO 3: COMPRAS Y PROVEEDORES (Solo Admin)
+                 ========================================== -->
+            <?php if ($es_admin): ?>
+                <div class="space-y-1">
+                    <div class="px-3 pt-1 pb-1 flex items-center gap-2">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-rose-900/60">
+                            Compras y Abastecimiento
+                        </span>
+                        <div class="h-px bg-rose-200/70 flex-1"></div>
+                    </div>
+
+                    <!-- REGISTRO DE COMPRAS -->
+                    <a href="compras.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'compras') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-shopping-bag-open text-lg <?= ($pagina_actual == 'compras') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Registro de Compras</span>
+                    </a>
+
+                    <!-- PROVEEDORES -->
+                    <a href="proveedor.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'proveedor') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-truck text-lg <?= ($pagina_actual == 'proveedor') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Proveedores</span>
+                    </a>
+                </div>
             <?php endif; ?>
 
-            <!-- INVENTARIO / PERFUMES (Solo Administrador) -->
+            <!-- ==========================================
+                 GRUPO 4: ADMINISTRACIÓN GENERAL (Solo Admin)
+                 ========================================== -->
             <?php if ($es_admin): ?>
-                <a href="inventario.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'inventario') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-spray-bottle text-xl <?= ($pagina_actual == 'inventario') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Inventario / Perfumes</span>
-                </a>
-            <?php endif; ?>
+                <div class="space-y-1">
+                    <div class="px-3 pt-1 pb-1 flex items-center gap-2">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-rose-900/60">
+                            Administración y Tienda
+                        </span>
+                        <div class="h-px bg-rose-200/70 flex-1"></div>
+                    </div>
 
-            <!-- CATEGORÍAS (Solo Administrador) -->
-            <?php if ($es_admin): ?>
-                <a href="categoria.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'categoria') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-circles-three-plus text-xl <?= ($pagina_actual == 'categoria') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Categorías</span>
-                </a>
-            <?php endif; ?>
+                    <!-- TIENDA EN LÍNEA -->
+                    <a href="confi_web.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'confi_web') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-storefront text-lg <?= ($pagina_actual == 'confi_web') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Tienda en Línea</span>
+                    </a>
 
-            <!-- COMPRAS (Solo Administrador) -->
-            <?php if ($es_admin): ?>
-                <a href="compras.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'compras') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-shopping-bag-open text-xl <?= ($pagina_actual == 'compras') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Compras</span>
-                </a>
-            <?php endif; ?>
+                    <!-- PERSONAL Y USUARIOS -->
+                    <a href="usuarios.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'usuarios') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-users-three text-lg <?= ($pagina_actual == 'usuarios') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Personal y Usuarios</span>
+                    </a>
 
-            <!-- PROVEEDORES (Solo Administrador) -->
-            <?php if ($es_admin): ?>
-                <a href="proveedor.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'proveedor') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-truck text-xl <?= ($pagina_actual == 'proveedor') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Proveedores</span>
-                </a>
-            <?php endif; ?>
-
-            <!-- CONFIGURACIÓN WEB (Solo Administrador) -->
-            <?php if ($es_admin): ?>
-                <a href="confi_web.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'confi_web') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-storefront text-xl <?= ($pagina_actual == 'confi_web') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Configuración Web</span>
-                </a>
-            <?php endif; ?>
-
-            <!-- USUARIOS (Solo Administrador) -->
-            <?php if ($es_admin): ?>
-                <a href="usuarios.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'usuarios') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-users-three text-xl <?= ($pagina_actual == 'usuarios') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Usuarios</span>
-                </a>
-            <?php endif; ?>
-
-            <!-- AUDITORÍAS / LOGS (Solo Administrador) -->
-            <?php if ($es_admin): ?>
-                <a href="auditoria.php"
-                    class="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl transition-all font-medium <?= ($pagina_actual == 'auditoria') ? 'text-rose-700 bg-white shadow-sm border border-rose-200' : 'text-noir/70 hover:text-rose-600 hover:bg-white/70' ?>">
-                    <i class="ph-duotone ph-shield-check text-xl <?= ($pagina_actual == 'auditoria') ? 'text-rose-600' : 'text-noir/50' ?>"></i>
-                    <span>Auditorías (Logs)</span>
-                </a>
+                    <!-- HISTORIAL DE ACTIVIDADES (AUDITORÍA) -->
+                    <a href="auditoria.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'auditoria') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-shield-check text-lg <?= ($pagina_actual == 'auditoria') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Historial de Actividades</span>
+                    </a>
+                </div>
             <?php endif; ?>
 
         </nav>
+
     </div>
 </aside>
 
@@ -310,7 +351,7 @@ if (count($palabras) >= 2) {
         });
     }
 
-    // CONFIRMACIÓN DE CERRAR SESIÓN DESDE EL HEADER
+    // CONFIRMACIÓN DE CERRAR SESIÓN DESDE EL HEADER O SIDEBAR
     const btnLogoutHeader = document.getElementById('btn-logout-header');
 
     if (btnLogoutHeader) {

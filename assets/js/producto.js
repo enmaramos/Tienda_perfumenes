@@ -6,22 +6,18 @@
 //////////////////////////////////////////////////////////////////////////////////////////
 
 const buscador = document.getElementById('buscador');
+const tablaProductosAjax = document.getElementById('tabla-productos');
 
-buscador.addEventListener('keyup', function () {
-
-    let texto = buscador.value;
-
-    fetch('../../controllers/productos.php?buscar=' + texto)
-
-        .then(response => response.text())
-
-        .then(data => {
-
-            document.getElementById('tabla-productos').innerHTML = data;
-
-        });
-
-});
+if (buscador && tablaProductosAjax) {
+    buscador.addEventListener('keyup', function () {
+        let texto = buscador.value;
+        fetch('../../controllers/productos.php?buscar=' + texto)
+            .then(response => response.text())
+            .then(data => {
+                tablaProductosAjax.innerHTML = data;
+            });
+    });
+}
 
 
 //////////////////////////////////////////////////////////////
@@ -180,6 +176,10 @@ async function abrirModalEditar(id) {
 
         if (document.getElementById('edit_categoria')) {
             document.getElementById('edit_categoria').value = producto.categoria_id ?? '';
+        }
+
+        if (document.getElementById('edit_proveedor')) {
+            document.getElementById('edit_proveedor').value = producto.proveedor_id ?? '';
         }
 
         /*
@@ -472,6 +472,10 @@ async function saveChanges() {
         formData.append('categoria_id', document.getElementById('edit_categoria').value);
     }
 
+    if (document.getElementById('edit_proveedor')) {
+        formData.append('proveedor_id', document.getElementById('edit_proveedor').value);
+    }
+
     // Mapear y enviar las variantes actuales del arreglo de control de edición
     let variantesMetadatos = variantesEditables.map((v, index) => {
         return {
@@ -662,6 +666,7 @@ function closeModalAgregar() {
     if (document.getElementById('add_stock_maximo')) document.getElementById('add_stock_maximo').value = '';
     if (document.getElementById('add_descripcion')) document.getElementById('add_descripcion').value = '';
     if (document.getElementById('add_categoria')) document.getElementById('add_categoria').value = '';
+    if (document.getElementById('add_proveedor')) document.getElementById('add_proveedor').value = '';
     if (document.getElementById('add_input_imagen')) document.getElementById('add_input_imagen').value = '';
     if (document.getElementById('add_imagen')) document.getElementById('add_imagen').src = 'https://via.placeholder.com/400';
     
@@ -815,14 +820,15 @@ async function saveProducto() {
     const sku = document.getElementById('add_sku')?.value.trim() || '';
     const precio = document.getElementById('add_precio')?.value || '';
     const categoria = document.getElementById('add_categoria')?.value || '';
+    const proveedor = document.getElementById('add_proveedor')?.value || '';
     const stockMin = document.getElementById('add_stock_minimo')?.value || '';
     const stockMax = document.getElementById('add_stock_maximo')?.value || '';
 
-    if (nombre === '' || sku === '' || precio === '' || categoria === '' || stockMin === '' || stockMax === '') {
+    if (nombre === '' || sku === '' || precio === '' || categoria === '' || proveedor === '' || stockMin === '' || stockMax === '') {
         Swal.fire({
             icon: 'warning',
             title: 'Campos principales incompletos',
-            text: 'Debe completar todos los campos obligatorios del producto base. Las variantes son opcionales.'
+            text: 'Debe completar todos los campos obligatorios del producto base (incluyendo el proveedor). Las variantes son opcionales.'
         });
         return;
     }
@@ -844,6 +850,7 @@ async function saveProducto() {
     formData.append('sku', sku);
     formData.append('precio', precio);
     formData.append('categoria', categoria);
+    formData.append('proveedor_id', proveedor);
     formData.append('stock_minimo', stockMin);
     formData.append('stock_maximo', stockMax);
     formData.append('descripcion', document.getElementById('add_descripcion')?.value || '');
@@ -1052,6 +1059,11 @@ function abrirModalVer(fila) {
         'view_categoria'
     ).textContent =
         fila.dataset.categoria;
+
+    if (document.getElementById('view_proveedor')) {
+        document.getElementById('view_proveedor').textContent =
+            fila.dataset.proveedor || 'Sin proveedor';
+    }
 
     document.getElementById(
         'view_stock'
