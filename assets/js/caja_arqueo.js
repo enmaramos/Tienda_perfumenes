@@ -1,5 +1,5 @@
 const TASA_CAMBIO = 36.65; // C$ por cada $1 USD
-let esperadoDolaresCalculado = 0;
+let esperadoNIOCalculado = 0;
 
 // Utilidades para normalización a centavos enteros (evita errores de coma flotante)
 function aCentavos(val) {
@@ -36,17 +36,18 @@ function cerrarModalAperturaCaja() {
 }
 
 function calcularAperturaBilletes() {
-    let subtotalNIO = 0;
-    let subtotalUSD = 0;
+    const inpNio = document.getElementById("apertura_input_nio");
+    const inpUsd = document.getElementById("apertura_input_usd");
 
-    // Córdobas (Billetes, Monedas y Centavos)
+    let subtotalNIO = inpNio ? (parseFloat(inpNio.value) || 0) : 0;
+    let subtotalUSD = inpUsd ? (parseFloat(inpUsd.value) || 0) : 0;
+
+    // Soporte retrocompatible si existieran campos de desglose
     document.querySelectorAll('#modal-apertura-caja input[data-moneda="NIO"]').forEach(inp => {
         const cant = parseInt(inp.value) || 0;
         const den = parseFloat(inp.dataset.denominacion) || 0;
         subtotalNIO += (cant * den);
     });
-
-    // Dólares (Billetes, Monedas y Centavos)
     document.querySelectorAll('#modal-apertura-caja input[data-moneda="USD"]').forEach(inp => {
         const cant = parseInt(inp.value) || 0;
         const den = parseFloat(inp.dataset.denominacion) || 0;
@@ -57,24 +58,24 @@ function calcularAperturaBilletes() {
     const centsNIO = aCentavos(subtotalNIO);
 
     // Conversión cruzada homogénea en centavos enteros
-    const equivUSDCents = Math.round((subtotalNIO / TASA_CAMBIO) * 100);
-    const totalConsolidadoUSDCents = centsUSD + equivUSDCents;
-    const totalConsolidadoUSD = totalConsolidadoUSDCents / 100;
-
     const equivNIOCentavos = Math.round(subtotalUSD * TASA_CAMBIO * 100);
     const totalConsolidadoNIOCentavos = centsNIO + equivNIOCentavos;
     const totalConsolidadoNIO = totalConsolidadoNIOCentavos / 100;
 
+    const equivUSDCents = Math.round((subtotalNIO / TASA_CAMBIO) * 100);
+    const totalConsolidadoUSDCents = centsUSD + equivUSDCents;
+    const totalConsolidadoUSD = totalConsolidadoUSDCents / 100;
+
     const txtSubNIO = document.getElementById("apertura_subtotal_nio");
     const txtSubUSD = document.getElementById("apertura_subtotal_usd");
-    const txtTotal = document.getElementById("apertura_total_general_usd");
     const txtTotalNIO = document.getElementById("apertura_total_general_nio");
+    const txtTotalUSD = document.getElementById("apertura_total_general_usd");
     const txtResumen = document.getElementById("apertura_txt_desglose_resumen");
 
     if (txtSubNIO) txtSubNIO.textContent = `C$ ${subtotalNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     if (txtSubUSD) txtSubUSD.textContent = `$ ${subtotalUSD.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    if (txtTotal) txtTotal.textContent = `$ ${totalConsolidadoUSD.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    if (txtTotalNIO) txtTotalNIO.textContent = `≈ C$ ${totalConsolidadoNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} NIO`;
+    if (txtTotalNIO) txtTotalNIO.textContent = `C$ ${totalConsolidadoNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (txtTotalUSD) txtTotalUSD.textContent = `≈ $ ${totalConsolidadoUSD.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
     if (txtResumen) txtResumen.textContent = `C$ ${subtotalNIO.toFixed(2)} + $ ${subtotalUSD.toFixed(2)} (T.C. ${TASA_CAMBIO})`;
 
     return { totalUSD: totalConsolidadoUSD, totalNIO: totalConsolidadoNIO, subtotalNIO, subtotalUSD };
@@ -88,10 +89,12 @@ document.getElementById("form-abrir-caja")?.addEventListener("submit", async fun
     const notas = inputNotas ? inputNotas.value.trim() : '';
 
     const desglose = {
+        modo: "directo",
         cordobas: {},
         dolares: {},
         subtotal_nio: calculo.subtotalNIO,
         subtotal_usd: calculo.subtotalUSD,
+        total_consolidado_nio: calculo.totalNIO,
         total_consolidado_usd: calculo.totalUSD
     };
 
@@ -111,7 +114,8 @@ document.getElementById("form-abrir-caja")?.addEventListener("submit", async fun
     try {
         const datos = new FormData();
         datos.append("accion", "abrir_caja");
-        datos.append("monto_inicial", calculo.totalUSD.toFixed(2));
+        // Se guarda en Córdobas como moneda principal del sistema
+        datos.append("monto_inicial", calculo.totalNIO.toFixed(2));
         datos.append("desglose_json", JSON.stringify(desglose));
         datos.append("notas", notas);
 
@@ -123,7 +127,7 @@ document.getElementById("form-abrir-caja")?.addEventListener("submit", async fun
             await Swal.fire({
                 icon: 'success',
                 title: '¡Caja Abierta!',
-                html: `Turno iniciado con un saldo inicial consolidado de <b>$${calculo.totalUSD.toFixed(2)}</b>`,
+                html: `Turno iniciado con saldo inicial en Córdobas de <b>C$ ${calculo.totalNIO.toFixed(2)}</b> <br><span class="text-xs text-zinc-500">(≈ $${calculo.totalUSD.toFixed(2)} USD)</span>`,
                 confirmButtonColor: '#e11d48'
             });
             window.location.reload();
@@ -141,12 +145,12 @@ document.getElementById("form-abrir-caja")?.addEventListener("submit", async fun
 });
 
 // ============================================================================
-// 2. ENTRADAS Y RETIROS MANUALES DE CAJA (+ ENTRADA / - RETIRO EN $ O C$)
+// 2. ENTRADAS Y RETIROS MANUALES DE CAJA (+ ENTRADA / - RETIRO EN C$ O $)
 // ============================================================================
-let monedaMovimientoCaja = 'USD'; // 'USD' o 'NIO'
+let monedaMovimientoCaja = 'NIO'; // 'NIO' o 'USD' (Córdobas por defecto)
 
 function seleccionarMonedaMovimientoCaja(moneda) {
-    monedaMovimientoCaja = (moneda === 'NIO') ? 'NIO' : 'USD';
+    monedaMovimientoCaja = (moneda === 'USD') ? 'USD' : 'NIO';
 
     const btnUSD = document.getElementById("btn-mov-moneda-usd");
     const btnNIO = document.getElementById("btn-mov-moneda-nio");
@@ -158,7 +162,7 @@ function seleccionarMonedaMovimientoCaja(moneda) {
         if (btnUSD) btnUSD.className = "py-2 px-3 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5";
         if (btnNIO) btnNIO.className = "py-2 px-3 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex items-center justify-center gap-1.5";
         if (lblMonto) lblMonto.textContent = "Monto en Dólares ($ USD):";
-        if (txtEquiv) txtEquiv.classList.add("hidden");
+        if (txtEquiv) txtEquiv.classList.remove("hidden");
     } else {
         if (btnNIO) btnNIO.className = "py-2 px-3 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5";
         if (btnUSD) btnUSD.className = "py-2 px-3 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex items-center justify-center gap-1.5";
@@ -178,7 +182,10 @@ function actualizarEquivalenteMovimientoCaja() {
     const montoIngresado = parseFloat(inpMonto?.value || 0);
     if (monedaMovimientoCaja === 'NIO') {
         const equivUSD = montoIngresado > 0 ? (montoIngresado / TASA_CAMBIO) : 0;
-        txtEquiv.textContent = `Equivalente en gaveta: $${equivUSD.toFixed(2)} USD (T.C. ${TASA_CAMBIO})`;
+        txtEquiv.textContent = `Equivalente en dólares: $${equivUSD.toFixed(2)} USD (T.C. ${TASA_CAMBIO})`;
+    } else {
+        const equivNIO = montoIngresado > 0 ? (montoIngresado * TASA_CAMBIO) : 0;
+        txtEquiv.textContent = `Equivalente en córdobas: C$ ${equivNIO.toFixed(2)} NIO (T.C. ${TASA_CAMBIO})`;
     }
 }
 
@@ -191,7 +198,7 @@ function modalMovimientoCaja(tipo) {
     const btnSubmit = document.getElementById("btn-submit-mov-caja");
 
     if (form) form.reset();
-    seleccionarMonedaMovimientoCaja('USD');
+    seleccionarMonedaMovimientoCaja('NIO');
 
     const esEgreso = (String(tipo).toLowerCase() === 'egreso');
     if (inputTipo) inputTipo.value = esEgreso ? 'EGRESO' : 'INGRESO';
@@ -246,12 +253,13 @@ document.getElementById("form-movimiento-caja")?.addEventListener("submit", asyn
         return;
     }
 
-    const montoUSD = (monedaMovimientoCaja === 'NIO')
-        ? (montoOriginal / TASA_CAMBIO)
+    // Convertir a Córdobas si fue ingresado en USD para guardar homogéneo en DB
+    const montoNIO = (monedaMovimientoCaja === 'USD')
+        ? (montoOriginal * TASA_CAMBIO)
         : montoOriginal;
 
-    const conceptoFinal = (monedaMovimientoCaja === 'NIO')
-        ? `${conceptoRaw} (C$ ${montoOriginal.toFixed(2)})`
+    const conceptoFinal = (monedaMovimientoCaja === 'USD')
+        ? `${conceptoRaw} ($ ${montoOriginal.toFixed(2)} USD)`
         : conceptoRaw;
 
     const btn = document.getElementById("btn-submit-mov-caja");
@@ -262,7 +270,7 @@ document.getElementById("form-movimiento-caja")?.addEventListener("submit", asyn
         datos.append("accion", "registrar_movimiento_caja");
         datos.append("caja_id", cajaId);
         datos.append("tipo", tipo);
-        datos.append("monto", montoUSD.toFixed(2));
+        datos.append("monto", montoNIO.toFixed(2));
         datos.append("concepto", conceptoFinal);
 
         const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", {
@@ -307,10 +315,14 @@ async function abrirModalCierreCaja(cajaId) {
     const inpId = document.getElementById("cierre_caja_id");
     const txtNotas = document.getElementById("cierre_notas");
     const txtDif = document.getElementById("cierre_txt_diferencia");
+    const inpCierreNio = document.getElementById("cierre_input_nio");
+    const inpCierreUsd = document.getElementById("cierre_input_usd");
 
     if (inpId) inpId.value = id;
     if (txtNotas) txtNotas.value = "";
     if (txtDif) txtDif.textContent = "$ 0.00";
+    if (inpCierreNio) inpCierreNio.value = "";
+    if (inpCierreUsd) inpCierreUsd.value = "";
 
     document.querySelectorAll('#modal-cierre-caja input[type="number"]').forEach(i => i.value = "");
 
@@ -326,28 +338,26 @@ async function abrirModalCierreCaja(cajaId) {
         const data = await res.json();
 
         if (data.status === "success") {
-            esperadoDolaresCalculado = Math.round((parseFloat(data.esperado_efectivo) || 0) * 100) / 100;
+            // El backend devuelve los montos en Córdobas (moneda principal)
+            esperadoNIOCalculado = Math.round((parseFloat(data.esperado_nio || data.esperado_efectivo) || 0) * 100) / 100;
+            const esperadoUSD = Math.round((esperadoNIOCalculado / TASA_CAMBIO) * 100) / 100;
             const ventasTurno = Math.round((parseFloat(data.total_efectivo) || 0) * 100) / 100;
             const entradasExtra = Math.round((parseFloat(data.total_entradas) || 0) * 100) / 100;
             const egresosTotales = Math.round((parseFloat(data.total_egresos) || 0) * 100) / 100;
-            // Esperado en Córdobas con redondeo comercial estricto al alza (múltiplos de 0.05 / 5 y 10 centavos)
-            const esperadoNioInicial = data.esperado_nio 
-                ? parseFloat(data.esperado_nio) 
-                : redondearComercialArribaNIO(esperadoDolaresCalculado * TASA_CAMBIO);
 
             const lblBase = document.getElementById("cierre_txt_base");
             const lblEfec = document.getElementById("cierre_txt_efectivo");
             const lblEnt = document.getElementById("cierre_txt_entradas");
             const lblEgr = document.getElementById("cierre_txt_egresos");
             const lblEsp = document.getElementById("cierre_txt_esperado");
-            const lblEspNio = document.getElementById("cierre_txt_esperado_nio");
+            const lblEspUsd = document.getElementById("cierre_txt_esperado_usd") || document.getElementById("cierre_txt_esperado_nio");
 
-            if (lblBase) lblBase.textContent = `$ ${data.monto_inicial.toFixed(2)}`;
-            if (lblEfec) lblEfec.textContent = `+$ ${ventasTurno.toFixed(2)}`;
-            if (lblEnt) lblEnt.textContent = `+$ ${entradasExtra.toFixed(2)}`;
-            if (lblEgr) lblEgr.textContent = `-$ ${egresosTotales.toFixed(2)}`;
-            if (lblEsp) lblEsp.textContent = `$ ${esperadoDolaresCalculado.toFixed(2)}`;
-            if (lblEspNio) lblEspNio.textContent = `≈ C$ ${esperadoNioInicial.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})} NIO`;
+            if (lblBase) lblBase.textContent = `C$ ${data.monto_inicial.toFixed(2)}`;
+            if (lblEfec) lblEfec.textContent = `+C$ ${ventasTurno.toFixed(2)}`;
+            if (lblEnt) lblEnt.textContent = `+C$ ${entradasExtra.toFixed(2)}`;
+            if (lblEgr) lblEgr.textContent = `-C$ ${egresosTotales.toFixed(2)}`;
+            if (lblEsp) lblEsp.textContent = `C$ ${esperadoNIOCalculado.toFixed(2)}`;
+            if (lblEspUsd) lblEspUsd.textContent = `≈ $ ${esperadoUSD.toFixed(2)} USD`;
 
             if (cargando) cargando.classList.add("hidden");
             if (form) form.classList.remove("hidden");
@@ -371,10 +381,13 @@ function cerrarModalCierreCaja() {
 }
 
 function calcularCierreBilletes() {
-    let subtotalNIO = 0;
-    let subtotalUSD = 0;
+    const inpNio = document.getElementById("cierre_input_nio");
+    const inpUsd = document.getElementById("cierre_input_usd");
 
-    // Córdobas (Billetes, Monedas y Centavos)
+    let subtotalNIO = inpNio ? (parseFloat(inpNio.value) || 0) : 0;
+    let subtotalUSD = inpUsd ? (parseFloat(inpUsd.value) || 0) : 0;
+
+    // Soporte retrocompatible si existieran denominaciones físicas
     document.querySelectorAll('#modal-cierre-caja input[data-cierre-moneda="NIO"]').forEach(inp => {
         const cant = parseInt(inp.value) || 0;
         const den = parseFloat(inp.dataset.cierreDenominacion) || 0;
@@ -388,7 +401,7 @@ function calcularCierreBilletes() {
         subtotalUSD += (cant * den);
     });
 
-    // 1. Unificación de base a Centavos de Córdobas (moneda física principal en gaveta) y Dólares
+    // 1. Unificación de base a Centavos de Córdobas (moneda principal)
     const centsUSD = aCentavos(subtotalUSD);
     const centsNIO = aCentavos(subtotalNIO);
 
@@ -402,20 +415,16 @@ function calcularCierreBilletes() {
     const totalRealUSDCents = centsUSD + equivUSDCents;
     const totalRealUSD = totalRealUSDCents / 100;
 
-    // 2. Total Esperado en Córdobas con Redondeo Comercial hacia arriba (múltiplos de 0.05 - Cero Pérdidas)
-    // El sistema redime centavos residuales (ej: 0.09) redondeando hacia arriba a los 10 centavos superiores (7,504.10 NIO)
-    const esperadoUSD = Math.round(esperadoDolaresCalculado * 100) / 100;
-    const esperadoNIO = redondearComercialArribaNIO(esperadoUSD * TASA_CAMBIO);
-    const esperadoNIOCentavos = Math.round(esperadoNIO * 100);
-    const esperadoUSDCents = aCentavos(esperadoUSD);
+    // 2. Total Esperado en Córdobas y Dólares
+    const esperadoNIOCentavos = Math.round(esperadoNIOCalculado * 100);
+    const esperadoUSD = Math.round((esperadoNIOCalculado / TASA_CAMBIO) * 100) / 100;
 
-    // Diferencias en centavos enteros
+    // Diferencias en centavos enteros de Córdobas
     const difNIOCentavos = totalRealNIOCentavos - esperadoNIOCentavos;
-    const difUSDCents = totalRealUSDCents - esperadoUSDCents;
 
     // 3. Validación de Cuadre Comercial Cero:
-    // Si el conteo físico coincide exactamente con el monto esperado o no hay diferencia en gaveta
-    const esCuadrada = (difNIOCentavos === 0 || (difUSDCents === 0 && Math.abs(difNIOCentavos) < 5));
+    // Si la diferencia es de 0 centavos (o menor a 1 centavo por redondeo)
+    const esCuadrada = (Math.abs(difNIOCentavos) < 2);
     let diferenciaUSD = 0;
     let diferenciaNIO = 0;
 
@@ -430,43 +439,43 @@ function calcularCierreBilletes() {
     const txtSubNIO = document.getElementById("cierre_subtotal_nio");
     const txtSubUSD = document.getElementById("cierre_subtotal_usd");
     const txtReal = document.getElementById("cierre_txt_total_real");
-    const txtRealNIO = document.getElementById("cierre_txt_total_real_nio");
+    const txtRealUSD = document.getElementById("cierre_txt_total_real_usd") || document.getElementById("cierre_txt_total_real_nio");
     const txtDif = document.getElementById("cierre_txt_diferencia");
-    const txtDifNIO = document.getElementById("cierre_txt_diferencia_nio");
-    const lblEspNio = document.getElementById("cierre_txt_esperado_nio");
+    const txtDifUSD = document.getElementById("cierre_txt_diferencia_usd") || document.getElementById("cierre_txt_diferencia_nio");
+    const lblEspUsd = document.getElementById("cierre_txt_esperado_usd") || document.getElementById("cierre_txt_esperado_nio");
 
     if (txtSubNIO) txtSubNIO.textContent = `C$ ${subtotalNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     if (txtSubUSD) txtSubUSD.textContent = `$ ${subtotalUSD.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    if (txtReal) txtReal.textContent = `$ ${totalRealUSD.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    if (txtRealNIO) txtRealNIO.textContent = `≈ C$ ${totalRealNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} NIO`;
+    if (txtReal) txtReal.textContent = `C$ ${totalRealNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (txtRealUSD) txtRealUSD.textContent = `≈ $ ${totalRealUSD.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`;
 
-    // El Total Esperado en Córdobas siempre muestra el valor real en circulación
-    if (lblEspNio) {
-        lblEspNio.textContent = `≈ C$ ${esperadoNIO.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} NIO`;
+    if (lblEspUsd) {
+        lblEspUsd.textContent = `≈ $ ${esperadoUSD.toFixed(2)} USD`;
     }
 
     if (txtDif) {
         const difNIOFormatted = Math.abs(diferenciaNIO).toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const difUSDFormatted = Math.abs(diferenciaUSD).toFixed(2);
         if (esCuadrada) {
-            txtDif.textContent = "$ 0.00 (Cuadrada)";
-            txtDif.className = "text-base font-black text-emerald-700";
-            if (txtDifNIO) {
-                txtDifNIO.textContent = "≈ C$ 0.00 NIO (Cuadrada)";
-                txtDifNIO.className = "text-[11px] text-emerald-600 font-bold block";
+            txtDif.textContent = "C$ 0.00 (Cuadrada)";
+            txtDif.className = "text-base font-black text-emerald-700 font-mono";
+            if (txtDifUSD) {
+                txtDifUSD.textContent = "≈ $ 0.00 USD";
+                txtDifUSD.className = "text-[11px] text-emerald-600 font-bold block font-mono";
             }
-        } else if (diferenciaUSD > 0) {
-            txtDif.textContent = `+ $ ${diferenciaUSD.toFixed(2)} (Sobrante)`;
-            txtDif.className = "text-base font-black text-blue-700";
-            if (txtDifNIO) {
-                txtDifNIO.textContent = `≈ + C$ ${difNIOFormatted} NIO (Sobrante)`;
-                txtDifNIO.className = "text-[11px] text-blue-600 font-bold block";
+        } else if (diferenciaNIO > 0) {
+            txtDif.textContent = `+ C$ ${difNIOFormatted} (Sobrante)`;
+            txtDif.className = "text-base font-black text-blue-700 font-mono";
+            if (txtDifUSD) {
+                txtDifUSD.textContent = `≈ + $ ${difUSDFormatted} USD`;
+                txtDifUSD.className = "text-[11px] text-blue-600 font-bold block font-mono";
             }
         } else {
-            txtDif.textContent = `- $ ${Math.abs(diferenciaUSD).toFixed(2)} (Faltante)`;
-            txtDif.className = "text-base font-black text-red-600";
-            if (txtDifNIO) {
-                txtDifNIO.textContent = `≈ - C$ ${difNIOFormatted} NIO (Faltante)`;
-                txtDifNIO.className = "text-[11px] text-red-500 font-bold block";
+            txtDif.textContent = `- C$ ${difNIOFormatted} (Faltante)`;
+            txtDif.className = "text-base font-black text-red-600 font-mono";
+            if (txtDifUSD) {
+                txtDifUSD.textContent = `≈ - $ ${difUSDFormatted} USD`;
+                txtDifUSD.className = "text-[11px] text-red-500 font-bold block font-mono";
             }
         }
     }
@@ -478,7 +487,7 @@ function calcularCierreBilletes() {
         subtotalUSD,
         diferenciaUSD,
         diferenciaNIO,
-        diferencia: diferenciaUSD,
+        diferencia: diferenciaNIO,
         esCuadrada
     };
 }
@@ -492,15 +501,16 @@ document.getElementById("form-cerrar-caja")?.addEventListener("submit", async fu
     const notas = inputNotas ? inputNotas.value.trim() : '';
 
     const desglose = {
+        modo: "directo",
         cordobas: {},
         dolares: {},
         subtotal_nio: calculo.subtotalNIO,
         subtotal_usd: calculo.subtotalUSD,
-        total_real_usd: calculo.totalRealUSD,
         total_real_nio: calculo.totalRealNIO,
-        diferencia_usd: calculo.diferenciaUSD,
+        total_real_usd: calculo.totalRealUSD,
         diferencia_nio: calculo.diferenciaNIO,
-        diferencia: calculo.diferenciaUSD
+        diferencia_usd: calculo.diferenciaUSD,
+        diferencia: calculo.diferenciaNIO
     };
 
     document.querySelectorAll('#modal-cierre-caja input[data-cierre-moneda="NIO"]').forEach(inp => {
@@ -510,20 +520,20 @@ document.getElementById("form-cerrar-caja")?.addEventListener("submit", async fu
         desglose.dolares[inp.dataset.cierreDenominacion] = parseInt(inp.value) || 0;
     });
 
-    let difTexto = '$0.00 (Cuadrada)';
+    let difTexto = 'C$ 0.00 (Cuadrada)';
     let difColorClass = 'text-emerald-700';
     if (!calculo.esCuadrada) {
-        if (calculo.diferenciaUSD > 0) {
-            difTexto = `+$${calculo.diferenciaUSD.toFixed(2)} (Sobrante) | +C$ ${Math.abs(calculo.diferenciaNIO).toFixed(2)}`;
+        if (calculo.diferenciaNIO > 0) {
+            difTexto = `+C$ ${Math.abs(calculo.diferenciaNIO).toFixed(2)} (Sobrante) | +$ ${Math.abs(calculo.diferenciaUSD).toFixed(2)} USD`;
             difColorClass = 'text-blue-700';
         } else {
-            difTexto = `-$${Math.abs(calculo.diferenciaUSD).toFixed(2)} (Faltante) | -C$ ${Math.abs(calculo.diferenciaNIO).toFixed(2)}`;
+            difTexto = `-C$ ${Math.abs(calculo.diferenciaNIO).toFixed(2)} (Faltante) | -$ ${Math.abs(calculo.diferenciaUSD).toFixed(2)} USD`;
             difColorClass = 'text-red-600';
         }
     }
 
-    const esperadoNIOValor = redondearComercialArribaNIO(esperadoDolaresCalculado * TASA_CAMBIO);
-    const esperadoNIOTexto = esperadoNIOValor.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esperadoNIOTxt = esperadoNIOCalculado.toLocaleString('es-NI', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esperadoUSDTxt = (esperadoNIOCalculado / TASA_CAMBIO).toFixed(2);
 
     const confirm = await Swal.fire({
         title: '¿Confirmar Arqueo y Cierre de Turno?',
@@ -548,15 +558,15 @@ document.getElementById("form-cerrar-caja")?.addEventListener("submit", async fu
                     </div>
                 </div>
 
-                <!-- Resumen consolidado del Arqueo -->
+                <!-- Resumen consolidado del Arqueo en Córdobas como principal -->
                 <div class="pt-2 border-t border-rose-200 space-y-1.5 font-mono text-[11px]">
                     <div class="flex justify-between items-center text-noir">
                         <span class="font-sans font-semibold text-rose-950">Total Físico Contado:</span>
-                        <b class="text-xs font-bold text-noir">$${calculo.totalRealUSD.toFixed(2)} <span class="text-rose-700 font-normal text-[10px]">(≈ C$ ${calculo.totalRealNIO.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})})</span></b>
+                        <b class="text-xs font-bold text-noir">C$ ${calculo.totalRealNIO.toFixed(2)} <span class="text-zinc-500 font-normal text-[10px]">(≈ $${calculo.totalRealUSD.toFixed(2)} USD)</span></b>
                     </div>
                     <div class="flex justify-between items-center text-noir">
                         <span class="font-sans font-semibold text-rose-950">Esperado en Gaveta:</span>
-                        <b class="text-xs font-bold text-noir">$${esperadoDolaresCalculado.toFixed(2)} <span class="text-rose-700 font-normal text-[10px]">(≈ C$ ${esperadoNIOTexto})</span></b>
+                        <b class="text-xs font-bold text-noir">C$ ${esperadoNIOTxt} <span class="text-zinc-500 font-normal text-[10px]">(≈ $${esperadoUSDTxt} USD)</span></b>
                     </div>
                     <div class="flex justify-between items-center pt-1.5 border-t border-rose-200">
                         <span class="font-sans font-bold text-noir">Diferencia de Arqueo:</span>
@@ -586,8 +596,8 @@ document.getElementById("form-cerrar-caja")?.addEventListener("submit", async fu
         const datos = new FormData();
         datos.append("accion", "cerrar_caja");
         datos.append("caja_id", cajaId);
-        // Si la caja está cuadrada según la tolerancia estricta, enviamos el monto esperado exacto
-        const montoRealAEnviar = calculo.esCuadrada ? esperadoDolaresCalculado.toFixed(2) : calculo.totalRealUSD.toFixed(2);
+        // Se envía monto_real en Córdobas (C$)
+        const montoRealAEnviar = calculo.esCuadrada ? esperadoNIOCalculado.toFixed(2) : calculo.totalRealNIO.toFixed(2);
         datos.append("monto_real", montoRealAEnviar);
         datos.append("desglose_json", JSON.stringify(desglose));
         datos.append("notas", notas);
@@ -629,9 +639,12 @@ function cerrarModalDetalleTurno() {
 }
 
 function generarHtmlDesglose(desglose) {
-    if (!desglose || (!desglose.cordobas && !desglose.dolares)) {
-        return '<p class="text-zinc-400 italic text-[11px] py-1 text-center">Sin desglose de denominaciones registrado</p>';
+    if (!desglose) {
+        return '<p class="text-zinc-400 italic text-[11px] py-1 text-center">Sin registro de efectivo</p>';
     }
+
+    const subNio = parseFloat(desglose.subtotal_nio) || 0;
+    const subUsd = parseFloat(desglose.subtotal_usd) || 0;
 
     let itemsNIO = [];
     let itemsUSD = [];
@@ -671,7 +684,18 @@ function generarHtmlDesglose(desglose) {
     }
 
     if (itemsNIO.length === 0 && itemsUSD.length === 0) {
-        return '<p class="text-zinc-400 italic text-[11px] py-1 text-center">Sin denominaciones físicas individuales</p>';
+        return `
+            <div class="grid grid-cols-2 gap-2 text-[11px] font-mono py-1">
+                <div class="bg-blue-50/70 border border-blue-200/70 rounded-lg p-2 text-center">
+                    <span class="text-[10px] text-blue-700 block font-sans font-bold">Córdobas (C$)</span>
+                    <b class="text-blue-950 font-bold text-xs">C$ ${subNio.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</b>
+                </div>
+                <div class="bg-emerald-50/70 border border-emerald-200/70 rounded-lg p-2 text-center">
+                    <span class="text-[10px] text-emerald-700 block font-sans font-bold">Dólares ($)</span>
+                    <b class="text-emerald-950 font-bold text-xs">$ ${subUsd.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</b>
+                </div>
+            </div>
+        `;
     }
 
     let html = '';
@@ -795,8 +819,8 @@ async function abrirModalDetalleTurno(cajaId) {
                     </div>
                     <div class="sm:text-right shrink-0 bg-white/70 p-2 sm:p-2.5 rounded-xl border border-blue-200/60 w-full sm:w-auto">
                         <span class="text-[10px] font-bold text-blue-800 uppercase block tracking-wider">Monto Sobrante:</span>
-                        <b class="text-base font-black text-blue-700">+$${dif.toFixed(2)} USD</b>
-                        <span class="block text-xs font-bold text-blue-600">+C$ ${difNIO.toFixed(2)} NIO</span>
+                        <b class="text-base font-black text-blue-700 font-mono">+C$ ${dif.toFixed(2)}</b>
+                        <span class="block text-xs font-bold text-blue-600 font-mono">≈ +$${(dif / TASA_CAMBIO).toFixed(2)} USD</span>
                     </div>
                 `;
             } else {
@@ -814,8 +838,8 @@ async function abrirModalDetalleTurno(cajaId) {
                     </div>
                     <div class="sm:text-right shrink-0 bg-white/70 p-2 sm:p-2.5 rounded-xl border border-emerald-200/60 w-full sm:w-auto">
                         <span class="text-[10px] font-bold text-emerald-800 uppercase block tracking-wider">Diferencia:</span>
-                        <b class="text-base font-black text-emerald-700">$0.00 (Cuadrada)</b>
-                        <span class="block text-xs font-bold text-emerald-600">≈ C$ 0.00 NIO</span>
+                        <b class="text-base font-black text-emerald-700 font-mono">C$ 0.00 (Cuadrada)</b>
+                        <span class="block text-xs font-bold text-emerald-600 font-mono">≈ $0.00 USD</span>
                     </div>
                 `;
             }
@@ -825,9 +849,12 @@ async function abrirModalDetalleTurno(cajaId) {
         document.getElementById("det_apertura_fecha").textContent = caja.fecha_apertura;
         document.getElementById("det_apertura_nio").textContent = `C$ ${caja.apertura_nio.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
         document.getElementById("det_apertura_usd").textContent = `$ ${caja.apertura_usd.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-        document.getElementById("det_apertura_total_usd").textContent = `$${caja.monto_inicial.toFixed(2)}`;
-        const apertTotalNIO = Math.round(caja.monto_inicial * caja.tasa_cambio * 100) / 100;
-        document.getElementById("det_apertura_total_nio").textContent = `≈ C$ ${apertTotalNIO.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})} NIO`;
+        const apertTotalNIO = caja.monto_inicial;
+        const apertTotalUSD = Math.round((apertTotalNIO / caja.tasa_cambio) * 100) / 100;
+        const elApertNIO = document.getElementById("det_apertura_total_nio");
+        const elApertUSD = document.getElementById("det_apertura_total_usd");
+        if (elApertNIO) elApertNIO.textContent = `C$ ${apertTotalNIO.toFixed(2)}`;
+        if (elApertUSD) elApertUSD.textContent = `≈ $ ${apertTotalUSD.toFixed(2)} USD`;
         document.getElementById("det_apertura_desglose_lista").innerHTML = generarHtmlDesglose(caja.desglose_apertura);
 
         const apertNotasBox = document.getElementById("det_apertura_notas_box");
@@ -843,9 +870,12 @@ async function abrirModalDetalleTurno(cajaId) {
         document.getElementById("det_cierre_fecha").textContent = caja.fecha_cierre ? caja.fecha_cierre : 'En curso';
         document.getElementById("det_cierre_nio").textContent = `C$ ${caja.cierre_nio.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
         document.getElementById("det_cierre_usd").textContent = `$ ${caja.cierre_usd.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-        document.getElementById("det_cierre_total_usd").textContent = estaAbierta ? '$0.00' : `$${caja.monto_final.toFixed(2)}`;
-        const cierreTotalNIO = Math.round(caja.monto_final * caja.tasa_cambio * 100) / 100;
-        document.getElementById("det_cierre_total_nio").textContent = estaAbierta ? 'Pendiente' : `≈ C$ ${cierreTotalNIO.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})} NIO`;
+        const cierreTotalNIO = caja.monto_final;
+        const cierreTotalUSD = Math.round((cierreTotalNIO / caja.tasa_cambio) * 100) / 100;
+        const elCierreNIO = document.getElementById("det_cierre_total_nio");
+        const elCierreUSD = document.getElementById("det_cierre_total_usd");
+        if (elCierreNIO) elCierreNIO.textContent = estaAbierta ? 'C$ 0.00' : `C$ ${cierreTotalNIO.toFixed(2)}`;
+        if (elCierreUSD) elCierreUSD.textContent = estaAbierta ? 'Pendiente' : `≈ $ ${cierreTotalUSD.toFixed(2)} USD`;
         document.getElementById("det_cierre_desglose_lista").innerHTML = estaAbierta 
             ? '<p class="text-zinc-400 italic text-[11px] py-2 text-center">Turno en curso: arqueo pendiente</p>'
             : generarHtmlDesglose(caja.desglose_cierre);
@@ -860,38 +890,48 @@ async function abrirModalDetalleTurno(cajaId) {
         }
 
         // 5. Flujo de Caja
-        document.getElementById("det_ventas_efectivo").textContent = `+$${caja.ventas_efectivo.toFixed(2)}`;
+        document.getElementById("det_ventas_efectivo").textContent = `+C$ ${caja.ventas_efectivo.toFixed(2)}`;
         const totalBancos = (caja.ventas_transferencia || 0) + (caja.ventas_tarjeta || 0);
-        document.getElementById("det_ventas_bancos").textContent = `$${totalBancos.toFixed(2)}`;
-        document.getElementById("det_ventas_bancos_desc").textContent = `Transf: $${(caja.ventas_transferencia||0).toFixed(2)} • Tarj: $${(caja.ventas_tarjeta||0).toFixed(2)}`;
-        document.getElementById("det_entradas_manuales").textContent = `+$${(caja.total_entradas || 0).toFixed(2)}`;
-        document.getElementById("det_egresos_manuales").textContent = `-$${(caja.total_egresos || 0).toFixed(2)}`;
+        document.getElementById("det_ventas_bancos").textContent = `C$ ${totalBancos.toFixed(2)}`;
+        document.getElementById("det_ventas_bancos_desc").textContent = `Transf: C$ ${(caja.ventas_transferencia||0).toFixed(2)} • Tarj: C$ ${(caja.ventas_tarjeta||0).toFixed(2)}`;
+        document.getElementById("det_entradas_manuales").textContent = `+C$ ${(caja.total_entradas || 0).toFixed(2)}`;
+        document.getElementById("det_egresos_manuales").textContent = `-C$ ${(caja.total_egresos || 0).toFixed(2)}`;
 
-        document.getElementById("det_esperado_efectivo_usd").textContent = `$${caja.esperado_efectivo.toFixed(2)}`;
-        document.getElementById("det_esperado_efectivo_nio").textContent = `≈ C$ ${caja.esperado_nio.toLocaleString('es-NI', {minimumFractionDigits: 2, maximumFractionDigits: 2})} NIO`;
+        const elEspNIO = document.getElementById("det_esperado_efectivo_nio") || document.getElementById("det_esperado_efectivo_usd");
+        const elEspUSD = document.getElementById("det_esperado_efectivo_usd");
+        if (elEspNIO) elEspNIO.textContent = `C$ ${caja.esperado_efectivo.toFixed(2)}`;
+        if (elEspUSD && elEspUSD !== elEspNIO) elEspUSD.textContent = `≈ $ ${(caja.esperado_efectivo / caja.tasa_cambio).toFixed(2)} USD`;
 
         const resAudit = document.getElementById("det_resultado_auditoria");
-        const resAuditNIO = document.getElementById("det_resultado_auditoria_nio");
+        const resAuditUSD = document.getElementById("det_resultado_auditoria_usd") || document.getElementById("det_resultado_auditoria_nio");
         if (estaAbierta) {
-            resAudit.className = "text-base font-black font-serif text-zinc-600";
+            resAudit.className = "text-base font-black font-serif text-zinc-600 font-mono";
             resAudit.textContent = "Pendiente de Cierre";
-            resAuditNIO.className = "text-xs font-bold block text-zinc-400";
-            resAuditNIO.textContent = "Arqueo no realizado";
+            if (resAuditUSD) {
+                resAuditUSD.className = "text-xs font-bold block text-zinc-400 font-mono";
+                resAuditUSD.textContent = "Arqueo no realizado";
+            }
         } else if (dif < -0.01) {
-            resAudit.className = "text-base font-black font-serif text-red-600";
-            resAudit.textContent = `-$${Math.abs(dif).toFixed(2)} (Faltante)`;
-            resAuditNIO.className = "text-xs font-black block text-red-500";
-            resAuditNIO.textContent = `Faltó: -C$ ${difNIO.toFixed(2)} NIO`;
+            resAudit.className = "text-base font-black font-serif text-red-600 font-mono";
+            resAudit.textContent = `-C$ ${Math.abs(dif).toFixed(2)} (Faltante)`;
+            if (resAuditUSD) {
+                resAuditUSD.className = "text-xs font-black block text-red-500 font-mono";
+                resAuditUSD.textContent = `≈ -$${(Math.abs(dif) / caja.tasa_cambio).toFixed(2)} USD`;
+            }
         } else if (dif > 0.01) {
-            resAudit.className = "text-base font-black font-serif text-blue-700";
-            resAudit.textContent = `+$${dif.toFixed(2)} (Sobrante)`;
-            resAuditNIO.className = "text-xs font-bold block text-blue-600";
-            resAuditNIO.textContent = `+C$ ${difNIO.toFixed(2)} NIO`;
+            resAudit.className = "text-base font-black font-serif text-blue-700 font-mono";
+            resAudit.textContent = `+C$ ${dif.toFixed(2)} (Sobrante)`;
+            if (resAuditUSD) {
+                resAuditUSD.className = "text-xs font-bold block text-blue-600 font-mono";
+                resAuditUSD.textContent = `≈ +$${(dif / caja.tasa_cambio).toFixed(2)} USD`;
+            }
         } else {
-            resAudit.className = "text-base font-black font-serif text-emerald-700";
-            resAudit.textContent = "$0.00 (Cuadrada)";
-            resAuditNIO.className = "text-xs font-bold block text-emerald-600";
-            resAuditNIO.textContent = "≈ C$ 0.00 NIO";
+            resAudit.className = "text-base font-black font-serif text-emerald-700 font-mono";
+            resAudit.textContent = "C$ 0.00 (Cuadrada)";
+            if (resAuditUSD) {
+                resAuditUSD.className = "text-xs font-bold block text-emerald-600 font-mono";
+                resAuditUSD.textContent = "≈ $ 0.00 USD";
+            }
         }
 
         // 6. Lista de movimientos si existen
@@ -912,7 +952,7 @@ async function abrirModalDetalleTurno(cajaId) {
                             <span class="text-noir font-medium">${m.concepto}</span>
                             <span class="text-zinc-400 text-[10px]">• ${m.fecha}</span>
                         </div>
-                        <b class="font-mono ${esEgreso ? 'text-red-600' : 'text-emerald-700'}">${signo}$${m.monto.toFixed(2)}</b>
+                        <b class="font-mono ${esEgreso ? 'text-red-600' : 'text-emerald-700'}">${signo}C$ ${m.monto.toFixed(2)}</b>
                     </div>
                 `;
             }).join('');

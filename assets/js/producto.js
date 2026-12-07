@@ -170,12 +170,25 @@ async function abrirModalEditar(id) {
         document.getElementById('edit_nombre').value = producto.nombre ?? '';
         document.getElementById('edit_sku').value = producto.sku ?? '';
         document.getElementById('edit_precio').value = producto.precio_venta ?? '';
+        if (document.getElementById('edit_precio_mayorista')) {
+            document.getElementById('edit_precio_mayorista').value = producto.precio_mayorista ?? '';
+        }
+        if (document.getElementById('edit_genero')) {
+            document.getElementById('edit_genero').value = producto.genero ?? 'Mujer';
+        }
+        if (document.getElementById('edit_tipo')) {
+            document.getElementById('edit_tipo').value = producto.tipo ?? 'Perfume';
+        }
         document.getElementById('edit_stock_minimo').value = producto.stock_minimo ?? '';
         document.getElementById('edit_stock_maximo').value = producto.stock_maximo ?? '';
         document.getElementById('edit_descripcion').value = producto.descripcion ?? '';
 
         if (document.getElementById('edit_categoria')) {
             document.getElementById('edit_categoria').value = producto.categoria_id ?? '';
+        }
+
+        if (document.getElementById('edit_marca')) {
+            document.getElementById('edit_marca').value = producto.marca_id ?? '';
         }
 
         if (document.getElementById('edit_proveedor')) {
@@ -254,6 +267,7 @@ async function cargarVariantesEdicion(productoId) {
                     medida: v.medida || '',
                     sku: v.sku_variante || '',
                     precio_venta: v.precio_venta || 0,
+                    precio_mayorista: v.precio_mayorista || '',
                     stock_minimo: v.stock_minimo || 5,
                     stock_maximo: v.stock_maximo || 50,
                     imagen_url: v.imagen_url || null,
@@ -308,7 +322,7 @@ function renderizarListaVariantesEdit() {
                     </button>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-7 gap-2.5">
                     <div>
                         <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Color (Opc.)</label>
                         <input type="text" value="${v.color || ''}" onchange="actualizarCampoVar(${index}, 'color', this.value)" placeholder="Ej: Rojo" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
@@ -322,8 +336,12 @@ function renderizarListaVariantesEdit() {
                         <input type="text" value="${v.sku}" onchange="actualizarCampoVar(${index}, 'sku', this.value)" placeholder="SKU único" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
-                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio ($)</label>
+                        <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio Detalle ($)</label>
                         <input type="number" step="0.01" value="${v.precio_venta}" onchange="actualizarCampoVar(${index}, 'precio_venta', this.value)" placeholder="0.00" class="w-full px-3 py-2 bg-rose-50/30 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-1">P. Mayorista ($)</label>
+                        <input type="number" step="0.01" value="${v.precio_mayorista || ''}" onchange="actualizarCampoVar(${index}, 'precio_mayorista', this.value)" placeholder="0.00" class="w-full px-3 py-2 bg-amber-50/40 border border-amber-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-amber-400" title="Precio para ventas al por mayor">
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Mínimo</label>
@@ -367,6 +385,7 @@ function abrirSubModalVarianteEdit() {
     if (document.getElementById('edit_sub_var_medida')) document.getElementById('edit_sub_var_medida').value = '';
     if (document.getElementById('edit_sub_var_sku')) document.getElementById('edit_sub_var_sku').value = '';
     if (document.getElementById('edit_sub_var_pventa')) document.getElementById('edit_sub_var_pventa').value = '';
+    if (document.getElementById('edit_sub_var_pmayorista')) document.getElementById('edit_sub_var_pmayorista').value = '';
     if (document.getElementById('edit_sub_var_min')) document.getElementById('edit_sub_var_min').value = '5';
     if (document.getElementById('edit_sub_var_max')) document.getElementById('edit_sub_var_max').value = '50';
     if (document.getElementById('edit_sub_var_input_imagen')) document.getElementById('edit_sub_var_input_imagen').value = '';
@@ -393,6 +412,7 @@ function guardarVarianteTemporalEdit() {
     const medida = document.getElementById('edit_sub_var_medida')?.value.trim() || '';
     const sku = document.getElementById('edit_sub_var_sku')?.value.trim() || '';
     const pventa = document.getElementById('edit_sub_var_pventa')?.value || '';
+    const pmayorista = document.getElementById('edit_sub_var_pmayorista')?.value || '';
     const min = document.getElementById('edit_sub_var_min')?.value || '';
     const max = document.getElementById('edit_sub_var_max')?.value || '';
     const imagenFile = document.getElementById('edit_sub_var_input_imagen')?.files[0] || null;
@@ -401,7 +421,7 @@ function guardarVarianteTemporalEdit() {
         Swal.fire({
             icon: 'warning',
             title: 'Campos incompletos',
-            text: 'Debe llenar todos los campos obligatorios de la variante. El color y la imagen son opcionales.'
+            text: 'Debe llenar todos los campos obligatorios de la variante. El color, precio mayorista y la imagen son opcionales.'
         });
         return;
     }
@@ -414,6 +434,7 @@ function guardarVarianteTemporalEdit() {
         medida: medida,
         sku: sku,
         precio_venta: pventa,
+        precio_mayorista: pmayorista,
         stock_minimo: min,
         stock_maximo: max,
         imagen_url: null,
@@ -464,12 +485,19 @@ async function saveChanges() {
     formData.append('nombre', document.getElementById('edit_nombre').value);
     formData.append('sku', document.getElementById('edit_sku').value);
     formData.append('precio', document.getElementById('edit_precio').value);
+    formData.append('precio_mayorista', document.getElementById('edit_precio_mayorista')?.value || '');
+    formData.append('genero', document.getElementById('edit_genero')?.value || 'Mujer');
+    formData.append('tipo', document.getElementById('edit_tipo')?.value || 'Perfume');
     formData.append('stock_minimo', document.getElementById('edit_stock_minimo').value);
     formData.append('stock_maximo', document.getElementById('edit_stock_maximo').value);
     formData.append('descripcion', document.getElementById('edit_descripcion').value);
 
     if (document.getElementById('edit_categoria')) {
         formData.append('categoria_id', document.getElementById('edit_categoria').value);
+    }
+
+    if (document.getElementById('edit_marca')) {
+        formData.append('marca_id', document.getElementById('edit_marca').value);
     }
 
     if (document.getElementById('edit_proveedor')) {
@@ -485,6 +513,7 @@ async function saveChanges() {
             medida: v.medida,
             sku: v.sku,
             precio_venta: v.precio_venta,
+            precio_mayorista: v.precio_mayorista || null,
             stock_minimo: v.stock_minimo,
             stock_maximo: v.stock_maximo,
             tiene_imagen: v.imagen_file ? true : false,
@@ -666,7 +695,8 @@ function closeModalAgregar() {
     if (document.getElementById('add_stock_maximo')) document.getElementById('add_stock_maximo').value = '';
     if (document.getElementById('add_descripcion')) document.getElementById('add_descripcion').value = '';
     if (document.getElementById('add_categoria')) document.getElementById('add_categoria').value = '';
-    if (document.getElementById('add_proveedor')) document.getElementById('add_proveedor').value = '';
+    if (document.getElementById('add_marca')) document.getElementById('add_marca').value = '';
+    if (document.getElementById('add_proveedor')) document.getElementById('add_proveedor').value = '1';
     if (document.getElementById('add_input_imagen')) document.getElementById('add_input_imagen').value = '';
     if (document.getElementById('add_imagen')) document.getElementById('add_imagen').src = 'https://via.placeholder.com/400';
     
@@ -688,6 +718,7 @@ function abrirSubModalVariante() {
     if (document.getElementById('sub_var_medida')) document.getElementById('sub_var_medida').value = '';
     if (document.getElementById('sub_var_sku')) document.getElementById('sub_var_sku').value = '';
     if (document.getElementById('sub_var_pventa')) document.getElementById('sub_var_pventa').value = '';
+    if (document.getElementById('sub_var_pmayorista')) document.getElementById('sub_var_pmayorista').value = '';
     if (document.getElementById('sub_var_min')) document.getElementById('sub_var_min').value = '5';
     if (document.getElementById('sub_var_max')) document.getElementById('sub_var_max').value = '50';
     if (document.getElementById('sub_var_input_imagen')) document.getElementById('sub_var_input_imagen').value = '';
@@ -714,16 +745,17 @@ function guardarVarianteTemporal() {
     const medida = document.getElementById('sub_var_medida')?.value.trim() || '';
     const sku = document.getElementById('sub_var_sku')?.value.trim() || '';
     const pventa = document.getElementById('sub_var_pventa')?.value || '';
+    const pmayorista = document.getElementById('sub_var_pmayorista')?.value || '';
     const min = document.getElementById('sub_var_min')?.value || '';
     const max = document.getElementById('sub_var_max')?.value || '';
     const imagenFile = document.getElementById('sub_var_input_imagen')?.files[0] || null;
 
-    // VALIDACIÓN: Todos obligatorios EXCEPTO el color y la imagen.
+    // VALIDACIÓN: Todos obligatorios EXCEPTO el color, precio mayorista y la imagen.
     if (!nombre || !medida || !sku || !pventa || !min || !max) {
         Swal.fire({
             icon: 'warning',
             title: 'Campos incompletos en la variante',
-            text: 'Debe llenar todos los campos obligatorios de la variante. El color y la imagen son opcionales.'
+            text: 'Debe llenar todos los campos obligatorios de la variante. El color, precio mayorista y la imagen son opcionales.'
         });
         return;
     }
@@ -735,6 +767,7 @@ function guardarVarianteTemporal() {
         medida: medida,
         sku: sku,
         precio_venta: pventa,
+        precio_mayorista: pmayorista,
         stock_actual: 0, // Nace en 0, se incrementa mediante compras
         stock_minimo: min,
         stock_maximo: max,
@@ -762,13 +795,14 @@ function renderizarListaVariantesTemp() {
     contenedor.innerHTML = '';
     variantesAgregadas.forEach((v, index) => {
         let previewImg = v.imagen ? URL.createObjectURL(v.imagen) : 'https://via.placeholder.com/200';
+        let mayoristaHtml = v.precio_mayorista ? ` &bull; <span class="text-amber-700 font-bold">Mayorista: $${v.precio_mayorista}</span>` : '';
         contenedor.innerHTML += `
             <div class="flex items-center justify-between bg-white border border-rose-200 p-2.5 rounded-xl shadow-2xs gap-3">
                 <div class="flex items-center gap-2.5">
                     <img src="${previewImg}" class="w-10 h-10 rounded-lg object-cover border border-rose-100">
                     <div>
                         <span class="font-bold text-noir text-xs block">${v.nombre} <span class="text-[10px] font-normal text-zinc-500">(${v.medida || 'N/D'})</span></span>
-                        <span class="text-[10px] text-rose-700 font-medium">SKU: ${v.sku || 'N/D'} &bull; Venta: $${v.precio_venta} &bull; Stock: ${v.stock_actual}</span>
+                        <span class="text-[10px] text-rose-700 font-medium">SKU: ${v.sku || 'N/D'} &bull; Venta: $${v.precio_venta}${mayoristaHtml} &bull; Stock: ${v.stock_actual}</span>
                     </div>
                 </div>
                 <button type="button" onclick="eliminarVarianteTemporal(${index})" class="w-7 h-7 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Eliminar">
@@ -820,15 +854,15 @@ async function saveProducto() {
     const sku = document.getElementById('add_sku')?.value.trim() || '';
     const precio = document.getElementById('add_precio')?.value || '';
     const categoria = document.getElementById('add_categoria')?.value || '';
-    const proveedor = document.getElementById('add_proveedor')?.value || '';
+    const proveedor = document.getElementById('add_proveedor')?.value || '1';
     const stockMin = document.getElementById('add_stock_minimo')?.value || '';
     const stockMax = document.getElementById('add_stock_maximo')?.value || '';
 
-    if (nombre === '' || sku === '' || precio === '' || categoria === '' || proveedor === '' || stockMin === '' || stockMax === '') {
+    if (nombre === '' || sku === '' || precio === '' || categoria === '' || stockMin === '' || stockMax === '') {
         Swal.fire({
             icon: 'warning',
             title: 'Campos principales incompletos',
-            text: 'Debe completar todos los campos obligatorios del producto base (incluyendo el proveedor). Las variantes son opcionales.'
+            text: 'Debe completar los campos obligatorios del producto base (Nombre, SKU, Precio, Categoría, Stock Mínimo y Máximo).'
         });
         return;
     }
@@ -849,7 +883,11 @@ async function saveProducto() {
     formData.append('nombre', nombre);
     formData.append('sku', sku);
     formData.append('precio', precio);
+    formData.append('precio_mayorista', document.getElementById('add_precio_mayorista')?.value || '');
+    formData.append('genero', document.getElementById('add_genero')?.value || 'Mujer');
+    formData.append('tipo', document.getElementById('add_tipo')?.value || 'Perfume');
     formData.append('categoria', categoria);
+    formData.append('marca_id', document.getElementById('add_marca')?.value || '');
     formData.append('proveedor_id', proveedor);
     formData.append('stock_minimo', stockMin);
     formData.append('stock_maximo', stockMax);
@@ -862,6 +900,7 @@ async function saveProducto() {
             medida: v.medida,
             sku: v.sku,
             precio_venta: v.precio_venta,
+            precio_mayorista: v.precio_mayorista || null,
             stock_actual: v.stock_actual,
             stock_minimo: v.stock_minimo,
             stock_maximo: v.stock_maximo,
@@ -1053,32 +1092,65 @@ function abrirModalVer(fila) {
     document.getElementById(
         'view_precio'
     ).textContent =
-        '$' + fila.dataset.precio;
+        'C$ ' + fila.dataset.precio;
+
+    if (document.getElementById('view_precio_mayorista')) {
+        document.getElementById('view_precio_mayorista').textContent =
+            fila.dataset.precioMayorista ? ('C$ ' + fila.dataset.precioMayorista) : 'No asignado';
+    }
+
+    if (document.getElementById('view_precio_compra')) {
+        document.getElementById('view_precio_compra').textContent =
+            fila.dataset.precioCompra ? ('C$ ' + fila.dataset.precioCompra) : 'Sin compra previa';
+    }
+
+    if (document.getElementById('view_genero')) {
+        document.getElementById('view_genero').textContent =
+            fila.dataset.genero || 'Mujer';
+    }
+
+    if (document.getElementById('view_tipo')) {
+        document.getElementById('view_tipo').textContent =
+            fila.dataset.tipo || 'Perfume';
+    }
 
     document.getElementById(
         'view_categoria'
     ).textContent =
         fila.dataset.categoria;
 
+    if (document.getElementById('view_marca')) {
+        document.getElementById('view_marca').textContent =
+            fila.dataset.marca || 'Sin marca';
+    }
+
     if (document.getElementById('view_proveedor')) {
         document.getElementById('view_proveedor').textContent =
             fila.dataset.proveedor || 'Sin proveedor';
     }
 
-    document.getElementById(
-        'view_stock'
-    ).textContent =
-        fila.dataset.stock;
+    const stockVal = parseInt(fila.dataset.stock) || 0;
+    const stockMaxVal = parseInt(fila.dataset.stockMaximo) || 0;
+    const elStock = document.getElementById('view_stock');
+    if (elStock) {
+        if (stockMaxVal > 0 && stockVal > stockMaxVal) {
+            elStock.innerHTML = `<span class="text-amber-700 font-black text-sm">${stockVal}</span> <span class="block text-[9px] text-amber-900 bg-amber-200/90 rounded px-1.5 py-0.2 mt-0.5 font-bold">⚠️ Exceso (+${stockVal - stockMaxVal})</span>`;
+        } else {
+            elStock.textContent = stockVal;
+        }
+    }
 
-    document.getElementById(
-        'view_stock_minimo'
-    ).textContent =
-        fila.dataset.stockMinimo;
+    const elStockMin = document.getElementById('view_stock_minimo');
+    if (elStockMin) elStockMin.textContent = fila.dataset.stockMinimo;
 
-    document.getElementById(
-        'view_stock_maximo'
-    ).textContent =
-        fila.dataset.stockMaximo;
+    const elStockMax = document.getElementById('view_stock_maximo');
+    if (elStockMax) {
+        if (stockMaxVal > 0 && stockVal > stockMaxVal) {
+            elStockMax.innerHTML = `<span class="text-amber-700 font-black">${stockMaxVal}</span> <span class="block text-[9px] text-amber-800 font-bold">(Superado)</span>`;
+        } else {
+            elStockMax.textContent = fila.dataset.stockMaximo;
+        }
+    }
 
     document.getElementById(
         'view_estado'
@@ -1115,18 +1187,30 @@ function abrirModalVer(fila) {
                             // Validar si la variante tiene imagen propia, si no, usa la principal del producto
                             let imgVariante = v.imagen_url ? `../../${v.imagen_url}` : (imgPrincipalUrl || 'https://via.placeholder.com/200');
 
+                            let vStockAct = parseInt(v.stock_actual) || 0;
+                            let vStockMax = parseInt(v.stock_maximo) || 0;
+                            let vExceso = vStockMax > 0 && vStockAct > vStockMax;
+
                             contenedorVariantes.innerHTML += `
-                                <div class="bg-white border border-rose-200 p-3.5 rounded-2xl shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3 w-full transition-all hover:border-rose-300">
+                                <div class="bg-white border ${vExceso ? 'border-amber-300 bg-amber-50/20' : 'border-rose-200'} p-3.5 rounded-2xl shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-3 w-full transition-all hover:border-rose-300">
                                     <div class="flex items-center gap-3">
-                                        <img src="${imgVariante}" class="w-12 h-12 rounded-xl object-cover border border-rose-100 shadow-2xs shrink-0">
+                                        <div class="relative w-12 h-12 rounded-xl overflow-hidden border border-rose-100 shadow-2xs shrink-0 cursor-pointer group hover:scale-105 transition-all"
+                                             onclick="verImagenGrande('${imgVariante}', '${encodeURIComponent(v.nombre_variante)}', 'Presentación / Variante')"
+                                             title="Clic para ver imagen más grande">
+                                            <img src="${imgVariante}" class="w-full h-full object-cover">
+                                            <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                                <i class="ph-bold ph-magnifying-glass-plus text-xs"></i>
+                                            </div>
+                                        </div>
                                         <div>
                                             <span class="font-bold text-noir text-sm block">${v.nombre_variante} <span class="text-xs font-normal text-rose-600">(${v.medida || 'N/D'})</span></span>
-                                            <span class="text-xs text-zinc-600 font-medium">SKU: <span class="font-semibold text-rose-700">${v.sku_variante || 'N/D'}</span> ${v.color ? '&bull; Color: <span class="text-noir">' + v.color + '</span>' : ''} &bull; Precio: <span class="font-bold text-noir">$${v.precio_venta}</span></span>
+                                            <span class="text-xs text-zinc-600 font-medium">SKU: <span class="font-semibold text-rose-700">${v.sku_variante || 'N/D'}</span> ${v.color ? '&bull; Color: <span class="text-noir">' + v.color + '</span>' : ''} &bull; Precio: <span class="font-bold text-noir">C$ ${v.precio_venta}</span> ${v.precio_mayorista ? '&bull; Mayorista: <span class="font-bold text-amber-700">C$ ' + Number(v.precio_mayorista).toFixed(2) + '</span>' : ''} ${v.precio_compra && Number(v.precio_compra) > 0 ? '&bull; Compra: <span class="font-bold text-zinc-700">C$ ' + Number(v.precio_compra).toFixed(2) + '</span>' : '&bull; <span class="text-zinc-400 italic">Sin compra</span>'}</span>
                                         </div>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2 text-xs w-full md:w-auto justify-between md:justify-end pt-2 md:pt-0 border-t md:border-t-0 border-rose-100">
-                                        <span class="px-3 py-1.5 bg-rose-50 rounded-xl font-bold text-rose-900 border border-rose-200">
-                                            Stock: <strong class="text-sm">${v.stock_actual}</strong>
+                                        <span class="px-3 py-1.5 ${vExceso ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-rose-50 text-rose-900 border border-rose-200'} rounded-xl font-bold">
+                                            Stock: <strong class="text-sm ${vExceso ? 'text-amber-700' : ''}">${v.stock_actual}</strong>
+                                            ${vExceso ? '<span class="text-[9px] bg-amber-200/90 text-amber-950 px-1 py-0.5 rounded ml-1 font-black">Sobrestock</span>' : ''}
                                         </span>
                                         <span class="text-zinc-600 font-medium bg-zinc-50 px-2.5 py-1.5 rounded-xl border border-zinc-200">
                                             Mín: <strong class="text-noir">${v.stock_minimo}</strong> &bull; Máx: <strong class="text-noir">${v.stock_maximo}</strong>
@@ -1170,3 +1254,59 @@ function cerrarModalVer() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
 }
+
+/*
+---------------------------------------------------------
+VISUALIZADOR DE IMAGEN EN TAMAÑO COMPLETO (LIGHTBOX ZOOM)
+---------------------------------------------------------
+*/
+
+function verImagenGrande(url, titulo = 'Perfume', subtitulo = 'Vista ampliada') {
+    if (!url || url.includes('placeholder')) return;
+
+    try {
+        titulo = decodeURIComponent(titulo);
+    } catch (e) {}
+
+    const modal = document.getElementById('modal-lightbox-imagen');
+    const img = document.getElementById('lightbox-img');
+    const titleEl = document.getElementById('lightbox-titulo');
+    const subtitleEl = document.getElementById('lightbox-subtitulo');
+
+    if (modal && img) {
+        img.src = url;
+        if (titleEl) titleEl.textContent = titulo;
+        if (subtitleEl) subtitleEl.textContent = subtitulo;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+}
+
+function verImagenGrandeModalVer() {
+    const imgEl = document.getElementById('view_imagen');
+    const nombreEl = document.getElementById('view_nombre');
+    const skuEl = document.getElementById('view_sku');
+    if (imgEl && imgEl.src) {
+        const titulo = nombreEl ? nombreEl.textContent : 'Detalle del Perfume';
+        const subtitulo = skuEl ? `SKU: ${skuEl.textContent}` : 'Imagen principal';
+        verImagenGrande(imgEl.src, titulo, subtitulo);
+    }
+}
+
+function cerrarLightboxImagen(e) {
+    if (e && e.target && e.target !== e.currentTarget && !e.target.closest('button')) {
+        return;
+    }
+    const modal = document.getElementById('modal-lightbox-imagen');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+
+// Cerrar Lightbox con tecla Escape
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+        cerrarLightboxImagen();
+    }
+});

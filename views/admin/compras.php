@@ -82,6 +82,7 @@ $queryCompras = "
         c.id,
         c.numero_orden,
         c.numero_factura_proveedor,
+        c.proveedor_id,
         c.fecha,
         c.status,
         c.total,
@@ -307,6 +308,10 @@ if (!$resCompras) {
                     <?php if (!empty($compra['numero_factura_proveedor'])): ?>
                       <span class="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-semibold text-[10px] shrink-0">
                         Fac: <?= htmlspecialchars($compra['numero_factura_proveedor']) ?>
+                      </span>
+                    <?php elseif (!empty($compra['proveedor_id']) && intval($compra['proveedor_id']) === 1): ?>
+                      <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80 font-semibold text-[10px] shrink-0">
+                        Surtido Interno
                       </span>
                     <?php endif; ?>
                   </div>
@@ -638,7 +643,7 @@ if (!$resCompras) {
 
       <div class="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
         <div>
-          <label class="block mb-1 font-bold text-rose-800 uppercase tracking-wider text-[10px]">N° de Factura del Proveedor <span class="text-red-600">*</span></label>
+          <label id="label-finalizar-factura" class="block mb-1 font-bold text-rose-800 uppercase tracking-wider text-[10px]">N° de Factura del Proveedor <span class="text-red-600">*</span></label>
           <input type="text" id="finalizar_numero_factura" placeholder="Ej: FAC-PROV-9082" class="bg-rose-50/40 px-3.5 border border-rose-200 focus:border-rose-400 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 w-full h-10 text-noir font-semibold transition-all text-xs">
         </div>
 
@@ -811,6 +816,6 @@ if (!$resCompras) {
   </main>
 </div>
 
-<script src="../../assets/js/compras.js"></script>
+<script src="../../assets/js/compras.js?v=<?= time() ?>"></script>
 
 <?php include 'includes/footer.php'; ?>

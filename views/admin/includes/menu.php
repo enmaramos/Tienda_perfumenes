@@ -14,10 +14,12 @@ $titulos_paginas = [
     'compras'       => 'Registro de Compras',
     'inventario'    => 'Perfumes y Stock',
     'categoria'     => 'Categorías de Perfumes',
+    'marcas'        => 'Marcas de Perfumes',
     'proveedor'     => 'Directorio de Proveedores',
     'confi_web'     => 'Personalizar Tienda Web',
     'usuarios'      => 'Control de Usuarios',
-    'auditoria'     => 'Historial de Actividades'
+    'auditoria'     => 'Historial de Actividades',
+    'respaldos'     => 'Respaldos del Sistema'
 ];
 
 $titulo_seccion = $titulos_paginas[$pagina_actual] ?? 'Panel de Control';
@@ -177,6 +179,15 @@ if (count($palabras) >= 2) {
                     </a>
                 <?php endif; ?>
 
+                <!-- MARCAS (Solo Admin) -->
+                <?php if ($es_admin): ?>
+                    <a href="marcas.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'marcas') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-sparkle text-lg <?= ($pagina_actual == 'marcas') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Marcas</span>
+                    </a>
+                <?php endif; ?>
+
                 <!-- PROMOCIONES Y OFERTAS (Todos) -->
                 <a href="descuentos.php"
                     class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones' || (isset($menu_activo) && $menu_activo == 'promociones')) ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
@@ -244,6 +255,13 @@ if (count($palabras) >= 2) {
                         class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'auditoria') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
                         <i class="ph-duotone ph-shield-check text-lg <?= ($pagina_actual == 'auditoria') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
                         <span>Historial de Actividades</span>
+                    </a>
+
+                    <!-- RESPALDOS DE BASE DE DATOS -->
+                    <a href="respaldos.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'respaldos') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-database text-lg <?= ($pagina_actual == 'respaldos') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Respaldos del Sistema</span>
                     </a>
                 </div>
             <?php endif; ?>

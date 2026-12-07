@@ -17,6 +17,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
         $usuario_id     = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1));
         $cliente_id     = intval($_POST['cliente_id'] ?? 1);
         $metodo_pago    = trim($_POST['metodo_pago'] ?? 'EFECTIVO');
+        $es_mayorista   = !empty($_POST['es_mayorista']) ? 1 : 0;
         $monto_recibido = floatval($_POST['monto_recibido'] ?? 0);
         $carrito        = json_decode($_POST['carrito'] ?? '[]', true);
 
@@ -52,15 +53,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
         $conn->begin_transaction();
 
-        // Validar stock real (de producto base o variante) y calcular subtotal
+        // Validar stock real (de producto base o variante) y calcular subtotal con precios normal / mayorista
         $subtotalVenta  = 0;
-        $stmtCheckStockProd = $conn->prepare("SELECT stock_actual, nombre, precio_venta FROM productos WHERE id = ? AND activo = 1 FOR UPDATE");
-        $stmtCheckStockVar  = $conn->prepare("SELECT stock_actual, nombre_variante, precio_venta FROM variantes_producto WHERE id = ? AND activo = 1 FOR UPDATE");
+        $tieneMayoristaEnCarrito = false;
+        $stmtCheckStockProd = $conn->prepare("SELECT stock_actual, nombre, precio_venta, precio_mayorista FROM productos WHERE id = ? AND activo = 1 FOR UPDATE");
+        $stmtCheckStockVar  = $conn->prepare("SELECT stock_actual, nombre_variante, precio_venta, precio_mayorista FROM variantes_producto WHERE id = ? AND activo = 1 FOR UPDATE");
 
         foreach ($carrito as $item) {
             $prod_id     = intval($item['producto_id'] ?? ($item['id'] ?? 0));
             $variante_id = !empty($item['variante_id']) ? intval($item['variante_id']) : 0;
             $cantidad    = intval($item['cantidad'] ?? 0);
+            $tipo_precio_item = (!empty($item['tipo_precio']) && $item['tipo_precio'] === 'MAYORISTA') ? 'MAYORISTA' : 'DETALLE';
+
+            if ($tipo_precio_item === 'MAYORISTA') {
+                $tieneMayoristaEnCarrito = true;
+            }
 
             if ($cantidad <= 0) throw new Exception("Cantidad inválida en uno de los productos.");
 
@@ -76,7 +83,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                     throw new Exception("Stock insuficiente para la variante '{$vData['nombre_variante']}'. Disponible: {$vData['stock_actual']} uds.");
                 }
                 $precioItem = floatval($item['precio'] ?? 0);
-                $precioUnitario = ($precioItem > 0) ? $precioItem : floatval($vData['precio_venta']);
+                if ($precioItem > 0) {
+                    $precioUnitario = $precioItem;
+                } else {
+                    $precioUnitario = ($tipo_precio_item === 'MAYORISTA' && !empty($vData['precio_mayorista']) && floatval($vData['precio_mayorista']) > 0)
+                        ? floatval($vData['precio_mayorista'])
+                        : floatval($vData['precio_venta']);
+                }
             } else {
                 $stmtCheckStockProd->bind_param("i", $prod_id);
                 $stmtCheckStockProd->execute();
@@ -89,7 +102,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                     throw new Exception("Stock insuficiente para '{$pData['nombre']}'. Disponible: {$pData['stock_actual']} uds.");
                 }
                 $precioItem = floatval($item['precio'] ?? 0);
-                $precioUnitario = ($precioItem > 0) ? $precioItem : floatval($pData['precio_venta']);
+                if ($precioItem > 0) {
+                    $precioUnitario = $precioItem;
+                } else {
+                    $precioUnitario = ($tipo_precio_item === 'MAYORISTA' && !empty($pData['precio_mayorista']) && floatval($pData['precio_mayorista']) > 0)
+                        ? floatval($pData['precio_mayorista'])
+                        : floatval($pData['precio_venta']);
+                }
             }
 
             $subtotalVenta += ($precioUnitario * $cantidad);
@@ -107,21 +126,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
         $cambioDevuelto = max(0, round($monto_recibido - $totalVenta, 2));
 
+        // Si algún ítem se cobró a mayorista o la venta global es mayorista, marcar la venta
+        $venta_es_mayorista = ($es_mayorista || $tieneMayoristaEnCarrito) ? 1 : 0;
+
         // Generar correlativo de factura
         $numActual = $conn->query("SELECT COUNT(*) + 1 AS num FROM ventas")->fetch_assoc()['num'] ?? 1;
         $correlativo = "FAC-VEN-" . date("Y") . "-" . str_pad($numActual, 4, '0', STR_PAD_LEFT);
 
         // Insertar Venta
-        $sqlVenta = "INSERT INTO ventas (numero_factura, usuario_id, caja_id, cliente_id, total, subtotal, metodo_pago, monto_recibido, cambio_devuelto, status, fecha) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMPLETADO', NOW())";
+        $sqlVenta = "INSERT INTO ventas (numero_factura, usuario_id, caja_id, cliente_id, total, subtotal, metodo_pago, es_mayorista, monto_recibido, cambio_devuelto, status, fecha) 
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'COMPLETADO', NOW())";
         $stmtVenta = $conn->prepare($sqlVenta);
-        $stmtVenta->bind_param("siiiddsdd", $correlativo, $usuario_id, $caja_id, $cliente_id, $totalVenta, $subtotalVenta, $metodo_pago, $monto_recibido, $cambioDevuelto);
+        $stmtVenta->bind_param("siiiddsidd", $correlativo, $usuario_id, $caja_id, $cliente_id, $totalVenta, $subtotalVenta, $metodo_pago, $venta_es_mayorista, $monto_recibido, $cambioDevuelto);
         $stmtVenta->execute();
         $venta_id = $conn->insert_id;
         $stmtVenta->close();
 
         // Detalle, descuento de stock (producto base o variante) y kardex
-        $stmtDetalle       = $conn->prepare("INSERT INTO detalle_ventas (venta_id, producto_id, variante_id, cantidad, precio_venta_final) VALUES (?, ?, ?, ?, ?)");
+        $stmtDetalle       = $conn->prepare("INSERT INTO detalle_ventas (venta_id, producto_id, variante_id, cantidad, precio_venta_final, tipo_precio) VALUES (?, ?, ?, ?, ?, ?)");
         $stmtDescontarProd = $conn->prepare("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?");
         $stmtDescontarVar  = $conn->prepare("UPDATE variantes_producto SET stock_actual = stock_actual - ? WHERE id = ?");
         $stmtKardex        = $conn->prepare("INSERT INTO movimientos_productos (producto_id, usuario_id, tipo_movimiento, cantidad_cambio, notas, fecha) VALUES (?, ?, 'VENTA', ?, ?, NOW())");
@@ -132,13 +154,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             $variante_id  = !empty($item['variante_id']) ? intval($item['variante_id']) : null;
             $cantidad     = intval($item['cantidad']);
             $precio       = floatval($item['precio']);
+            $tipo_precio  = (!empty($item['tipo_precio']) && $item['tipo_precio'] === 'MAYORISTA') ? 'MAYORISTA' : ($es_mayorista ? 'MAYORISTA' : 'DETALLE');
             $cantNegativa = -$cantidad;
 
             if (!empty($item['nombre'])) {
                 $nombresVendidos[] = trim($item['nombre']);
             }
 
-            $stmtDetalle->bind_param("iiiid", $venta_id, $prod_id, $variante_id, $cantidad, $precio);
+            $stmtDetalle->bind_param("iiiids", $venta_id, $prod_id, $variante_id, $cantidad, $precio, $tipo_precio);
             $stmtDetalle->execute();
 
             if (!empty($variante_id) && $variante_id > 0) {
@@ -218,7 +241,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
     }
 
     $stmtDet = $conn->prepare("
-        SELECT dv.cantidad, dv.precio_venta_final AS precio, 
+        SELECT dv.cantidad, dv.precio_venta_final AS precio, dv.tipo_precio,
                COALESCE(vp.nombre_variante, p.nombre, 'Perfume') AS nombre, 
                COALESCE(vp.sku_variante, p.sku, 'S/N') AS sku
         FROM detalle_ventas dv
@@ -233,10 +256,11 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
     $items = [];
     while ($row = $resDet->fetch_assoc()) {
         $items[] = [
-            'cantidad' => intval($row['cantidad']),
-            'precio'   => floatval($row['precio']),
-            'nombre'   => $row['nombre'] ?? 'Perfume',
-            'sku'      => $row['sku'] ?? 'S/N'
+            'cantidad'    => intval($row['cantidad']),
+            'precio'      => floatval($row['precio']),
+            'tipo_precio' => $row['tipo_precio'] ?? 'DETALLE',
+            'nombre'      => $row['nombre'] ?? 'Perfume',
+            'sku'         => $row['sku'] ?? 'S/N'
         ];
     }
     $stmtDet->close();

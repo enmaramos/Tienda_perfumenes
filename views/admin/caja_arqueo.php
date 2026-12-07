@@ -78,7 +78,7 @@ if ($hayCajaAbierta) {
         'badge_class' => 'bg-blue-100 text-blue-800',
         'concepto'    => !empty($cajaAbierta['notas_apertura']) ? $cajaAbierta['notas_apertura'] : 'Fondo fijo asignado para cambio',
         'responsable' => $cajaAbierta['usuario_nombre'],
-        'monto_texto' => '$' . number_format($saldoInicialApertura, 2),
+        'monto_texto' => 'C$ ' . number_format($saldoInicialApertura, 2),
         'monto_class' => 'text-noir'
     ];
 
@@ -112,7 +112,7 @@ if ($hayCajaAbierta) {
             'badge_class' => 'bg-emerald-100 text-emerald-800',
             'concepto'    => 'Factura #' . $vRow['numero_factura'] . $detProd,
             'responsable' => $vRow['cajero_nombre'],
-            'monto_texto' => '+$' . number_format($montoV, 2),
+            'monto_texto' => '+C$ ' . number_format($montoV, 2),
             'monto_class' => 'text-emerald-700'
         ];
     }
@@ -146,7 +146,7 @@ if ($hayCajaAbierta) {
             'badge_class' => $esEgreso ? 'bg-rose-100 text-rose-800' : 'bg-teal-100 text-teal-800',
             'concepto'    => $mRow['concepto'],
             'responsable' => $mRow['usuario_nombre'],
-            'monto_texto' => ($esEgreso ? '-$' : '+$') . number_format($montoM, 2),
+            'monto_texto' => ($esEgreso ? '-C$ ' : '+C$ ') . number_format($montoM, 2),
             'monto_class' => $esEgreso ? 'text-rose-700' : 'text-emerald-700'
         ];
     }
@@ -158,13 +158,11 @@ if ($hayCajaAbierta) {
     });
 }
 
-$ingresosTotalesTurno = round($ingresosVentasTurno + $entradasExtraTurno, 2);
-$totalEfectivoGaveta  = round($saldoInicialApertura + $ingresosTotalesTurno - $salidasGastosTurno, 2);
-$tasaCambio           = 36.65;
-// Redondeo comercial estricto a favor del negocio (Cero Pérdidas):
-// Se redondea hacia arriba al múltiplo de 0.05 (5 o 10 centavos) más cercano disponible en efectivo físico
-$rawGavetaNIO         = $totalEfectivoGaveta * $tasaCambio;
-$totalEfectivoGavetaNIO = ceil(round($rawGavetaNIO * 20, 6)) / 20;
+$ingresosTotalesTurno   = round($ingresosVentasTurno + $entradasExtraTurno, 2);
+$totalEfectivoGavetaNIO = round($saldoInicialApertura + $ingresosTotalesTurno - $salidasGastosTurno, 2);
+$tasaCambio             = 36.65;
+$totalEfectivoGavetaUSD = round($totalEfectivoGavetaNIO / $tasaCambio, 2);
+$totalEfectivoGaveta    = $totalEfectivoGavetaUSD;
 
 // 2. Historial de Turnos y Arqueos (Abiertos y Cerrados)
 // - Administrador: ve todos los turnos abiertos y cerrados de toda la tienda.
@@ -223,19 +221,19 @@ if ($resHistorialCajas) {
             <div class="space-y-3 text-sm">
               <div class="p-3 rounded-xl bg-white border border-rose-100 flex justify-between items-center">
                 <span class="text-xs text-rose-800 font-semibold">Saldo Inicial de Apertura</span>
-                <span class="font-bold text-noir" id="caja-saldo-inicial">$<?= number_format($saldoInicialApertura, 2) ?></span>
+                <span class="font-bold text-noir" id="caja-saldo-inicial">C$ <?= number_format($saldoInicialApertura, 2) ?></span>
               </div>
               <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex justify-between items-center">
                 <span class="text-xs text-emerald-800 font-semibold">Ingresos por Ventas</span>
-                <span class="font-bold text-emerald-700" id="caja-ingresos">+$<?= number_format($ingresosVentasTurno, 2) ?></span>
+                <span class="font-bold text-emerald-700" id="caja-ingresos">+C$ <?= number_format($ingresosVentasTurno, 2) ?></span>
               </div>
               <div class="p-3 rounded-xl bg-teal-50 border border-teal-100 flex justify-between items-center">
                 <span class="text-xs text-teal-800 font-semibold">Entradas / Otros ingresos</span>
-                <span class="font-bold text-teal-700" id="caja-entradas">+$<?= number_format($entradasExtraTurno, 2) ?></span>
+                <span class="font-bold text-teal-700" id="caja-entradas">+C$ <?= number_format($entradasExtraTurno, 2) ?></span>
               </div>
               <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex justify-between items-center">
                 <span class="text-xs text-rose-800 font-semibold">Salidas / Gastos menores</span>
-                <span class="font-bold text-rose-700" id="caja-salidas">-$<?= number_format($salidasGastosTurno, 2) ?></span>
+                <span class="font-bold text-rose-700" id="caja-salidas">-C$ <?= number_format($salidasGastosTurno, 2) ?></span>
               </div>
               <div class="p-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-300 space-y-2">
                 <span class="text-[10px] uppercase font-bold tracking-wider opacity-90 block">Total Efectivo en Gaveta</span>
@@ -245,9 +243,9 @@ if ($resHistorialCajas) {
                   <span>Apertura $: <b>$<?= number_format($aperturaDolares, 2) ?></b></span>
                 </div>
                 <div>
-                  <h3 class="text-3xl font-extrabold leading-tight" id="caja-total-gaveta">$<?= number_format($totalEfectivoGaveta, 2) ?></h3>
+                  <h3 class="text-3xl font-extrabold leading-tight font-mono" id="caja-total-gaveta">C$ <?= number_format($totalEfectivoGavetaNIO, 2) ?></h3>
                   <div class="flex items-center gap-1.5 text-xs text-rose-100 font-semibold mt-1">
-                    <span class="opacity-95">≈ C$ <?= number_format($totalEfectivoGavetaNIO, 2) ?> NIO</span>
+                    <span class="opacity-95">≈ $ <?= number_format($totalEfectivoGavetaUSD, 2) ?> USD</span>
                     <span class="text-[10px] opacity-80">(Tasa C$ <?= number_format($tasaCambio, 2) ?>)</span>
                   </div>
                 </div>
@@ -348,10 +346,10 @@ if ($resHistorialCajas) {
                   <th class="py-2.5 px-3">Estado</th>
                   <th class="py-2.5 px-3">Responsable</th>
                   <th class="py-2.5 px-3">Apertura / Cierre</th>
-                  <th class="py-2.5 px-3 text-right">Saldo Inicial (C$ / $)</th>
-                  <th class="py-2.5 px-3 text-right">Ventas</th>
-                  <th class="py-2.5 px-3 text-right">Total Contado (C$ / $)</th>
-                  <th class="py-2.5 px-3 text-right">Diferencia</th>
+                  <th class="py-2.5 px-3 text-right">Saldo Inicial (C$)</th>
+                  <th class="py-2.5 px-3 text-right">Ventas (C$)</th>
+                  <th class="py-2.5 px-3 text-right">Total Contado (C$)</th>
+                  <th class="py-2.5 px-3 text-right">Diferencia (C$)</th>
                   <th class="py-2.5 px-3 text-center">Detalle</th>
                 </tr>
               </thead>
@@ -364,11 +362,11 @@ if ($resHistorialCajas) {
                       $desgloseA = !empty($hCaja['desglose_apertura_json']) ? json_decode($hCaja['desglose_apertura_json'], true) : [];
                       $desgloseC = !empty($hCaja['desglose_cierre_json']) ? json_decode($hCaja['desglose_cierre_json'], true) : [];
                       
-                      $apertNIO = floatval($desgloseA['subtotal_nio'] ?? 0);
-                      $apertUSD = floatval($desgloseA['subtotal_usd'] ?? $hCaja['monto_inicial']);
-                      $cierreNIO = floatval($desgloseC['subtotal_nio'] ?? 0);
-                      $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? ($hCaja['monto_final'] ?? 0));
-                      $difNIO = round(abs($dif) * 36.65, 2);
+                      $apertNIO = floatval($desgloseA['subtotal_nio'] ?? $hCaja['monto_inicial']);
+                      $apertUSD = floatval($desgloseA['subtotal_usd'] ?? round($apertNIO / 36.65, 2));
+                      $cierreNIO = floatval($desgloseC['subtotal_nio'] ?? ($hCaja['monto_final'] ?? 0));
+                      $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? round($cierreNIO / 36.65, 2));
+                      $difUSD = round(abs($dif) / 36.65, 2);
                     ?>
                     <tr class="hover:bg-white/60 transition-colors <?= $estaAbierta ? 'bg-emerald-50/40 font-medium' : '' ?>">
                       <td class="py-3 px-3 font-bold text-rose-700 whitespace-nowrap">#<?= intval($hCaja['id']) ?></td>
@@ -395,19 +393,19 @@ if ($resHistorialCajas) {
                         <div class="text-zinc-500"><b>Cierre:</b> <?= !empty($hCaja['fecha_cierre']) ? date('d/m/Y h:i A', strtotime($hCaja['fecha_cierre'])) : ($estaAbierta ? '<span class="text-emerald-700 font-semibold">En curso</span>' : '—') ?></div>
                       </td>
                       <td class="py-3 px-3 text-right font-semibold whitespace-nowrap">
-                        <div class="font-bold text-noir text-xs">$<?= number_format((float)$hCaja['monto_inicial'], 2) ?></div>
+                        <div class="font-bold text-noir text-xs">C$ <?= number_format($apertNIO, 2) ?></div>
                         <div class="text-[10px] text-zinc-500 font-mono">
-                          <span class="text-blue-700 font-semibold">C$ <?= number_format($apertNIO, 2) ?></span> &bull; <span class="text-emerald-700 font-semibold">$<?= number_format($apertUSD, 2) ?></span>
+                          <span class="text-emerald-700 font-semibold">≈ $<?= number_format($apertUSD, 2) ?> USD</span>
                         </div>
                       </td>
-                      <td class="py-3 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">+$<?= number_format((float)($hCaja['total_ventas_efectivo'] ?? 0), 2) ?></td>
+                      <td class="py-3 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">+C$ <?= number_format((float)($hCaja['total_ventas_efectivo'] ?? 0), 2) ?></td>
                       <td class="py-3 px-3 text-right font-bold whitespace-nowrap">
                         <?php if ($estaAbierta): ?>
                           <span class="text-zinc-400 italic font-normal text-[11px]">En turno</span>
                         <?php else: ?>
-                          <div class="font-bold text-noir text-xs">$<?= number_format((float)$hCaja['monto_final'], 2) ?></div>
+                          <div class="font-bold text-noir text-xs">C$ <?= number_format($cierreNIO, 2) ?></div>
                           <div class="text-[10px] text-zinc-500 font-mono">
-                            <span class="text-blue-700 font-semibold">C$ <?= number_format($cierreNIO, 2) ?></span> &bull; <span class="text-emerald-700 font-semibold">$<?= number_format($cierreUSD, 2) ?></span>
+                            <span class="text-emerald-700 font-semibold">≈ $<?= number_format($cierreUSD, 2) ?> USD</span>
                           </div>
                         <?php endif; ?>
                       </td>
@@ -415,14 +413,14 @@ if ($resHistorialCajas) {
                         <?php if ($estaAbierta): ?>
                           <span class="text-zinc-400 italic font-normal text-[10px]">Pendiente de cierre</span>
                         <?php elseif (abs($dif) < 0.01): ?>
-                          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold block">$0.00 (Cuadrada)</span>
-                          <span class="text-[9px] text-emerald-600 block">≈ C$ 0.00 NIO</span>
+                          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold block">C$ 0.00 (Cuadrada)</span>
+                          <span class="text-[9px] text-emerald-600 block">≈ $0.00 USD</span>
                         <?php elseif ($dif > 0): ?>
-                          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold block">+$<?= number_format($dif, 2) ?> (Sobrante)</span>
-                          <span class="text-[9px] text-blue-600 font-semibold block">+C$ <?= number_format($difNIO, 2) ?></span>
+                          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold block">+C$ <?= number_format($dif, 2) ?> (Sobrante)</span>
+                          <span class="text-[9px] text-blue-600 font-semibold block">≈ +$<?= number_format($difUSD, 2) ?> USD</span>
                         <?php else: ?>
-                          <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold block">-$<?= number_format(abs($dif), 2) ?> (Faltante)</span>
-                          <span class="text-[10px] text-red-600 font-extrabold block">Faltó: C$ <?= number_format($difNIO, 2) ?></span>
+                          <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold block">-C$ <?= number_format(abs($dif), 2) ?> (Faltante)</span>
+                          <span class="text-[10px] text-red-600 font-extrabold block">≈ -$<?= number_format($difUSD, 2) ?> USD</span>
                           <?php if (!empty($hCaja['notas_cierre'])): ?>
                             <span class="text-[9px] text-red-800/80 font-normal italic block max-w-[130px] truncate ml-auto" title="<?= htmlspecialchars($hCaja['notas_cierre']) ?>">
                               <?= htmlspecialchars($hCaja['notas_cierre']) ?>
@@ -516,10 +514,10 @@ if ($resHistorialCajas) {
                     <th class="py-2.5 px-3">Estado</th>
                     <th class="py-2.5 px-3">Responsable</th>
                     <th class="py-2.5 px-3">Apertura / Cierre</th>
-                    <th class="py-2.5 px-3 text-right">Saldo Inicial (C$ / $)</th>
-                    <th class="py-2.5 px-3 text-right">Ventas</th>
-                    <th class="py-2.5 px-3 text-right">Total Contado (C$ / $)</th>
-                    <th class="py-2.5 px-3 text-right">Diferencia</th>
+                    <th class="py-2.5 px-3 text-right">Saldo Inicial (C$)</th>
+                    <th class="py-2.5 px-3 text-right">Ventas (C$)</th>
+                    <th class="py-2.5 px-3 text-right">Total Contado (C$)</th>
+                    <th class="py-2.5 px-3 text-right">Diferencia (C$)</th>
                     <th class="py-2.5 px-3 text-center">Detalle</th>
                   </tr>
                 </thead>
@@ -532,11 +530,11 @@ if ($resHistorialCajas) {
                         $desgloseA = !empty($hCaja['desglose_apertura_json']) ? json_decode($hCaja['desglose_apertura_json'], true) : [];
                         $desgloseC = !empty($hCaja['desglose_cierre_json']) ? json_decode($hCaja['desglose_cierre_json'], true) : [];
                         
-                        $apertNIO = floatval($desgloseA['subtotal_nio'] ?? 0);
-                        $apertUSD = floatval($desgloseA['subtotal_usd'] ?? $hCaja['monto_inicial']);
-                        $cierreNIO = floatval($desgloseC['subtotal_nio'] ?? 0);
-                        $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? ($hCaja['monto_final'] ?? 0));
-                        $difNIO = round(abs($dif) * 36.65, 2);
+                        $apertNIO = floatval($desgloseA['subtotal_nio'] ?? $hCaja['monto_inicial']);
+                        $apertUSD = floatval($desgloseA['subtotal_usd'] ?? round($apertNIO / 36.65, 2));
+                        $cierreNIO = floatval($desgloseC['subtotal_nio'] ?? ($hCaja['monto_final'] ?? 0));
+                        $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? round($cierreNIO / 36.65, 2));
+                        $difUSD = round(abs($dif) / 36.65, 2);
                       ?>
                       <tr class="hover:bg-white/60 transition-colors <?= $estaAbierta ? 'bg-emerald-50/40 font-medium' : '' ?>">
                         <td class="py-3 px-3 font-bold text-rose-700 whitespace-nowrap">#<?= intval($hCaja['id']) ?></td>
@@ -563,19 +561,19 @@ if ($resHistorialCajas) {
                           <div class="text-zinc-500"><b>Cierre:</b> <?= !empty($hCaja['fecha_cierre']) ? date('d/m/Y h:i A', strtotime($hCaja['fecha_cierre'])) : ($estaAbierta ? '<span class="text-emerald-700 font-semibold">En curso</span>' : '—') ?></div>
                         </td>
                         <td class="py-3 px-3 text-right font-semibold whitespace-nowrap">
-                          <div class="font-bold text-noir text-xs">$<?= number_format((float)$hCaja['monto_inicial'], 2) ?></div>
+                          <div class="font-bold text-noir text-xs">C$ <?= number_format($apertNIO, 2) ?></div>
                           <div class="text-[10px] text-zinc-500 font-mono">
-                            <span class="text-blue-700 font-semibold">C$ <?= number_format($apertNIO, 2) ?></span> &bull; <span class="text-emerald-700 font-semibold">$<?= number_format($apertUSD, 2) ?></span>
+                            <span class="text-emerald-700 font-semibold">≈ $<?= number_format($apertUSD, 2) ?> USD</span>
                           </div>
                         </td>
-                        <td class="py-3 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">+$<?= number_format((float)($hCaja['total_ventas_efectivo'] ?? 0), 2) ?></td>
+                        <td class="py-3 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">+C$ <?= number_format((float)($hCaja['total_ventas_efectivo'] ?? 0), 2) ?></td>
                         <td class="py-3 px-3 text-right font-bold whitespace-nowrap">
                           <?php if ($estaAbierta): ?>
                             <span class="text-zinc-400 italic font-normal text-[11px]">En turno</span>
                           <?php else: ?>
-                            <div class="font-bold text-noir text-xs">$<?= number_format((float)$hCaja['monto_final'], 2) ?></div>
+                            <div class="font-bold text-noir text-xs">C$ <?= number_format($cierreNIO, 2) ?></div>
                             <div class="text-[10px] text-zinc-500 font-mono">
-                              <span class="text-blue-700 font-semibold">C$ <?= number_format($cierreNIO, 2) ?></span> &bull; <span class="text-emerald-700 font-semibold">$<?= number_format($cierreUSD, 2) ?></span>
+                              <span class="text-emerald-700 font-semibold">≈ $<?= number_format($cierreUSD, 2) ?> USD</span>
                             </div>
                           <?php endif; ?>
                         </td>
@@ -583,14 +581,14 @@ if ($resHistorialCajas) {
                           <?php if ($estaAbierta): ?>
                             <span class="text-zinc-400 italic font-normal text-[10px]">Pendiente de cierre</span>
                           <?php elseif (abs($dif) < 0.01): ?>
-                            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold block">$0.00 (Cuadrada)</span>
-                            <span class="text-[9px] text-emerald-600 block">≈ C$ 0.00 NIO</span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold block">C$ 0.00 (Cuadrada)</span>
+                            <span class="text-[9px] text-emerald-600 block">≈ $0.00 USD</span>
                           <?php elseif ($dif > 0): ?>
-                            <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold block">+$<?= number_format($dif, 2) ?> (Sobrante)</span>
-                            <span class="text-[9px] text-blue-600 font-semibold block">+C$ <?= number_format($difNIO, 2) ?></span>
+                            <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold block">+C$ <?= number_format($dif, 2) ?> (Sobrante)</span>
+                            <span class="text-[9px] text-blue-600 font-semibold block">≈ +$<?= number_format($difUSD, 2) ?> USD</span>
                           <?php else: ?>
-                            <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold block">-$<?= number_format(abs($dif), 2) ?> (Faltante)</span>
-                            <span class="text-[10px] text-red-600 font-extrabold block">Faltó: C$ <?= number_format($difNIO, 2) ?></span>
+                            <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold block">-C$ <?= number_format(abs($dif), 2) ?> (Faltante)</span>
+                            <span class="text-[10px] text-red-600 font-extrabold block">≈ -$<?= number_format($difUSD, 2) ?> USD</span>
                             <?php if (!empty($hCaja['notas_cierre'])): ?>
                               <span class="text-[9px] text-red-800/80 font-normal italic block max-w-[130px] truncate ml-auto" title="<?= htmlspecialchars($hCaja['notas_cierre']) ?>">
                                 <?= htmlspecialchars($hCaja['notas_cierre']) ?>
@@ -624,18 +622,18 @@ if ($resHistorialCajas) {
 </main>
 
 <!-- ========================================================
-     MODAL 1: APERTURA DE CAJA (BILLETES, MONEDAS Y CENTAVOS NIO + USD)
+     MODAL 1: APERTURA DE CAJA (DIRECTO EN C$ Y $)
 ======================================================== -->
 <div id="modal-apertura-caja" class="hidden z-50 fixed inset-0 bg-noir/60 backdrop-blur-sm justify-center items-center p-3 sm:p-4">
-  <div class="bg-white border border-rose-200 rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto animate-fade-in">
+  <div class="bg-white border border-rose-200 rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto animate-fade-in">
     <div class="flex justify-between items-center border-b border-rose-100 pb-3 mb-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
           <i class="ph-duotone ph-cash-register"></i>
         </div>
         <div>
-          <h3 class="font-serif font-bold text-lg text-noir">Apertura de Caja — Conteo de Efectivo</h3>
-          <p class="text-xs text-rose-700">Ingresa la cantidad física de billetes, monedas y centavos en Córdobas y Dólares</p>
+          <h3 class="font-serif font-bold text-lg text-noir">Apertura de Caja</h3>
+          <p class="text-xs text-rose-700">Ingresa el efectivo inicial disponible en gaveta</p>
         </div>
       </div>
       <button type="button" onclick="cerrarModalAperturaCaja()" class="w-8 h-8 rounded-full hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer">
@@ -644,111 +642,64 @@ if ($resHistorialCajas) {
     </div>
 
     <form id="form-abrir-caja" class="space-y-4">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-
-        <!-- CÓRDOBAS (NIO C$): BILLETES, MONEDAS Y CENTAVOS -->
-        <div class="lg:col-span-6 bg-rose-50/50 p-4 rounded-2xl border border-rose-200 space-y-3">
-          <div class="flex justify-between items-center border-b border-rose-200 pb-2">
-            <span class="text-xs font-extrabold text-noir flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> Córdobas (NIO C$)
-            </span>
-            <span id="apertura_subtotal_nio" class="text-sm font-black text-blue-700">C$ 0.00</span>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Input Córdobas (C$ NIO) -->
+        <div class="bg-blue-50/40 p-3.5 rounded-2xl border border-blue-200/80">
+          <label class="block text-xs font-extrabold text-blue-900 mb-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> Efectivo en Córdobas (C$)
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-600 font-mono">C$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              id="apertura_input_nio"
+              oninput="calcularAperturaBilletes()"
+              class="w-full pl-9 pr-3 py-2.5 bg-white border border-blue-200 rounded-xl text-base font-black text-noir outline-none focus:ring-2 focus:ring-blue-400 font-mono"
+              placeholder="0.00"
+            />
           </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Billetes (C$)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <?php foreach ([1000, 500, 200, 100, 50, 20, 10] as $denNIO): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-12 font-bold text-[10px] text-rose-900">C$ <?= $denNIO ?>:</span>
-                  <input type="number" min="0" data-denominacion="<?= $denNIO ?>" data-moneda="NIO" oninput="calcularAperturaBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Monedas y Centavos (C$ / ¢)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <?php
-              $monedasNIO = [
-                  ['val' => '5',    'lbl' => 'C$ 5'],
-                  ['val' => '1',    'lbl' => 'C$ 1'],
-                  ['val' => '0.50', 'lbl' => '50¢'],
-                  ['val' => '0.25', 'lbl' => '25¢'],
-                  ['val' => '0.10', 'lbl' => '10¢'],
-                  ['val' => '0.05', 'lbl' => '5¢'],
-              ];
-              foreach ($monedasNIO as $mNio): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-12 font-bold text-[10px] text-rose-900"><?= $mNio['lbl'] ?>:</span>
-                  <input type="number" min="0" data-denominacion="<?= $mNio['val'] ?>" data-moneda="NIO" oninput="calcularAperturaBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
+          <span class="block mt-1 text-[10px] text-blue-700 font-medium">Billetes y monedas en C$</span>
         </div>
 
-        <!-- DÓLARES (USD $): BILLETES, MONEDAS Y CENTAVOS -->
-        <div class="lg:col-span-6 bg-rose-50/50 p-4 rounded-2xl border border-rose-200 space-y-3">
-          <div class="flex justify-between items-center border-b border-rose-200 pb-2">
-            <span class="text-xs font-extrabold text-noir flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Dólares (USD $)
-            </span>
-            <span id="apertura_subtotal_usd" class="text-sm font-black text-emerald-700">$ 0.00</span>
+        <!-- Input Dólares ($ USD) -->
+        <div class="bg-emerald-50/40 p-3.5 rounded-2xl border border-emerald-200/80">
+          <label class="block text-xs font-extrabold text-emerald-900 mb-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Efectivo en Dólares ($)
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600 font-mono">$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              id="apertura_input_usd"
+              oninput="calcularAperturaBilletes()"
+              class="w-full pl-8 pr-3 py-2.5 bg-white border border-emerald-200 rounded-xl text-base font-black text-noir outline-none focus:ring-2 focus:ring-emerald-400 font-mono"
+              placeholder="0.00"
+            />
           </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Billetes ($)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <?php foreach ([100, 50, 20, 10, 5, 2, 1] as $denUSD): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-10 font-bold text-[10px] text-rose-900">$ <?= $denUSD ?>:</span>
-                  <input type="number" min="0" data-denominacion="<?= $denUSD ?>" data-moneda="USD" oninput="calcularAperturaBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Monedas y Centavos ($ / ¢)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <?php
-              $monedasUSD = [
-                  ['val' => '1.00', 'lbl' => '$1 Mon.'],
-                  ['val' => '0.50', 'lbl' => '50¢'],
-                  ['val' => '0.25', 'lbl' => '25¢'],
-                  ['val' => '0.10', 'lbl' => '10¢'],
-                  ['val' => '0.05', 'lbl' => '5¢'],
-                  ['val' => '0.01', 'lbl' => '1¢'],
-              ];
-              foreach ($monedasUSD as $mUsd): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-12 font-bold text-[10px] text-rose-900"><?= $mUsd['lbl'] ?>:</span>
-                  <input type="number" min="0" data-denominacion="<?= $mUsd['val'] ?>" data-moneda="USD" oninput="calcularAperturaBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
+          <span class="block mt-1 text-[10px] text-emerald-700 font-medium">Billetes en USD</span>
         </div>
-
       </div>
 
-      <!-- Resumen Consolidado de Apertura -->
-      <div class="bg-gradient-to-r from-rose-50 via-pink-50 to-rose-50 border border-rose-200 p-4 rounded-2xl flex justify-between items-center">
+      <!-- Resumen Consolidado de Apertura (Arriba de Observación) -->
+      <div class="bg-gradient-to-r from-rose-50 via-pink-50 to-rose-50 border border-rose-200 p-4 rounded-2xl flex justify-between items-center shadow-2xs">
         <div>
           <span class="text-[10px] font-bold text-rose-800 uppercase tracking-wider block">Saldo Inicial Consolidado en Gaveta</span>
-          <span class="text-xs font-semibold text-rose-700" id="apertura_txt_desglose_resumen">C$ 0.00 + $ 0.00</span>
+          <span class="text-xs font-semibold text-rose-700 font-mono" id="apertura_txt_desglose_resumen">C$ 0.00 + $ 0.00 (T.C. 36.65)</span>
         </div>
         <div class="text-right">
-          <span id="apertura_total_general_usd" class="text-2xl font-serif font-black text-rose-600">$ 0.00</span>
-          <span id="apertura_total_general_nio" class="text-[11px] font-semibold text-rose-500 block">≈ C$ 0.00 NIO</span>
+          <span id="apertura_total_general_nio" class="text-2xl font-serif font-black text-rose-600 block">C$ 0.00</span>
+          <span id="apertura_total_general_usd" class="text-[11px] font-semibold text-rose-500 font-mono block">≈ $ 0.00 USD</span>
         </div>
       </div>
 
+      <!-- Observaciones / Notas de Apertura -->
       <div>
-        <label class="block text-xs font-bold text-rose-900 mb-1">Concepto / Notas de Apertura <span class="text-rose-400 font-normal">(Opcional)</span></label>
-        <input type="text" id="apertura_notas" placeholder="Ej: Fondo fijo asignado para cambio..." class="w-full p-2.5 bg-rose-50/40 border border-rose-200 rounded-xl text-xs text-noir outline-none focus:border-rose-500">
+        <label class="block text-xs font-bold text-rose-900 mb-1">Concepto / Observación <span class="text-rose-400 font-normal">(Opcional)</span></label>
+        <input type="text" id="apertura_notas" placeholder="Ej: Fondo inicial para cambio en turno..." class="w-full p-2.5 bg-rose-50/40 border border-rose-200 rounded-xl text-xs text-noir outline-none focus:border-rose-500">
       </div>
 
       <div class="pt-2 flex justify-end gap-2.5">
@@ -783,23 +734,23 @@ if ($resHistorialCajas) {
       <input type="hidden" id="mov_caja_id" value="<?= $cajaIdActual ?>">
       <input type="hidden" id="mov_caja_tipo" value="INGRESO">
 
-      <!-- Selección de Moneda ($ USD o C$ NIO) -->
+      <!-- Selección de Moneda (C$ NIO o $ USD) - CÓRDOBAS POR DEFECTO -->
       <div>
         <label class="block text-[11px] font-bold text-rose-900 uppercase tracking-wider mb-1.5">Moneda del Movimiento:</label>
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" id="btn-mov-moneda-usd" onclick="seleccionarMonedaMovimientoCaja('USD')" class="py-2 px-3 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
-            <span>Dólares ($ USD)</span>
-          </button>
-          <button type="button" id="btn-mov-moneda-nio" onclick="seleccionarMonedaMovimientoCaja('NIO')" class="py-2 px-3 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+          <button type="button" id="btn-mov-moneda-nio" onclick="seleccionarMonedaMovimientoCaja('NIO')" class="py-2 px-3 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
             <span>Córdobas (C$ NIO)</span>
+          </button>
+          <button type="button" id="btn-mov-moneda-usd" onclick="seleccionarMonedaMovimientoCaja('USD')" class="py-2 px-3 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+            <span>Dólares ($ USD)</span>
           </button>
         </div>
       </div>
 
       <div>
-        <label id="lbl-mov-caja-monto" class="block text-xs font-bold text-rose-900 mb-1">Monto en Dólares ($ USD):</label>
+        <label id="lbl-mov-caja-monto" class="block text-xs font-bold text-rose-900 mb-1">Monto en Córdobas (C$ NIO):</label>
         <input type="number" step="0.01" min="0.01" id="mov_caja_monto" oninput="actualizarEquivalenteMovimientoCaja()" required placeholder="0.00" class="w-full p-3 bg-rose-50/50 border border-rose-200 rounded-xl text-base font-extrabold text-noir outline-none focus:ring-2 focus:ring-rose-400">
-        <span id="txt-mov-caja-equivalente" class="block mt-1 text-[11px] font-bold text-rose-700 hidden">Equivalente en gaveta: $0.00 USD</span>
+        <span id="txt-mov-caja-equivalente" class="block mt-1 text-[11px] font-bold text-rose-700 hidden">Equivalente en dólares: $0.00 USD</span>
       </div>
 
       <div>
@@ -820,10 +771,10 @@ if ($resHistorialCajas) {
 </div>
 
 <!-- ========================================================
-     MODAL 3: CIERRE Y ARQUEO DE CAJA (BILLETES, MONEDAS Y CENTAVOS NIO + USD)
+     MODAL 3: CIERRE Y ARQUEO DE CAJA (DIRECTO EN C$ Y $)
 ======================================================== -->
 <div id="modal-cierre-caja" class="hidden z-50 fixed inset-0 bg-noir/60 backdrop-blur-sm justify-center items-center p-3 sm:p-4">
-  <div class="bg-white border border-rose-200 rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto animate-fade-in">
+  <div class="bg-white border border-rose-200 rounded-3xl p-5 sm:p-6 shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto animate-fade-in">
     <div class="flex justify-between items-center border-b border-rose-100 pb-3 mb-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
@@ -831,7 +782,7 @@ if ($resHistorialCajas) {
         </div>
         <div>
           <h3 class="font-serif font-bold text-lg text-noir">Arqueo y Cierre de Turno</h3>
-          <p class="text-xs text-rose-700">Cuenta los billetes, monedas y centavos físicos en gaveta para cuadrar la caja</p>
+          <p class="text-xs text-rose-700">Ingresa el efectivo contado en gaveta para cuadrar el turno</p>
         </div>
       </div>
       <button type="button" onclick="cerrarModalCierreCaja()" class="w-8 h-8 rounded-full hover:bg-rose-100 text-rose-700 flex items-center justify-center cursor-pointer">
@@ -847,120 +798,91 @@ if ($resHistorialCajas) {
     <form id="form-cerrar-caja" class="hidden space-y-4">
       <input type="hidden" id="cierre_caja_id" value="<?= $cajaIdActual ?>" />
 
-      <!-- Tarjeta Resumen Sistema -->
+      <!-- Tarjeta Resumen Sistema (Ventas, Entradas, Salidas y Totales) -->
       <div class="bg-rose-50/60 p-4 rounded-2xl border border-rose-200 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
         <div>
           <span class="text-rose-800 text-[10px] uppercase font-bold block">Saldo Inicial:</span>
-          <b id="cierre_txt_base" class="text-noir text-sm font-extrabold">$ 0.00</b>
+          <b id="cierre_txt_base" class="text-noir text-sm font-extrabold font-mono">C$ 0.00</b>
         </div>
         <div>
           <span class="text-emerald-800 text-[10px] uppercase font-bold block">Ingresos Ventas:</span>
-          <b id="cierre_txt_efectivo" class="text-emerald-700 text-sm font-extrabold">+$ 0.00</b>
+          <b id="cierre_txt_efectivo" class="text-emerald-700 text-sm font-extrabold font-mono">+C$ 0.00</b>
         </div>
         <div>
           <span class="text-teal-800 text-[10px] uppercase font-bold block">Entradas Extra:</span>
-          <b id="cierre_txt_entradas" class="text-teal-700 text-sm font-extrabold">+$ 0.00</b>
+          <b id="cierre_txt_entradas" class="text-teal-700 text-sm font-extrabold font-mono">+C$ 0.00</b>
         </div>
         <div>
           <span class="text-rose-800 text-[10px] uppercase font-bold block">Salidas / Gastos:</span>
-          <b id="cierre_txt_egresos" class="text-rose-700 text-sm font-extrabold">-$ 0.00</b>
+          <b id="cierre_txt_egresos" class="text-rose-700 text-sm font-extrabold font-mono">-C$ 0.00</b>
         </div>
-        <div class="col-span-2 sm:col-span-1">
+        <div class="col-span-2 sm:col-span-1 bg-white/80 p-2 rounded-xl border border-rose-200">
           <span class="text-rose-600 text-[10px] uppercase font-bold block">Total Esperado:</span>
-          <b id="cierre_txt_esperado" class="text-base font-serif font-black text-rose-600">$ <?= number_format($totalEfectivoGaveta, 2) ?></b>
-          <span id="cierre_txt_esperado_nio" class="text-[11px] font-bold text-rose-600/90 block">≈ C$ <?= number_format($totalEfectivoGavetaNIO, 2) ?> NIO</span>
+          <b id="cierre_txt_esperado" class="text-base font-serif font-black text-rose-600 font-mono block">C$ <?= number_format($totalEfectivoGavetaNIO, 2) ?></b>
+          <span id="cierre_txt_esperado_usd" class="text-[10px] font-bold text-rose-600/90 font-mono block">≈ $ <?= number_format($totalEfectivoGavetaUSD, 2) ?> USD</span>
         </div>
       </div>
 
-      <!-- Panel Conteo de Billetes, Monedas y Centavos para Cierre -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-
-        <!-- CÓRDOBAS CONTADOS (NIO C$) -->
-        <div class="lg:col-span-6 bg-rose-50/50 p-4 rounded-2xl border border-rose-200 space-y-3">
-          <div class="flex justify-between items-center border-b border-rose-200 pb-2">
-            <span class="text-xs font-extrabold text-noir flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> Córdobas Contados (NIO C$)
-            </span>
-            <span id="cierre_subtotal_nio" class="text-sm font-black text-blue-700">C$ 0.00</span>
+      <!-- Inputs Directos de Conteo en Gaveta (Córdobas y Dólares) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <!-- Córdobas Contados (NIO C$) -->
+        <div class="bg-blue-50/40 p-3.5 rounded-2xl border border-blue-200/80">
+          <label class="block text-xs font-extrabold text-blue-900 mb-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span> Efectivo en Córdobas (C$) en Gaveta
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-600 font-mono">C$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              id="cierre_input_nio"
+              oninput="calcularCierreBilletes()"
+              class="w-full pl-9 pr-3 py-2.5 bg-white border border-blue-200 rounded-xl text-base font-black text-noir outline-none focus:ring-2 focus:ring-blue-400 font-mono"
+              placeholder="0.00"
+            />
           </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Billetes (C$)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <?php foreach ([1000, 500, 200, 100, 50, 20, 10] as $denNIO): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-12 font-bold text-[10px] text-rose-900">C$ <?= $denNIO ?>:</span>
-                  <input type="number" min="0" data-cierre-denominacion="<?= $denNIO ?>" data-cierre-moneda="NIO" oninput="calcularCierreBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Monedas y Centavos (C$ / ¢)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <?php foreach ($monedasNIO as $mNio): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-12 font-bold text-[10px] text-rose-900"><?= $mNio['lbl'] ?>:</span>
-                  <input type="number" min="0" data-cierre-denominacion="<?= $mNio['val'] ?>" data-cierre-moneda="NIO" oninput="calcularCierreBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
+          <span class="block mt-1 text-[10px] text-blue-700 font-medium">Total billetes y monedas contados en C$</span>
         </div>
 
-        <!-- DÓLARES CONTADOS (USD $) -->
-        <div class="lg:col-span-6 bg-rose-50/50 p-4 rounded-2xl border border-rose-200 space-y-3">
-          <div class="flex justify-between items-center border-b border-rose-200 pb-2">
-            <span class="text-xs font-extrabold text-noir flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Dólares Contados (USD $)
-            </span>
-            <span id="cierre_subtotal_usd" class="text-sm font-black text-emerald-700">$ 0.00</span>
+        <!-- Dólares Contados (USD $) -->
+        <div class="bg-emerald-50/40 p-3.5 rounded-2xl border border-emerald-200/80">
+          <label class="block text-xs font-extrabold text-emerald-900 mb-1.5 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Efectivo en Dólares ($) en Gaveta
+          </label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600 font-mono">$</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              id="cierre_input_usd"
+              oninput="calcularCierreBilletes()"
+              class="w-full pl-8 pr-3 py-2.5 bg-white border border-emerald-200 rounded-xl text-base font-black text-noir outline-none focus:ring-2 focus:ring-emerald-400 font-mono"
+              placeholder="0.00"
+            />
           </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Billetes ($)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <?php foreach ([100, 50, 20, 10, 5, 2, 1] as $denUSD): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-10 font-bold text-[10px] text-rose-900">$ <?= $denUSD ?>:</span>
-                  <input type="number" min="0" data-cierre-denominacion="<?= $denUSD ?>" data-cierre-moneda="USD" oninput="calcularCierreBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
-
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-rose-700 block mb-1.5">Monedas y Centavos ($ / ¢)</span>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              <?php foreach ($monedasUSD as $mUsd): ?>
-                <div class="flex items-center gap-1 bg-white p-1.5 rounded-xl border border-rose-200">
-                  <span class="w-12 font-bold text-[10px] text-rose-900"><?= $mUsd['lbl'] ?>:</span>
-                  <input type="number" min="0" data-cierre-denominacion="<?= $mUsd['val'] ?>" data-cierre-moneda="USD" oninput="calcularCierreBilletes()" class="w-full text-center font-bold bg-rose-50/60 rounded-lg py-1 text-xs text-noir outline-none focus:ring-1 focus:ring-rose-500" placeholder="0">
-                </div>
-              <?php endforeach; ?>
-            </div>
-          </div>
+          <span class="block mt-1 text-[10px] text-emerald-700 font-medium">Total billetes contados en USD</span>
         </div>
-
       </div>
 
       <!-- Cuadre y Diferencia -->
-      <div class="flex justify-between items-center p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs">
+      <div class="flex justify-between items-center p-4 rounded-2xl bg-gradient-to-r from-rose-50 via-pink-50 to-rose-50 border border-rose-200 text-xs shadow-2xs">
         <div>
-          <span class="font-bold text-rose-900 uppercase tracking-wider text-[10px] block">Total Físico Contado:</span>
-          <b id="cierre_txt_total_real" class="text-lg font-serif font-black text-noir">$ 0.00</b>
-          <span id="cierre_txt_total_real_nio" class="text-[10px] text-zinc-500 font-bold block">≈ C$ 0.00 NIO</span>
+          <span class="font-bold text-rose-900 uppercase tracking-wider text-[10px] block">Total Físico Contado en Gaveta:</span>
+          <b id="cierre_txt_total_real" class="text-xl font-serif font-black text-noir font-mono">C$ 0.00</b>
+          <span id="cierre_txt_total_real_usd" class="text-[11px] text-zinc-600 font-bold font-mono block">≈ $ 0.00 USD</span>
         </div>
         <div class="text-right">
           <span class="font-bold text-rose-900 uppercase tracking-wider text-[10px] block">Diferencia de Arqueo:</span>
-          <b id="cierre_txt_diferencia" class="text-base font-black text-red-600">-$ <?= number_format($totalEfectivoGaveta, 2) ?> (Faltante)</b>
-          <span id="cierre_txt_diferencia_nio" class="text-[11px] font-bold text-red-500 block">≈ - C$ <?= number_format($totalEfectivoGavetaNIO, 2) ?> NIO (Faltante)</span>
+          <b id="cierre_txt_diferencia" class="text-base font-black text-emerald-700 font-mono">C$ 0.00 (Cuadrada)</b>
+          <span id="cierre_txt_diferencia_usd" class="text-[11px] font-bold text-emerald-600 font-mono block">≈ $ 0.00 USD</span>
         </div>
       </div>
 
+      <!-- Observaciones de Cierre -->
       <div>
-        <label class="block text-xs font-bold text-rose-900 mb-1">Observaciones de Cierre <span class="text-rose-400 font-normal">(Opcional)</span></label>
+        <label class="block text-xs font-bold text-rose-900 mb-1">Observaciones / Justificación de Cierre <span class="text-rose-400 font-normal">(Opcional)</span></label>
         <input type="text" id="cierre_notas" placeholder="Observaciones del arqueo o justificación de diferencia..." class="w-full p-2.5 bg-rose-50/40 border border-rose-200 rounded-xl text-xs text-noir outline-none focus:border-rose-500">
       </div>
 
@@ -1036,8 +958,8 @@ if ($resHistorialCajas) {
               <div class="bg-white/80 p-2.5 rounded-xl border border-rose-200/60 mb-3 flex justify-between items-center text-xs">
                 <span class="font-bold text-rose-900">Total Inicial Consolidado:</span>
                 <div class="text-right">
-                  <b class="text-sm font-black text-rose-950" id="det_apertura_total_usd">$0.00</b>
-                  <span class="block text-[10px] text-zinc-500 font-semibold" id="det_apertura_total_nio">≈ C$ 0.00 NIO</span>
+                  <b class="text-sm font-black text-rose-950 font-mono" id="det_apertura_total_nio">C$ 0.00</b>
+                  <span class="block text-[10px] text-zinc-500 font-semibold font-mono" id="det_apertura_total_usd">≈ $ 0.00 USD</span>
                 </div>
               </div>
 
@@ -1081,8 +1003,8 @@ if ($resHistorialCajas) {
               <div class="bg-white/80 p-2.5 rounded-xl border border-rose-200/60 mb-3 flex justify-between items-center text-xs">
                 <span class="font-bold text-rose-900">Total Físico en Gaveta:</span>
                 <div class="text-right">
-                  <b class="text-sm font-black text-rose-950" id="det_cierre_total_usd">$0.00</b>
-                  <span class="block text-[10px] text-zinc-500 font-semibold" id="det_cierre_total_nio">≈ C$ 0.00 NIO</span>
+                  <b class="text-sm font-black text-rose-950 font-mono" id="det_cierre_total_nio">C$ 0.00</b>
+                  <span class="block text-[10px] text-zinc-500 font-semibold font-mono" id="det_cierre_total_usd">≈ $ 0.00 USD</span>
                 </div>
               </div>
 
@@ -1111,20 +1033,20 @@ if ($resHistorialCajas) {
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
             <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
               <span class="text-[10px] font-bold text-emerald-800 block uppercase">Ventas Efectivo</span>
-              <b class="text-xs text-emerald-900 font-mono" id="det_ventas_efectivo">+$0.00</b>
+              <b class="text-xs text-emerald-900 font-mono" id="det_ventas_efectivo">+C$ 0.00</b>
             </div>
             <div class="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100">
               <span class="text-[10px] font-bold text-blue-800 block uppercase">Ventas Bancarias</span>
-              <b class="text-xs text-blue-900 font-mono" id="det_ventas_bancos">$0.00</b>
+              <b class="text-xs text-blue-900 font-mono" id="det_ventas_bancos">C$ 0.00</b>
               <span class="block text-[9px] text-blue-600" id="det_ventas_bancos_desc">Tarjeta / Transf.</span>
             </div>
             <div class="p-2.5 rounded-xl bg-purple-50/70 border border-purple-100">
               <span class="text-[10px] font-bold text-purple-800 block uppercase">Entradas Manuales</span>
-              <b class="text-xs text-purple-900 font-mono" id="det_entradas_manuales">+$0.00</b>
+              <b class="text-xs text-purple-900 font-mono" id="det_entradas_manuales">+C$ 0.00</b>
             </div>
             <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-100">
               <span class="text-[10px] font-bold text-amber-800 block uppercase">Retiros / Gastos</span>
-              <b class="text-xs text-amber-900 font-mono" id="det_egresos_manuales">-$0.00</b>
+              <b class="text-xs text-amber-900 font-mono" id="det_egresos_manuales">-C$ 0.00</b>
             </div>
           </div>
 
@@ -1132,13 +1054,13 @@ if ($resHistorialCajas) {
           <div class="p-3 rounded-xl bg-rose-50/80 border border-rose-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">Total Esperado en Efectivo:</span>
-              <b class="text-base font-black text-rose-950 font-serif" id="det_esperado_efectivo_usd">$0.00</b>
-              <span class="text-xs text-rose-700 font-bold block" id="det_esperado_efectivo_nio">≈ C$ 0.00 NIO</span>
+              <b class="text-base font-black text-rose-950 font-serif font-mono" id="det_esperado_efectivo_nio">C$ 0.00</b>
+              <span class="text-xs text-rose-700 font-bold font-mono block" id="det_esperado_efectivo_usd">≈ $ 0.00 USD</span>
             </div>
             <div class="sm:text-right">
               <span class="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">Resultado de Auditoría:</span>
-              <b class="text-base font-black font-serif" id="det_resultado_auditoria">$0.00</b>
-              <span class="text-xs font-bold block" id="det_resultado_auditoria_nio">≈ C$ 0.00 NIO</span>
+              <b class="text-base font-black font-serif font-mono" id="det_resultado_auditoria">C$ 0.00</b>
+              <span class="text-xs font-bold font-mono block" id="det_resultado_auditoria_usd">≈ $ 0.00 USD</span>
             </div>
           </div>
 

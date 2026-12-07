@@ -1029,6 +1029,38 @@ if ($producto) {
       document.getElementById('cantidadDetalle').textContent = cantidadSeleccionada;
     }
 
+    function generarTicketWhatsApp(items, totalCordobas, esDirecto = false) {
+      let msg = `*✨ SOLICITUD DE PEDIDO - GARAGON PARFUMS ✨*\n\n`;
+      msg += esDirecto 
+        ? `👋 *Hola, deseo adquirir este perfume:*\n\n`
+        : `👋 *Hola, deseo adquirir los siguientes productos:*\n\n`;
+
+      msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+      msg += `📦 *DETALLE DE LA COMPRA*\n`;
+      msg += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
+
+      items.forEach((item) => {
+        msg += `▫️ *${item.cantidad}x ${item.nombre}*\n`;
+        if (item.presentacion && item.presentacion !== 'Frasco Oficial' && item.presentacion !== 'Original' && item.presentacion !== 'Tamaño Estándar' && item.presentacion !== 'Estándar Principal') {
+          msg += `   • Variante: ${item.presentacion}\n`;
+        }
+        if (item.sku && item.sku !== 'S/N') {
+          msg += `   • SKU: ${item.sku}\n`;
+        }
+        if (item.promoInfo) {
+          msg += `   • ${item.promoInfo}\n`;
+        }
+        msg += `   • Subtotal: *C$ ${Number(item.subtotalCordobas).toFixed(2)}*\n\n`;
+      });
+
+      msg += `━━━━━━━━━━━━━━━━━━━━━\n`;
+      msg += `💰 *TOTAL A PAGAR: C$ ${Number(totalCordobas).toFixed(2)} NIO*\n`;
+      msg += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
+      msg += `Me confirman disponibilidad para coordinar la entrega inmediata? Muchas gracias!`;
+
+      return msg;
+    }
+
     // 3. COMPRA DIRECTA POR WHATSAPP (MENSAJE DIRECTO SIN ENLACES LARGOS)
     function comprarProductoPorWhatsAppDirecto() {
       if (!CURRENT_PRODUCT) return;
@@ -1047,23 +1079,29 @@ if ($producto) {
       }
 
       const pFinal = selectedVariant ? selectedVariant.precio_final : CURRENT_PRODUCT.precio_final;
-      const subtotal = pFinal * cantidadSeleccionada;
-      const subtotalCord = subtotal * TASA_CAMBIO;
+      const pRegular = selectedVariant ? selectedVariant.precio_regular : CURRENT_PRODUCT.precio_regular;
+      const tienePromo = pRegular > pFinal;
+      const subtotalCord = (pFinal * cantidadSeleccionada) * TASA_CAMBIO;
+      const origCord = (pRegular * cantidadSeleccionada) * TASA_CAMBIO;
 
       const presentacionTxt = selectedVariant ? selectedVariant.presentacion : 'Frasco Estándar Principal';
       const skuActivo = selectedVariant ? selectedVariant.sku : CURRENT_PRODUCT.sku;
 
-      let msg = `✨ *SOLICITUD DE COMPRA DIRECTA — GARAGON PARFUMS* ✨\n\n`;
-      msg += `👋 *Hola, deseo adquirir esta fragancia exclusiva:*\n\n`;
-      msg += `🏷️ *Perfume:* ${CURRENT_PRODUCT.nombre}\n`;
-      msg += `📏 *Presentación / Variante:* ${presentacionTxt}\n`;
-      msg += `🔢 *SKU:* ${skuActivo}\n`;
-      msg += `📦 *Cantidad:* ${cantidadSeleccionada} unidad(es)\n`;
-      msg += `💲 *Precio Unitario:* $${pFinal.toFixed(2)} USD\n`;
-      msg += `💰 *Subtotal:* $${subtotal.toFixed(2)} USD (C$ ${subtotalCord.toFixed(2)} NIO)\n\n`;
-      msg += `🚚 *Envío Delivery:* Gratis a puntos céntricos en Managua\n\n`;
-      msg += `_¿Me podrían confirmar disponibilidad para coordinar la entrega inmediata? Muchas gracias._`;
+      let promoInfo = '';
+      if (tienePromo) {
+        promoInfo = `Oferta Especial (~C$ ${origCord.toFixed(2)}~)`;
+      }
 
+      const item = {
+        nombre: CURRENT_PRODUCT.nombre,
+        presentacion: presentacionTxt,
+        sku: skuActivo || 'S/N',
+        cantidad: cantidadSeleccionada,
+        subtotalCordobas: subtotalCord,
+        promoInfo: promoInfo
+      };
+
+      const msg = generarTicketWhatsApp([item], subtotalCord, true);
       const waUrl = `https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(msg)}`;
       window.open(waUrl, '_blank');
     }
@@ -1298,31 +1336,23 @@ if ($producto) {
         return;
       }
 
-      let totalDinero = 0;
-      let lineas = [];
+      let totalCord = 0;
+      const items = [];
 
-      carrito.forEach((i, idx) => {
-        const sub = i.precio * i.cantidad;
-        totalDinero += sub;
-        lineas.push(
-          `*${idx + 1}. ${i.nombre}*\n` +
-          `   • Presentación: ${i.presentacion}\n` +
-          `   • SKU: ${i.sku}\n` +
-          `   • Cantidad: ${i.cantidad} frasco(s)\n` +
-          `   • Precio Unitario: $${i.precio.toFixed(2)} USD\n` +
-          `   • Subtotal: $${sub.toFixed(2)} USD`
-        );
+      carrito.forEach((i) => {
+        const subCord = (i.precio * i.cantidad) * TASA_CAMBIO;
+        totalCord += subCord;
+        items.push({
+          nombre: i.nombre,
+          presentacion: i.presentacion,
+          sku: i.sku || 'S/N',
+          cantidad: i.cantidad,
+          subtotalCordobas: subCord,
+          promoInfo: ''
+        });
       });
 
-      const totalCord = totalDinero * TASA_CAMBIO;
-
-      let msg = `✨ *NUEVO PEDIDO DE PERFUMES — GARAGON* ✨\n\n`;
-      msg += `👋 *Hola, deseo adquirir los siguientes perfumes de la tienda web:*\n\n`;
-      msg += `🛍️ *DETALLE DE FRAGANCIAS:*\n${lineas.join('\n\n')}\n\n`;
-      msg += `💰 *TOTAL A PAGAR: $${totalDinero.toFixed(2)} USD* (C$ ${totalCord.toFixed(2)} NIO)\n`;
-      msg += `🚚 *Envío Delivery:* Gratis a puntos céntricos en Managua\n\n`;
-      msg += `_Quedo a la espera de su respuesta para acordar los datos de entrega y el método de pago. ¡Muchas gracias!_`;
-
+      const msg = generarTicketWhatsApp(items, totalCord, false);
       const url = `https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(msg)}`;
       window.open(url, '_blank');
 

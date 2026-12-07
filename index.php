@@ -8,9 +8,15 @@ $seccion = isset($_GET['url']) ? $_GET['url'] : 'inicio';
 switch ($seccion) {
 
     case 'inicio':
-    case 'catalogo':
     case 'contacto':
         include 'views/public/home.php';
+        break;
+
+    case 'catalogo':
+    case 'categoria':
+    case 'damas':
+    case 'caballeros':
+        include 'views/public/catalogo.php';
         break;
 
     case 'producto':

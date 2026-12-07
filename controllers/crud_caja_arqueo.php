@@ -49,7 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
         // Auditoría
         $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('cajas', ?, 'APERTURA', NULL, ?, ?, NOW())");
-        $desc = "Apertura de Turno #$caja_id con Base $" . number_format($monto_inicial, 2);
+        $desc = "Apertura de Turno #$caja_id con Base C$ " . number_format($monto_inicial, 2);
         $stmtAud->bind_param("isi", $caja_id, $desc, $usuario_id);
         $stmtAud->execute();
         $stmtAud->close();
@@ -112,7 +112,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
         // Auditoría
         $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('cajas', ?, ?, NULL, ?, ?, NOW())");
         $campoAud = ($tipo === 'EGRESO') ? 'RETIRO CAJA' : 'ENTRADA CAJA';
-        $descAud = "$campoAud ($" . number_format($monto, 2) . "): $concepto";
+        $descAud = "$campoAud (C$ " . number_format($monto, 2) . "): $concepto";
         $stmtAud->bind_param("issi", $caja_id, $campoAud, $descAud, $usuario_id);
         $stmtAud->execute();
         $stmtAud->close();
@@ -177,15 +177,13 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
     $movs = $stmtMovs->get_result()->fetch_assoc();
     $stmtMovs->close();
 
-    $montoInicial     = round(floatval($caja['monto_inicial']), 2);
-    $ventasEfectivo   = round(floatval($totales['total_efectivo']), 2);
-    $totalEntradas    = round(floatval($movs['total_entradas'] ?? 0), 2);
-    $totalEgresos     = round(floatval($movs['total_egresos'] ?? 0), 2);
-    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $totalEntradas - $totalEgresos, 2);
+    $montoInicial     = round(floatval($caja['monto_inicial']), 2); // En Córdobas C$
+    $ventasEfectivo   = round(floatval($totales['total_efectivo']), 2); // En Córdobas C$
+    $totalEntradas    = round(floatval($movs['total_entradas'] ?? 0), 2); // En Córdobas C$
+    $totalEgresos     = round(floatval($movs['total_egresos'] ?? 0), 2); // En Córdobas C$
+    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $totalEntradas - $totalEgresos, 2); // En Córdobas C$
     $tasaCambio       = 36.65;
-    $rawEsperadoNIO   = $esperadoEfectivo * $tasaCambio;
-    // Redondeo comercial estricto hacia arriba al múltiplo de 0.05 (5 o 10 centavos) - Cero Pérdidas
-    $esperadoNIO      = ceil(round($rawEsperadoNIO * 20, 6)) / 20;
+    $esperadoUSD      = round($esperadoEfectivo / $tasaCambio, 2);
 
     echo json_encode([
         "status"              => "success",
@@ -197,7 +195,8 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         "total_transferencia" => round(floatval($totales['total_transferencia']), 2),
         "total_tarjeta"       => round(floatval($totales['total_tarjeta']), 2),
         "esperado_efectivo"   => $esperadoEfectivo,
-        "esperado_nio"        => $esperadoNIO,
+        "esperado_nio"        => $esperadoEfectivo,
+        "esperado_usd"        => $esperadoUSD,
         "tasa_cambio"         => $tasaCambio
     ]);
     exit;
@@ -279,19 +278,20 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
     }
     $stmtMovs->close();
 
-    $montoInicial     = round(floatval($caja['monto_inicial']), 2);
-    $ventasEfectivo   = round(floatval($totales['total_efectivo']), 2);
-    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $totalEntradas - $totalEgresos, 2);
-    $esperadoNIO      = ceil(round($esperadoEfectivo * $tasaCambio * 20, 6)) / 20;
+    $montoInicial     = round(floatval($caja['monto_inicial']), 2); // C$
+    $ventasEfectivo   = round(floatval($totales['total_efectivo']), 2); // C$
+    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $totalEntradas - $totalEgresos, 2); // C$
+    $esperadoUSD      = round($esperadoEfectivo / $tasaCambio, 2);
 
-    $montoFinal       = round(floatval($caja['monto_final'] ?? 0), 2);
-    $diferencia       = round(floatval($caja['diferencia'] ?? 0), 2);
-    $diferenciaNIO    = round(abs($diferencia) * $tasaCambio, 2);
+    $montoFinal       = round(floatval($caja['monto_final'] ?? 0), 2); // C$
+    $montoFinalUSD    = round($montoFinal / $tasaCambio, 2);
+    $diferencia       = round(floatval($caja['diferencia'] ?? 0), 2); // C$
+    $diferenciaUSD    = round($diferencia / $tasaCambio, 2);
 
-    $aperturaNIO = floatval($desgloseApertura['subtotal_nio'] ?? 0);
-    $aperturaUSD = floatval($desgloseApertura['subtotal_usd'] ?? $montoInicial);
-    $cierreNIO   = floatval($desgloseCierre['subtotal_nio'] ?? 0);
-    $cierreUSD   = floatval($desgloseCierre['subtotal_usd'] ?? $montoFinal);
+    $aperturaNIO = floatval($desgloseApertura['subtotal_nio'] ?? $montoInicial);
+    $aperturaUSD = floatval($desgloseApertura['subtotal_usd'] ?? round($montoInicial / $tasaCambio, 2));
+    $cierreNIO   = floatval($desgloseCierre['subtotal_nio'] ?? $montoFinal);
+    $cierreUSD   = floatval($desgloseCierre['subtotal_usd'] ?? $montoFinalUSD);
 
     echo json_encode([
         "status"              => "success",
@@ -305,10 +305,12 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
             "apertura_nio"         => $aperturaNIO,
             "apertura_usd"         => $aperturaUSD,
             "monto_final"          => $montoFinal,
+            "monto_final_usd"      => $montoFinalUSD,
             "cierre_nio"           => $cierreNIO,
             "cierre_usd"           => $cierreUSD,
             "diferencia"           => $diferencia,
-            "diferencia_nio"       => $diferenciaNIO,
+            "diferencia_nio"       => $diferencia,
+            "diferencia_usd"       => $diferenciaUSD,
             "notas_apertura"       => $caja['notas_apertura'] ?? '',
             "notas_cierre"         => $caja['notas_cierre'] ?? '',
             "ventas_efectivo"      => $ventasEfectivo,
@@ -317,7 +319,8 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
             "total_entradas"       => $totalEntradas,
             "total_egresos"        => $totalEgresos,
             "esperado_efectivo"    => $esperadoEfectivo,
-            "esperado_nio"         => $esperadoNIO,
+            "esperado_nio"         => $esperadoEfectivo,
+            "esperado_usd"         => $esperadoUSD,
             "tasa_cambio"          => $tasaCambio,
             "desglose_apertura"    => $desgloseApertura,
             "desglose_cierre"      => $desgloseCierre,
@@ -414,7 +417,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
     if ($stmtCierre->execute()) {
         // Auditoría
         $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('cajas', ?, 'CIERRE', NULL, ?, ?, NOW())");
-        $desc = "Cierre Turno #$caja_id | Esperado: $" . number_format($esperado, 2) . " | Real: $" . number_format($monto_real, 2) . " | Dif: $" . number_format($diferencia, 2);
+        $desc = "Cierre Turno #$caja_id | Esperado: C$ " . number_format($esperado, 2) . " | Real: C$ " . number_format($monto_real, 2) . " | Dif: C$ " . number_format($diferencia, 2);
         $stmtAud->bind_param("isi", $caja_id, $desc, $usuario_id);
         $stmtAud->execute();
         $stmtAud->close();

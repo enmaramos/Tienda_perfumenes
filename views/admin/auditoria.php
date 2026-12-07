@@ -114,12 +114,20 @@ SELECT
             THEN pr.nombre
         WHEN ac.tabla_afectada = 'categorias'
             THEN c.nombre
+        WHEN ac.tabla_afectada = 'marcas'
+            THEN COALESCE(
+                m.nombre,
+                TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(ac.valor_nuevo, '|', 1), 'Nombre:', -1)),
+                CONCAT('ID: ', ac.registro_id)
+            )
         WHEN ac.tabla_afectada = 'usuarios'
             THEN us.nombre
         WHEN ac.tabla_afectada = 'promociones'
             THEN COALESCE(pr_promo.nombre, CONCAT('Promo #', ac.registro_id))
         WHEN ac.tabla_afectada = 'configuracion_web'
             THEN 'Portal Web & Tienda'
+        WHEN ac.tabla_afectada = 'respaldos'
+            THEN COALESCE(ac.valor_anterior, 'Respaldo Base de Datos')
         ELSE CONCAT('ID: ', ac.registro_id)
     END AS elemento,
 
@@ -155,6 +163,10 @@ LEFT JOIN proveedores pr
 LEFT JOIN categorias c
     ON ac.tabla_afectada = 'categorias'
     AND ac.registro_id = c.id
+
+LEFT JOIN marcas m
+    ON ac.tabla_afectada = 'marcas'
+    AND ac.registro_id = m.id
 
 LEFT JOIN usuarios us
     ON ac.tabla_afectada = 'usuarios'
@@ -232,12 +244,14 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                 <select name="modulo" onchange="this.form.submit()" class="w-full sm:w-auto bg-white border border-rose-200 text-sm rounded-xl px-4 pr-10 py-2.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium cursor-pointer">
                     <option value="">Todos los módulos</option>
                     <option value="productos" <?= $filtroModulo === 'productos' ? 'selected' : '' ?>>Productos</option>
+                    <option value="marcas" <?= $filtroModulo === 'marcas' ? 'selected' : '' ?>>Marcas</option>
                     <option value="proveedores" <?= $filtroModulo === 'proveedores' ? 'selected' : '' ?>>Proveedores</option>
                     <option value="categorias" <?= $filtroModulo === 'categorias' ? 'selected' : '' ?>>Categorías</option>
                     <option value="usuarios" <?= $filtroModulo === 'usuarios' ? 'selected' : '' ?>>Usuarios</option>
                     <option value="compras" <?= $filtroModulo === 'compras' ? 'selected' : '' ?>>Compras</option>
                     <option value="promociones" <?= $filtroModulo === 'promociones' ? 'selected' : '' ?>>Promociones</option>
                     <option value="configuracion_web" <?= $filtroModulo === 'configuracion_web' ? 'selected' : '' ?>>Configuración Web</option>
+                    <option value="respaldos" <?= $filtroModulo === 'respaldos' ? 'selected' : '' ?>>Respaldos del Sistema</option>
                 </select>
 
                 <!-- Filtro por Fecha -->
@@ -296,10 +310,12 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                                     'productos', 'variantes_producto' => 'Productos',
                                     'proveedores' => 'Proveedores',
                                     'categorias' => 'Categorías',
+                                    'marcas' => 'Marcas',
                                     'usuarios' => 'Usuarios',
                                     'compras' => 'Compras',
                                     'promociones' => 'Promociones',
                                     'configuracion_web' => 'Configuración Web',
+                                    'respaldos' => 'Respaldos',
                                     default => ucfirst($cambio['tabla_afectada'])
                                 };
                                 $campoVista = preg_replace('/^(Recepción de compra \(#[A-Za-z0-9-]+)\s+-\s+.*$/u', '$1)', $cambio['campo_modificado'] ?? '');
@@ -351,11 +367,12 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
 
                                 // Baja y reactivación de productos y variantes
                                 $esBajaOReactivacionProducto = false;
-                                if (in_array($cambio['tabla_afectada'], ['productos', 'variantes_producto', 'categorias', 'proveedores', 'usuarios'])) {
+                                if (in_array($cambio['tabla_afectada'], ['productos', 'variantes_producto', 'categorias', 'marcas', 'proveedores', 'usuarios'])) {
                                     if ($campoVista === 'Estado') {
                                         if (strcasecmp($valNvoRaw, 'Inactivo') === 0) {
                                             $campoVista = match ($cambio['tabla_afectada']) {
                                                 'categorias' => 'categoría dada de baja',
+                                                'marcas' => 'marca dada de baja',
                                                 'proveedores' => 'proveedor dado de baja',
                                                 'usuarios' => 'usuario dado de baja',
                                                 default => 'producto dado de baja'
@@ -364,13 +381,14 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                                         } elseif (strcasecmp($valNvoRaw, 'Activo') === 0) {
                                             $campoVista = match ($cambio['tabla_afectada']) {
                                                 'categorias' => 'categoría reactivada',
+                                                'marcas' => 'marca reactivada',
                                                 'proveedores' => 'proveedor reactivado',
                                                 'usuarios' => 'usuario reactivado',
                                                 default => 'producto reactivado'
                                             };
                                             $esBajaOReactivacionProducto = true;
                                         }
-                                    } elseif (in_array(mb_strtolower($campoVista), ['producto dado de baja', 'producto reactivado', 'categoría dada de baja', 'categoría reactivada', 'categoria dada de baja', 'categoria reactivada', 'proveedor dado de baja', 'proveedor reactivado', 'usuario dado de baja', 'usuario reactivado'])) {
+                                    } elseif (in_array(mb_strtolower($campoVista), ['producto dado de baja', 'producto reactivado', 'categoría dada de baja', 'categoría reactivada', 'categoria dada de baja', 'categoria reactivada', 'marca dada de baja', 'marca reactivada', 'proveedor dado de baja', 'proveedor reactivado', 'usuario dado de baja', 'usuario reactivado'])) {
                                         $esBajaOReactivacionProducto = true;
                                     }
                                 }

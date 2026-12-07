@@ -10,17 +10,25 @@ function asegurarColumnasConfigWeb($conn) {
     $cols = [
         "nombre_tienda" => "VARCHAR(150) NOT NULL DEFAULT 'Perfumería Garagon'",
         "slogan" => "VARCHAR(255) NOT NULL DEFAULT 'Haute Parfumerie & Fragancias Exclusivas'",
-        "logo_url" => "VARCHAR(255) NULL DEFAULT 'assets/img/logo_sin _fondo.png'",
-        "color_primario" => "VARCHAR(30) NOT NULL DEFAULT '#d4af37'",
-        "color_secundario" => "VARCHAR(30) NOT NULL DEFAULT '#e11d48'",
-        "color_fondo" => "VARCHAR(30) NOT NULL DEFAULT '#0b0910'",
-        "color_cards" => "VARCHAR(30) NOT NULL DEFAULT '#15121e'",
-        "color_texto" => "VARCHAR(30) NOT NULL DEFAULT '#f4f4f5'",
+        "logo_url" => "VARCHAR(255) NULL DEFAULT 'assets/img/logo_GG_transparente.png'",
+        "color_primario" => "VARCHAR(30) NOT NULL DEFAULT '#a65d57'",
+        "color_secundario" => "VARCHAR(30) NOT NULL DEFAULT '#141414'",
+        "color_fondo" => "VARCHAR(30) NOT NULL DEFAULT '#ffffff'",
+        "color_cards" => "VARCHAR(30) NOT NULL DEFAULT '#ffffff'",
+        "color_texto" => "VARCHAR(30) NOT NULL DEFAULT '#141414'",
         "fuente_titulos" => "VARCHAR(50) NOT NULL DEFAULT 'Cinzel'",
         "tamano_letra" => "VARCHAR(20) NOT NULL DEFAULT '14'",
-        "tema_predeterminado" => "VARCHAR(20) NOT NULL DEFAULT 'dark'",
+        "tema_predeterminado" => "VARCHAR(20) NOT NULL DEFAULT 'light'",
         "categorias_ocultas" => "TEXT NULL",
-        "productos_ocultos" => "TEXT NULL"
+        "productos_ocultos" => "TEXT NULL",
+        "whatsapp" => "VARCHAR(30) NULL DEFAULT '50589385359'",
+        "telefono" => "VARCHAR(30) NULL DEFAULT '+505 8938-5359'",
+        "direccion" => "VARCHAR(255) NULL DEFAULT '11 Western Haven Gicot 011 · Managua, Nicaragua'",
+        "correo" => "VARCHAR(100) NULL DEFAULT 'info@glance.com'",
+        "horario" => "VARCHAR(100) NULL DEFAULT 'Open 24/7 (Atención continua en línea)'",
+        "instagram" => "VARCHAR(255) NULL DEFAULT 'https://www.instagram.com/perfumeriagaragon?stkn=MWNyeG44aXNweXFuMw=='",
+        "facebook" => "VARCHAR(255) NULL DEFAULT 'https://www.facebook.com/share/19W42yGAeV/'",
+        "tiktok" => "VARCHAR(255) NULL DEFAULT 'https://www.tiktok.com/@perfumeria_garagon?_r=1&_t=ZS-99iABLA2iVo'"
     ];
 
     $existingCols = [];
@@ -51,11 +59,11 @@ $accion = $_POST['accion'] ?? '';
 $usuario_id = $_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 1;
 
 /* ==========================================================================
-   1. GUARDAR IDENTIDAD DE LA WEB (NOMBRE, ESLOGAN Y LOGO)
+   1. GUARDAR IDENTIDAD DE LA WEB (NOMBRE Y LOGO)
    ========================================================================== */
 if ($accion === 'guardar_identidad') {
     $nombre_tienda = trim($_POST['nombre_tienda'] ?? 'Perfumería Garagon');
-    $slogan = trim($_POST['slogan'] ?? 'Haute Parfumerie & Fragancias Exclusivas');
+    $slogan = trim($_POST['slogan'] ?? '');
 
     if (empty($nombre_tienda)) {
         echo json_encode(['success' => false, 'mensaje' => 'El nombre de la tienda no puede estar vacío.']);
@@ -64,7 +72,7 @@ if ($accion === 'guardar_identidad') {
 
     // Consultar datos actuales
     $cfgActual = $conn->query("SELECT * FROM configuracion_web WHERE id = 1")->fetch_assoc();
-    $logo_url = $cfgActual['logo_url'] ?? 'assets/img/logo_sin _fondo.png';
+    $logo_url = $cfgActual['logo_url'] ?? 'assets/img/logo_GG_transparente.png';
     $cambioLogo = false;
 
     // Subir logo si se adjuntó archivo
@@ -129,7 +137,84 @@ if ($accion === 'guardar_identidad') {
 }
 
 /* ==========================================================================
-   2. GUARDAR ESTILOS, COLORES, FUENTES Y TAMAÑO NUMÉRICO
+   2. GUARDAR CONTACTO Y REDES SOCIALES DE LA TIENDA
+   ========================================================================== */
+if ($accion === 'guardar_contacto') {
+    $whatsapp = trim($_POST['whatsapp'] ?? '50589385359');
+    $telefono = trim($_POST['telefono'] ?? '+505 8938-5359');
+    $direccion = trim($_POST['direccion'] ?? '');
+    $correo = trim($_POST['correo'] ?? '');
+    $horario = trim($_POST['horario'] ?? '');
+    $instagram = trim($_POST['instagram'] ?? '');
+    $facebook = trim($_POST['facebook'] ?? '');
+    $tiktok = trim($_POST['tiktok'] ?? '');
+
+    $cfgActual = $conn->query("SELECT * FROM configuracion_web WHERE id = 1")->fetch_assoc();
+
+    $stmt = $conn->prepare("UPDATE configuracion_web SET whatsapp = ?, telefono = ?, direccion = ?, correo = ?, horario = ?, instagram = ?, facebook = ?, tiktok = ? WHERE id = 1");
+    $stmt->bind_param("ssssssss", $whatsapp, $telefono, $direccion, $correo, $horario, $instagram, $facebook, $tiktok);
+    $ok = $stmt->execute();
+    $stmt->close();
+
+    if ($ok) {
+        $cambiosAnt = [];
+        $cambiosNvo = [];
+
+        if (($cfgActual['whatsapp'] ?? '') !== $whatsapp) {
+            $cambiosAnt[] = "WhatsApp: " . ($cfgActual['whatsapp'] ?? '');
+            $cambiosNvo[] = "WhatsApp: {$whatsapp}";
+        }
+        if (($cfgActual['telefono'] ?? '') !== $telefono) {
+            $cambiosAnt[] = "Teléfono: " . ($cfgActual['telefono'] ?? '');
+            $cambiosNvo[] = "Teléfono: {$telefono}";
+        }
+        if (($cfgActual['direccion'] ?? '') !== $direccion) {
+            $cambiosAnt[] = "Dirección: " . ($cfgActual['direccion'] ?? '');
+            $cambiosNvo[] = "Dirección: {$direccion}";
+        }
+        if (($cfgActual['correo'] ?? '') !== $correo) {
+            $cambiosAnt[] = "Correo: " . ($cfgActual['correo'] ?? '');
+            $cambiosNvo[] = "Correo: {$correo}";
+        }
+        if (($cfgActual['horario'] ?? '') !== $horario) {
+            $cambiosAnt[] = "Horario: " . ($cfgActual['horario'] ?? '');
+            $cambiosNvo[] = "Horario: {$horario}";
+        }
+        if (($cfgActual['instagram'] ?? '') !== $instagram) {
+            $cambiosAnt[] = "Instagram: " . ($cfgActual['instagram'] ?? '');
+            $cambiosNvo[] = "Instagram: {$instagram}";
+        }
+        if (($cfgActual['facebook'] ?? '') !== $facebook) {
+            $cambiosAnt[] = "Facebook: " . ($cfgActual['facebook'] ?? '');
+            $cambiosNvo[] = "Facebook: {$facebook}";
+        }
+        if (($cfgActual['tiktok'] ?? '') !== $tiktok) {
+            $cambiosAnt[] = "TikTok: " . ($cfgActual['tiktok'] ?? '');
+            $cambiosNvo[] = "TikTok: {$tiktok}";
+        }
+
+        if (!empty($cambiosNvo)) {
+            $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id) VALUES (?, ?, ?, ?, ?, ?)");
+            $tabla = "configuracion_web";
+            $campo = "Contacto y Redes Sociales";
+            $valAnt = implode(" | ", $cambiosAnt);
+            $valNvo = implode(" | ", $cambiosNvo);
+            $regId = 1;
+            $stmtAud->bind_param("sisssi", $tabla, $regId, $campo, $valAnt, $valNvo, $usuario_id);
+            $stmtAud->execute();
+            $stmtAud->close();
+        }
+    }
+
+    echo json_encode([
+        'success' => $ok,
+        'mensaje' => $ok ? 'Información de contacto y redes sociales guardada correctamente.' : 'Error al guardar los datos de contacto.'
+    ]);
+    exit;
+}
+
+/* ==========================================================================
+   3. GUARDAR ESTILOS, COLORES, FUENTES Y TAMAÑO NUMÉRICO
    ========================================================================== */
 if ($accion === 'guardar_estilos') {
     $color_primario = trim($_POST['color_primario'] ?? '#d4af37');

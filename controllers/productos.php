@@ -48,8 +48,8 @@ if (isset($_GET['accion']) && $_GET['accion'] == 'obtener_variantes') {
     $variantes = [];
 
     if ($producto_id > 0) {
-        // Agregamos color, medida e imagen_url a la consulta SQL para que lleguen al frontend
-        $sql = "SELECT id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, stock_minimo, stock_maximo, imagen_url 
+        // Agregamos color, medida, precio_mayorista, precio_compra e imagen_url a la consulta SQL para que lleguen al frontend
+        $sql = "SELECT id, nombre_variante, color, medida, sku_variante, precio_venta, precio_mayorista, precio_compra, stock_actual, stock_minimo, stock_maximo, imagen_url 
                 FROM variantes_producto 
                 WHERE producto_id = ? AND activo = 1";
         $stmt = $conn->prepare($sql);
@@ -200,7 +200,11 @@ if (
         $stock_maximo = intval($_POST['stock_maximo']);
         $descripcion = trim($_POST['descripcion']);
         $categoria = intval($_POST['categoria']);
+        $marca_id = !empty($_POST['marca_id']) ? intval($_POST['marca_id']) : null;
         $proveedor_id = !empty($_POST['proveedor_id']) ? intval($_POST['proveedor_id']) : null;
+        $precio_mayorista = (isset($_POST['precio_mayorista']) && $_POST['precio_mayorista'] !== '') ? floatval($_POST['precio_mayorista']) : null;
+        $genero = !empty($_POST['genero']) ? $_POST['genero'] : 'Mujer';
+        $tipo = !empty($_POST['tipo']) ? $_POST['tipo'] : 'Perfume';
         $stock_actual = 0;
         $imagen = null;
         $nombreImagen = 'Sin imagen';
@@ -265,27 +269,35 @@ if (
             nombre,
             descripcion,
             precio_venta,
+            precio_mayorista,
             stock_actual,
             stock_minimo,
             stock_maximo,
             imagen_url,
             categoria_id,
+            marca_id,
+            genero,
+            tipo,
             proveedor_id,
             activo
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
         $stmt = $conn->prepare($sql);
         $stmt->bind_param(
-            "sssdiiisii",
+            "sssddiiisiissi",
             $sku,
             $nombre,
             $descripcion,
             $precio,
+            $precio_mayorista,
             $stock_actual,
             $stock_minimo,
             $stock_maximo,
             $imagen,
             $categoria,
+            $marca_id,
+            $genero,
+            $tipo,
             $proveedor_id
         );
         $stmt->execute();
@@ -307,12 +319,13 @@ if (
                 medida,
                 sku_variante,
                 precio_venta,
+                precio_mayorista,
                 stock_actual,
                 stock_minimo,
                 stock_maximo,
                 imagen_url,
                 activo
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
             $stmt_var = $conn->prepare($sql_var);
 
@@ -322,6 +335,7 @@ if (
                 $v_medida = trim($v['medida'] ?? '');
                 $v_sku = trim($v['sku'] ?? '');
                 $v_pventa = floatval($v['precio_venta'] ?? 0);
+                $v_pmayorista = (isset($v['precio_mayorista']) && $v['precio_mayorista'] !== '' && $v['precio_mayorista'] !== null) ? floatval($v['precio_mayorista']) : null;
                 $v_stock = intval($v['stock_actual'] ?? 0);
                 $v_min = intval($v['stock_minimo'] ?? 0);
                 $v_max = intval($v['stock_maximo'] ?? 0);
@@ -346,13 +360,14 @@ if (
                 // Validar que no vaya vacío lo obligatorio de la variante
                 if (!empty($v_nombre) && !empty($v_sku)) {
                     $stmt_var->bind_param(
-                        "issssdiiis",
+                        "issssddiiis",
                         $idProducto,
                         $v_nombre,
                         $v_color,
                         $v_medida,
                         $v_sku,
                         $v_pventa,
+                        $v_pmayorista,
                         $v_stock,
                         $v_min,
                         $v_max,
@@ -473,10 +488,14 @@ if (
         $nombre = trim($_POST['nombre'] ?? '');
         $sku = trim($_POST['sku'] ?? '');
         $precio = floatval($_POST['precio'] ?? 0);
+        $precio_mayorista = (isset($_POST['precio_mayorista']) && $_POST['precio_mayorista'] !== '') ? floatval($_POST['precio_mayorista']) : null;
+        $genero = !empty($_POST['genero']) ? $_POST['genero'] : 'Mujer';
+        $tipo = !empty($_POST['tipo']) ? $_POST['tipo'] : 'Perfume';
         $stock_minimo = intval($_POST['stock_minimo'] ?? 0);
         $stock_maximo = intval($_POST['stock_maximo'] ?? 0);
         $descripcion = trim($_POST['descripcion'] ?? '');
         $categoria_id = !empty($_POST['categoria_id']) ? intval($_POST['categoria_id']) : null;
+        $marca_id = !empty($_POST['marca_id']) ? intval($_POST['marca_id']) : null;
         $proveedor_id = !empty($_POST['proveedor_id']) ? intval($_POST['proveedor_id']) : null;
         $usuario = $_SESSION['id_usuario'] ?? null;
         
@@ -568,24 +587,32 @@ if (
                 sku=?,
                 descripcion=?,
                 precio_venta=?,
+                precio_mayorista=?,
                 stock_minimo=?,
                 stock_maximo=?,
                 imagen_url=?,
                 categoria_id=?,
+                marca_id=?,
+                genero=?,
+                tipo=?,
                 proveedor_id=?
                 WHERE id=?";
 
         $stmt = $conn->prepare($sql);
         $stmt->bind_param(
-            "sssdiisiii",
+            "sssddiisiissii",
             $nombre,
             $sku,
             $descripcion,
             $precio,
+            $precio_mayorista,
             $stock_minimo,
             $stock_maximo,
             $imagen,
             $categoria_id,
+            $marca_id,
+            $genero,
+            $tipo,
             $proveedor_id,
             $id
         );
@@ -620,6 +647,7 @@ if (
                 $var_medida = !empty($v['medida']) ? trim($v['medida']) : null;
                 $var_sku = !empty($v['sku']) ? trim($v['sku']) : null;
                 $var_precio = floatval($v['precio_venta'] ?? 0);
+                $var_pmayorista = (isset($v['precio_mayorista']) && $v['precio_mayorista'] !== '' && $v['precio_mayorista'] !== null) ? floatval($v['precio_mayorista']) : null;
                 $var_min = intval($v['stock_minimo'] ?? 0);
                 $var_max = intval($v['stock_maximo'] ?? 0);
                 $idxImg = $v['indice_imagen'] ?? null;
@@ -652,20 +680,21 @@ if (
                                    medida = ?,
                                    sku_variante = ?, 
                                    precio_venta = ?, 
+                                   precio_mayorista = ?,
                                    stock_minimo = ?, 
                                    stock_maximo = ?,
                                    imagen_url = ?
                                    WHERE id = ? AND producto_id = ?";
                     $stmt_up_v = $conn->prepare($sql_up_v);
-                    // 8 campos de actualización (s,s,s,s,d,i,i,s) + 2 condiciones WHERE (i,i) = "ssssdiisii"
-                    $stmt_up_v->bind_param("ssssdiisii", $var_nombre, $var_color, $var_medida, $var_sku, $var_precio, $var_min, $var_max, $var_imagen_url, $var_id, $id);
+                    // 9 campos de actualización (s,s,s,s,d,d,i,i,s) + 2 condiciones WHERE (i,i) = "ssssddiisii"
+                    $stmt_up_v->bind_param("ssssddiisii", $var_nombre, $var_color, $var_medida, $var_sku, $var_precio, $var_pmayorista, $var_min, $var_max, $var_imagen_url, $var_id, $id);
                     $stmt_up_v->execute();
                 } else {
-                    // Insertar nueva variante (9 parámetros: i,s,s,s,s,d,i,i,s)
-                    $sql_in_v = "INSERT INTO variantes_producto (producto_id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, stock_minimo, stock_maximo, imagen_url, activo) 
-                                   VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1)";
+                    // Insertar nueva variante (10 parámetros: i,s,s,s,s,d,d,i,i,s)
+                    $sql_in_v = "INSERT INTO variantes_producto (producto_id, nombre_variante, color, medida, sku_variante, precio_venta, precio_mayorista, stock_actual, stock_minimo, stock_maximo, imagen_url, activo) 
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1)";
                     $stmt_in_v = $conn->prepare($sql_in_v);
-                    $stmt_in_v->bind_param("issssdiis", $id, $var_nombre, $var_color, $var_medida, $var_sku, $var_precio, $var_min, $var_max, $var_imagen_url);
+                    $stmt_in_v->bind_param("issssddiis", $id, $var_nombre, $var_color, $var_medida, $var_sku, $var_precio, $var_pmayorista, $var_min, $var_max, $var_imagen_url);
                     $stmt_in_v->execute();
                     $ids_enviados[] = $conn->insert_id;
                 }
@@ -713,6 +742,22 @@ if (
                 if ($resCN && $rowCN = $resCN->fetch_assoc()) $nomCatNvo = $rowCN['nombre'];
             }
             $mapaAuditorias['Categoría'] = [$nomCatAnt, $nomCatNvo];
+        }
+
+        $marcaAntId = intval($anterior['marca_id'] ?? 0);
+        $marcaNvoId = intval($marca_id ?? 0);
+        if ($marcaAntId !== $marcaNvoId) {
+            $nomMarcaAnt = 'Sin marca';
+            $nomMarcaNvo = 'Sin marca';
+            if ($marcaAntId > 0) {
+                $resMA = $conn->query("SELECT nombre FROM marcas WHERE id = $marcaAntId LIMIT 1");
+                if ($resMA && $rowMA = $resMA->fetch_assoc()) $nomMarcaAnt = $rowMA['nombre'];
+            }
+            if ($marcaNvoId > 0) {
+                $resMN = $conn->query("SELECT nombre FROM marcas WHERE id = $marcaNvoId LIMIT 1");
+                if ($resMN && $rowMN = $resMN->fetch_assoc()) $nomMarcaNvo = $rowMN['nombre'];
+            }
+            $mapaAuditorias['Marca'] = [$nomMarcaAnt, $nomMarcaNvo];
         }
 
         if ($provAntId !== $provNvoId) {
@@ -825,13 +870,18 @@ $sql = "SELECT
         LEFT JOIN categorias 
             ON productos.categoria_id = categorias.id
         WHERE productos.nombre LIKE ?
-        OR productos.sku LIKE ?";
+        OR productos.sku LIKE ?
+        OR EXISTS (
+            SELECT 1 FROM variantes_producto vp 
+            WHERE vp.producto_id = productos.id 
+            AND (vp.nombre_variante LIKE ? OR vp.sku_variante LIKE ? OR vp.color LIKE ? OR vp.medida LIKE ?)
+        )";
 
 $stmt = $conn->prepare($sql);
 
 $busqueda = "%$buscar%";
 
-$stmt->bind_param("ss", $busqueda, $busqueda);
+$stmt->bind_param("ssssss", $busqueda, $busqueda, $busqueda, $busqueda, $busqueda, $busqueda);
 
 $stmt->execute();
 

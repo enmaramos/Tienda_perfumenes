@@ -2,9 +2,34 @@ let catalogoPOS = window.catalogoProductosPOS || [];
 let hayCajaAbiertaPOS = Boolean(window.hayCajaAbiertaPOS);
 let ticketPOS = [];
 let categoriaActivaPOS = 'todos';
-let monedaPagoPOS = 'USD'; // 'USD' o 'NIO'
+let monedaPagoPOS = 'NIO'; // 'NIO' (Córdobas por defecto) o 'USD'
+let modoMayoristaActivo = false;
 const TASA_CAMBIO_POS = 36.65;
 const IVA_TASA = 0; // Oculto / 0% por solicitud
+
+function alternarModoMayoristaPOS(activo) {
+    modoMayoristaActivo = Boolean(activo);
+    const badge = document.getElementById("pos-badge-modo-precio");
+    if (badge) {
+        badge.textContent = modoMayoristaActivo ? "Modo Por Mayor ACTIVO" : "Modo Detalle Activo";
+        badge.className = modoMayoristaActivo 
+            ? "text-[10px] text-emerald-800 font-bold bg-emerald-100 px-1.5 py-0.5 rounded" 
+            : "text-[10px] text-amber-700 font-medium";
+    }
+
+    // Actualizar precios de todos los productos en el ticket
+    ticketPOS.forEach(item => {
+        if (modoMayoristaActivo && item.precio_mayorista && item.precio_mayorista > 0) {
+            item.precio = item.precio_mayorista;
+            item.tipo_precio = 'MAYORISTA';
+        } else {
+            item.precio = item.precio_regular;
+            item.tipo_precio = 'DETALLE';
+        }
+    });
+
+    renderizarTicketPOS();
+}
 
 // Redondeo comercial estricto hacia arriba al múltiplo de 0.05 más cercano (5 o 10 centavos) - Cero Pérdidas
 function redondearComercialArribaNIO(montoNIO) {
@@ -155,11 +180,11 @@ function renderizarCatalogoPOS() {
                 <div class="flex items-center justify-between mt-3 pt-2.5 border-t border-rose-100">
                     ${prod.tiene_promo ? `
                         <div class="flex items-baseline gap-1.5 flex-wrap">
-                            <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 tracking-tight">$${prod.precio_promo.toFixed(2)}</span>
-                            <span class="line-through text-zinc-400 text-xs font-semibold">$${prod.precio.toFixed(2)}</span>
+                            <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 tracking-tight">C$ ${prod.precio_promo.toFixed(2)}</span>
+                            <span class="line-through text-zinc-400 text-xs font-semibold">C$ ${prod.precio.toFixed(2)}</span>
                         </div>
                     ` : `
-                        <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 tracking-tight">$${prod.precio.toFixed(2)}</span>
+                        <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 tracking-tight">C$ ${prod.precio.toFixed(2)}</span>
                     `}
                     <button type="button"
                             onclick="event.stopPropagation(); agregarBaseAlTicketPOS(${prod.id})"
@@ -219,11 +244,16 @@ function abrirModalVariantesPOS(prodId) {
                     </div>
                     <div class="text-right shrink-0">
                         ${v.tiene_promo ? `
-                            <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 block leading-tight">$${v.precio_promo.toFixed(2)}</span>
-                            <span class="line-through text-zinc-400 text-xs font-semibold block -mt-0.5">$${v.precio.toFixed(2)}</span>
+                            <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 block leading-tight">C$ ${v.precio_promo.toFixed(2)}</span>
+                            <span class="line-through text-zinc-400 text-xs font-semibold block -mt-0.5">C$ ${v.precio.toFixed(2)}</span>
                         ` : `
-                            <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 block">$${v.precio.toFixed(2)}</span>
+                            <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 block">C$ ${v.precio.toFixed(2)}</span>
                         `}
+                        ${(v.precio_mayorista && parseFloat(v.precio_mayorista) > 0) ? `
+                            <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded block mt-0.5">
+                                Mayor: C$ ${parseFloat(v.precio_mayorista).toFixed(2)}
+                            </span>
+                        ` : ''}
                         <button type="button"
                                 ${varAgotada ? 'disabled' : `onclick="agregarVarianteAlTicketPOS(${prod.id}, ${v.id})"`}
                                 class="mt-1 px-3 py-1.5 rounded-xl text-xs font-bold ${varAgotada ? 'bg-zinc-200 text-zinc-400 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer shadow-xs'} transition-all">
@@ -271,6 +301,10 @@ function agregarBaseAlTicketPOS(prodId) {
         }
         itemExistente.cantidad += 1;
     } else {
+        const precioRegular = (prod.tiene_promo && prod.precio_promo) ? prod.precio_promo : prod.precio;
+        const precioMayorista = (prod.precio_mayorista && prod.precio_mayorista > 0) ? prod.precio_mayorista : null;
+        const usaMayorista = (modoMayoristaActivo && precioMayorista !== null);
+
         ticketPOS.push({
             uid: uid,
             id: prod.id,
@@ -281,8 +315,11 @@ function agregarBaseAlTicketPOS(prodId) {
             nombre: prod.nombre,
             imagen: prod.imagen,
             etiqueta: 'Base',
-            precio: (prod.tiene_promo && prod.precio_promo) ? prod.precio_promo : prod.precio,
+            precio_regular: precioRegular,
+            precio_mayorista: precioMayorista,
+            precio: usaMayorista ? precioMayorista : precioRegular,
             precio_ref: prod.precio,
+            tipo_precio: usaMayorista ? 'MAYORISTA' : 'DETALLE',
             stockMax: prod.stock,
             cantidad: 1
         });
@@ -316,6 +353,12 @@ function agregarVarianteAlTicketPOS(prodId, varId) {
         itemExistente.cantidad += 1;
     } else {
         const etiquetaVariante = `${variante.nombre_variante}${variante.medida ? ' (' + variante.medida + ')' : ''}${variante.color ? ' - ' + variante.color : ''}`;
+        const precioRegular = (variante.tiene_promo && variante.precio_promo) ? variante.precio_promo : variante.precio;
+        const precioMayorista = (variante.precio_mayorista && variante.precio_mayorista > 0) 
+            ? variante.precio_mayorista 
+            : ((prod.precio_mayorista && prod.precio_mayorista > 0) ? prod.precio_mayorista : null);
+        const usaMayorista = (modoMayoristaActivo && precioMayorista !== null);
+
         ticketPOS.push({
             uid: uid,
             id: prod.id,
@@ -328,8 +371,11 @@ function agregarVarianteAlTicketPOS(prodId, varId) {
             medida: variante.medida || '',
             color: variante.color || '',
             etiqueta: 'Variante',
-            precio: (variante.tiene_promo && variante.precio_promo) ? variante.precio_promo : variante.precio,
+            precio_regular: precioRegular,
+            precio_mayorista: precioMayorista,
+            precio: usaMayorista ? precioMayorista : precioRegular,
             precio_ref: variante.precio,
+            tipo_precio: usaMayorista ? 'MAYORISTA' : 'DETALLE',
             stockMax: variante.stock,
             cantidad: 1
         });
@@ -393,6 +439,31 @@ function actualizarPrecioManualTicket(uid, nuevoPrecio) {
 
     const p = parseFloat(nuevoPrecio);
     item.precio = isNaN(p) || p < 0 ? 0 : p;
+    renderizarTicketPOS();
+}
+
+function alternarMayoristaItem(uid, esMayorista) {
+    const item = ticketPOS.find(i => i.uid === uid);
+    if (!item) return;
+
+    if (esMayorista) {
+        const pm = parseFloat(item.precio_mayorista);
+        if (!item.precio_mayorista || isNaN(pm) || pm <= 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Sin precio al por mayor',
+                text: `El producto "${item.nombre}" no cuenta con precio mayorista configurado.`,
+                confirmButtonColor: '#e11d48'
+            });
+            return;
+        }
+        item.precio = pm;
+        item.tipo_precio = 'MAYORISTA';
+    } else {
+        item.precio = parseFloat(item.precio_regular);
+        item.tipo_precio = 'DETALLE';
+    }
+
     renderizarTicketPOS();
 }
 
@@ -494,10 +565,10 @@ function renderizarTicketPOS() {
     if (ticketPOS.length === 0) {
         contenedor.innerHTML = `<p class="text-center py-12 text-rose-400 italic">No hay perfumes seleccionados</p>`;
         if (badgeCantidad) badgeCantidad.textContent = "0";
-        if (lblSubtotal) lblSubtotal.textContent = "$0.00";
-        if (lblIva) lblIva.textContent = "$0.00";
-        if (lblTotal) lblTotal.textContent = "$0.00";
-        if (lblTotalCordobas) lblTotalCordobas.textContent = "Equivalente: C$ 0.00";
+        if (lblSubtotal) lblSubtotal.textContent = "C$ 0.00";
+        if (lblIva) lblIva.textContent = "C$ 0.00";
+        if (lblTotal) lblTotal.textContent = "C$ 0.00";
+        if (lblTotalCordobas) lblTotalCordobas.textContent = "Equivalente: $0.00 USD";
         calcularCambioPOS();
         return;
     }
@@ -512,6 +583,10 @@ function renderizarTicketPOS() {
         const badgeTipo = item.variante_id
             ? `<span class="inline-block text-[9px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold uppercase leading-tight">Variante: ${item.variante_nombre}</span>`
             : `<span class="inline-block text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase">Producto Principal</span>`;
+
+        const badgeMayorista = (item.tipo_precio === 'MAYORISTA')
+            ? `<span class="inline-block text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold uppercase leading-tight">Por Mayor</span>`
+            : '';
 
         contenedor.innerHTML += `
             <div class="bg-white shadow-xs p-3.5 border border-rose-200/80 rounded-2xl transition-all hover:border-rose-300">
@@ -529,20 +604,46 @@ function renderizarTicketPOS() {
                         <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                             <p class="text-[10px] text-zinc-500">SKU: ${item.sku}</p>
                             ${badgeTipo}
+                            ${badgeMayorista}
                         </div>
                     </div>
 
                     <div class="text-right shrink-0">
                         <span class="block text-[9px] text-zinc-500 font-bold uppercase tracking-wider">Subtotal</span>
-                        <p class="font-black text-rose-700 text-xs sm:text-sm">$ ${importe.toFixed(2)}</p>
+                        <p class="font-black text-rose-700 text-xs sm:text-sm">C$ ${importe.toFixed(2)}</p>
                     </div>
+                </div>
+
+                <!-- CONTROL DE TARIFA: DETALLE VS AL POR MAYOR -->
+                <div class="mt-2.5 pt-2 border-t border-rose-100/70 flex items-center justify-between gap-2 flex-wrap bg-rose-50/30 px-2.5 py-1.5 rounded-xl">
+                    <div class="flex items-center gap-1.5">
+                        <i class="ph-bold ph-tag ${item.tipo_precio === 'MAYORISTA' ? 'text-amber-600' : 'text-rose-500'} text-xs"></i>
+                        <span class="text-[10px] font-bold ${item.tipo_precio === 'MAYORISTA' ? 'text-amber-900 font-extrabold' : 'text-zinc-600'}">Tarifa:</span>
+                    </div>
+                    ${(item.precio_mayorista !== null && parseFloat(item.precio_mayorista) > 0) ? `
+                        <div class="inline-flex p-0.5 rounded-xl bg-zinc-100 border border-zinc-200 text-[10px] font-bold">
+                            <button type="button" onclick="alternarMayoristaItem('${item.uid}', false)"
+                                class="px-2.5 py-1 rounded-lg transition-all cursor-pointer ${item.tipo_precio !== 'MAYORISTA' ? 'bg-white text-rose-700 shadow-xs font-black' : 'text-zinc-500 hover:text-noir'}">
+                                Detalle (C$ ${parseFloat(item.precio_regular).toFixed(2)})
+                            </button>
+                            <button type="button" onclick="alternarMayoristaItem('${item.uid}', true)"
+                                class="px-2.5 py-1 rounded-lg transition-all cursor-pointer ${item.tipo_precio === 'MAYORISTA' ? 'bg-amber-500 text-white shadow-xs font-black' : 'text-amber-800 hover:text-amber-950'}">
+                                Por Mayor (C$ ${parseFloat(item.precio_mayorista).toFixed(2)})
+                            </button>
+                        </div>
+                    ` : `
+                        <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-400 text-[10px] font-medium" title="Este producto no tiene configurado precio al por mayor">
+                            <i class="ph-bold ph-prohibit text-xs text-zinc-400"></i>
+                            <span>Sin precio mayorista</span>
+                        </div>
+                    `}
                 </div>
 
                 <!-- FILA INFERIOR: PRECIO UNITARIO, CANTIDAD Y BOTÓN QUITAR -->
                 <div class="gap-2 grid grid-cols-1 sm:grid-cols-12 items-end mt-2.5 pt-2.5 border-rose-100 border-t">
                     <!-- PRECIO UNITARIO -->
                     <div class="sm:col-span-5">
-                        <label class="block mb-1 text-[10px] font-bold text-noir/80">Precio Unitario ($)</label>
+                        <label class="block mb-1 text-[10px] font-bold text-noir/80">Precio Unitario (C$)</label>
                         <input type="number" step="0.01" min="0" value="${item.precio.toFixed(2)}"
                             onchange="actualizarPrecioManualTicket('${item.uid}', this.value)"
                             class="bg-rose-50/40 px-2 border border-rose-200 focus:border-rose-500 rounded-lg w-full h-8 font-bold text-noir text-xs outline-none transition-all">
@@ -574,12 +675,12 @@ function renderizarTicketPOS() {
     });
 
     const { subtotal, iva, total } = obtenerTotalesTicket();
-    const totalCordobas = redondearComercialArribaNIO(total * TASA_CAMBIO_POS);
+    const equivUSD = total / TASA_CAMBIO_POS;
 
-    if (lblSubtotal) lblSubtotal.textContent = `$${subtotal.toFixed(2)}`;
-    if (lblIva) lblIva.textContent = `$${iva.toFixed(2)}`;
-    if (lblTotal) lblTotal.textContent = `$${total.toFixed(2)}`;
-    if (lblTotalCordobas) lblTotalCordobas.textContent = `Equivalente: C$ ${totalCordobas.toFixed(2)} (T.C. ${TASA_CAMBIO_POS})`;
+    if (lblSubtotal) lblSubtotal.textContent = `C$ ${subtotal.toFixed(2)}`;
+    if (lblIva) lblIva.textContent = `C$ ${iva.toFixed(2)}`;
+    if (lblTotal) lblTotal.textContent = `C$ ${total.toFixed(2)}`;
+    if (lblTotalCordobas) lblTotalCordobas.textContent = `Equivalente: $${equivUSD.toFixed(2)} USD (T.C. ${TASA_CAMBIO_POS})`;
 
     calcularCambioPOS();
 }
@@ -601,18 +702,18 @@ function abrirModalCobroPOS() {
     }
 
     const { total } = obtenerTotalesTicket();
-    const totalCordobas = redondearComercialArribaNIO(total * TASA_CAMBIO_POS);
+    const equivUSD = total / TASA_CAMBIO_POS;
 
     const lblModalUSD = document.getElementById("modal-cobro-total-usd");
     const lblModalNIO = document.getElementById("modal-cobro-total-nio");
     const inputPago = document.getElementById("pos-monto-pago");
     const modal = document.getElementById("modalCobroPOS");
 
-    if (lblModalUSD) lblModalUSD.textContent = `$${total.toFixed(2)}`;
-    if (lblModalNIO) lblModalNIO.textContent = `Equivalente: C$ ${totalCordobas.toFixed(2)} (T.C. ${TASA_CAMBIO_POS})`;
+    if (lblModalNIO) lblModalNIO.textContent = `C$ ${total.toFixed(2)}`;
+    if (lblModalUSD) lblModalUSD.textContent = `Equivalente: $${equivUSD.toFixed(2)} USD (T.C. ${TASA_CAMBIO_POS})`;
     if (inputPago) inputPago.value = "";
 
-    calcularCambioPOS();
+    seleccionarMetodoPagoPOS('NIO');
 
     if (modal) {
         modal.classList.remove("hidden");
@@ -632,13 +733,13 @@ function seleccionarMetodoPagoPOS(metodo) {
         Swal.fire({
             icon: 'info',
             title: 'Transferencia deshabilitada',
-            text: 'El pago por transferencia se encuentra deshabilitado hasta nuevo aviso. Por favor selecciona Dólares ($) o Córdobas (C$).',
+            text: 'El pago por transferencia se encuentra deshabilitado hasta nuevo aviso. Por favor selecciona Córdobas (C$) o Dólares ($).',
             confirmButtonColor: '#e11d48'
         });
         return;
     }
 
-    monedaPagoPOS = metodo; // 'USD' o 'NIO'
+    monedaPagoPOS = metodo; // 'NIO' (por defecto) o 'USD'
 
     const btnUSD = document.getElementById("btn-metodo-usd");
     const btnNIO = document.getElementById("btn-metodo-nio");
@@ -648,8 +749,8 @@ function seleccionarMetodoPagoPOS(metodo) {
     if (metodo === 'USD') {
         if (btnUSD) btnUSD.className = "py-2.5 px-2 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex flex-col items-center justify-center gap-1";
         if (btnNIO) btnNIO.className = "py-2.5 px-2 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex flex-col items-center justify-center gap-1";
-        if (lblPagaCon) lblPagaCon.textContent = "Paga con ($):";
-    } else if (metodo === 'NIO') {
+        if (lblPagaCon) lblPagaCon.textContent = "Paga con ($ USD):";
+    } else {
         if (btnNIO) btnNIO.className = "py-2.5 px-2 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex flex-col items-center justify-center gap-1";
         if (btnUSD) btnUSD.className = "py-2.5 px-2 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex flex-col items-center justify-center gap-1";
         if (lblPagaCon) lblPagaCon.textContent = "Paga con (C$):";
@@ -665,35 +766,42 @@ function seleccionarMetodoPagoPOS(metodo) {
 function calcularCambioPOS() {
     const inputPago = document.getElementById("pos-monto-pago");
     const lblCambio = document.getElementById("pos-monto-cambio");
+    const lblSecundario = document.getElementById("lbl-cambio-secundario");
     if (!lblCambio) return;
 
     const { total } = obtenerTotalesTicket();
     const montoPago = inputPago ? (parseFloat(inputPago.value) || 0) : 0;
 
     if (total <= 0 || montoPago <= 0) {
-        lblCambio.textContent = monedaPagoPOS === 'NIO' ? "C$ 0.00" : "$0.00";
+        lblCambio.textContent = "C$ 0.00";
+        if (lblSecundario) lblSecundario.textContent = "";
         lblCambio.className = "text-emerald-700 text-lg font-black";
         return;
     }
 
     if (monedaPagoPOS === 'USD') {
-        const cambioUSD = montoPago - total;
-        if (cambioUSD >= 0) {
-            lblCambio.textContent = `$${cambioUSD.toFixed(2)}`;
+        const totalUSD = total / TASA_CAMBIO_POS;
+        const cambioUSD = montoPago - totalUSD;
+        if (cambioUSD >= -0.001) {
+            const cambioNIO = cambioUSD * TASA_CAMBIO_POS;
+            lblCambio.textContent = `C$ ${cambioNIO.toFixed(2)}`;
+            if (lblSecundario) lblSecundario.textContent = `ó $${cambioUSD.toFixed(2)} USD`;
             lblCambio.className = "text-emerald-700 text-lg font-black";
         } else {
-            lblCambio.textContent = `Faltan $${Math.abs(cambioUSD).toFixed(2)}`;
+            lblCambio.textContent = `Faltan $${Math.abs(cambioUSD).toFixed(2)} USD`;
+            if (lblSecundario) lblSecundario.textContent = `(≈ C$ ${(Math.abs(cambioUSD) * TASA_CAMBIO_POS).toFixed(2)})`;
             lblCambio.className = "text-red-600 text-xs font-bold";
         }
     } else {
-        const totalNIO = redondearComercialArribaNIO(total * TASA_CAMBIO_POS);
-        const cambioNIO = montoPago - totalNIO;
+        const cambioNIO = montoPago - total;
         if (cambioNIO >= 0) {
             const cambioEquivUSD = cambioNIO / TASA_CAMBIO_POS;
-            lblCambio.textContent = `C$ ${cambioNIO.toFixed(2)} ($${cambioEquivUSD.toFixed(2)})`;
-            lblCambio.className = "text-emerald-700 text-sm font-black";
+            lblCambio.textContent = `C$ ${cambioNIO.toFixed(2)}`;
+            if (lblSecundario) lblSecundario.textContent = `≈ $${cambioEquivUSD.toFixed(2)} USD`;
+            lblCambio.className = "text-emerald-700 text-lg font-black";
         } else {
             lblCambio.textContent = `Faltan C$ ${Math.abs(cambioNIO).toFixed(2)}`;
+            if (lblSecundario) lblSecundario.textContent = "";
             lblCambio.className = "text-red-600 text-xs font-bold";
         }
     }
@@ -721,30 +829,32 @@ async function procesarCobroPOS() {
     const inputPago = document.getElementById("pos-monto-pago");
     const montoPagoIngresado = inputPago ? (parseFloat(inputPago.value) || 0) : 0;
 
-    if (monedaPagoPOS === 'USD' && montoPagoIngresado < total) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Monto insuficiente',
-            text: `El total a cobrar es $${total.toFixed(2)}. Ingresa un monto en dólares igual o mayor.`,
-            confirmButtonColor: '#e11d48'
-        });
-        return;
-    }
+    let montoRecibidoCordobas = 0;
 
-    const totalCordobas = redondearComercialArribaNIO(total * TASA_CAMBIO_POS);
-    if (monedaPagoPOS === 'NIO' && montoPagoIngresado < totalCordobas) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Monto insuficiente',
-            text: `El total a cobrar es C$ ${totalCordobas.toFixed(2)} ($${total.toFixed(2)}). Ingresa un monto en córdobas igual o mayor.`,
-            confirmButtonColor: '#e11d48'
-        });
-        return;
+    if (monedaPagoPOS === 'USD') {
+        const totalUSD = total / TASA_CAMBIO_POS;
+        if (montoPagoIngresado + 0.009 < totalUSD) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Monto insuficiente',
+                text: `El total a cobrar es $${totalUSD.toFixed(2)} USD (C$ ${total.toFixed(2)}). Ingresa un monto en dólares igual o mayor.`,
+                confirmButtonColor: '#e11d48'
+            });
+            return;
+        }
+        montoRecibidoCordobas = montoPagoIngresado * TASA_CAMBIO_POS;
+    } else {
+        if (montoPagoIngresado < total) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Monto insuficiente',
+                text: `El total a cobrar es C$ ${total.toFixed(2)}. Ingresa un monto en córdobas igual o mayor.`,
+                confirmButtonColor: '#e11d48'
+            });
+            return;
+        }
+        montoRecibidoCordobas = montoPagoIngresado;
     }
-
-    const montoRecibidoUSD = monedaPagoPOS === 'USD'
-        ? montoPagoIngresado
-        : (montoPagoIngresado / TASA_CAMBIO_POS);
 
     // Bloquear inmediatamente para impedir doble clic
     cobroEnProcesoPOS = true;
@@ -762,7 +872,9 @@ async function procesarCobroPOS() {
         datos.append("iva", iva.toFixed(2));
         datos.append("total", total.toFixed(2));
         datos.append("moneda_pago", monedaPagoPOS);
-        datos.append("monto_recibido", montoRecibidoUSD.toFixed(2));
+        datos.append("monto_recibido", montoRecibidoCordobas.toFixed(2));
+        const tieneMayorista = ticketPOS.some(i => i.tipo_precio === 'MAYORISTA');
+        datos.append("es_mayorista", (modoMayoristaActivo || tieneMayorista) ? "1" : "0");
         datos.append("carrito", JSON.stringify(ticketPOS));
 
         const res = await fetch("/Tienda_perfumenes/controllers/crud_pos.php", {
@@ -778,15 +890,16 @@ async function procesarCobroPOS() {
 
             imprimirFacturaPOS(data, copiaItems, subtotal, total, montoPagoIngresado, monedaPagoPOS);
 
-            const cambioUSD = parseFloat(data.cambio);
-            const textoCambio = monedaPagoPOS === 'NIO'
-                ? `C$ ${(cambioUSD * TASA_CAMBIO_POS).toFixed(2)} ($${cambioUSD.toFixed(2)})`
-                : `$${cambioUSD.toFixed(2)}`;
+            const cambioNIO = parseFloat(data.cambio || 0);
+            const cambioUSD = cambioNIO / TASA_CAMBIO_POS;
+            const textoCambio = (monedaPagoPOS === 'USD')
+                ? `C$ ${cambioNIO.toFixed(2)} (ó $${cambioUSD.toFixed(2)} USD)`
+                : `C$ ${cambioNIO.toFixed(2)}`;
 
             await Swal.fire({
                 icon: 'success',
                 title: '¡Venta Completada!',
-                html: `Factura: <b>${data.factura}</b><br>Total: <b>$${total.toFixed(2)}</b><br>Cambio: <b>${textoCambio}</b>`,
+                html: `Factura: <b>${data.factura}</b><br>Total: <b>C$ ${total.toFixed(2)}</b><br>Cambio: <b>${textoCambio}</b>`,
                 confirmButtonColor: '#e11d48'
             });
 
@@ -834,25 +947,28 @@ function imprimirFacturaPOS(dataVenta, items, subtotal, total, montoOriginal, mo
     let filasProductos = "";
     items.forEach(i => {
         const importe = i.cantidad * i.precio;
+        const etiquetaMayor = (i.tipo_precio === 'MAYORISTA')
+            ? ` <span style="font-size: 7.5px; font-weight: 800; background: #fef3c7; color: #92400e; padding: 1px 3px; border-radius: 3px; border: 0.5px solid #fde68a;">[POR MAYOR]</span>`
+            : '';
         filasProductos += `
             <tr style="border-bottom: 1px solid rgba(0,0,0,0.08);">
                 <td style="text-align: center; padding: 5px 2px; font-weight: 700;">${i.cantidad}</td>
                 <td style="padding: 5px 4px;">
-                    <div style="font-weight: 700; font-size: 10px;">${i.nombre.toUpperCase()}</div>
-                    <div style="font-size: 8.5px; color: #4b5563;">SKU: ${i.sku || 'S/N'} · $${i.precio.toFixed(2)} c/u</div>
+                    <div style="font-weight: 700; font-size: 10px;">${i.nombre.toUpperCase()}${etiquetaMayor}</div>
+                    <div style="font-size: 8.5px; color: #4b5563;">SKU: ${i.sku || 'S/N'} · C$ ${i.precio.toFixed(2)} c/u</div>
                 </td>
-                <td style="text-align: right; padding: 5px 2px; font-weight: 800;">$${importe.toFixed(2)}</td>
+                <td style="text-align: right; padding: 5px 2px; font-weight: 800;">C$ ${importe.toFixed(2)}</td>
             </tr>
         `;
     });
 
-    const cambioUSD = parseFloat(dataVenta.cambio || 0);
-    const pagoTexto = moneda === 'NIO'
-        ? `C$ ${montoOriginal.toFixed(2)} ($${(montoOriginal / TASA_CAMBIO_POS).toFixed(2)})`
-        : `$${montoOriginal.toFixed(2)}`;
-    const cambioTexto = moneda === 'NIO'
-        ? `C$ ${(cambioUSD * TASA_CAMBIO_POS).toFixed(2)} ($${cambioUSD.toFixed(2)})`
-        : `$${cambioUSD.toFixed(2)}`;
+    const cambioNIO = parseFloat(dataVenta.cambio || 0);
+    const pagoTexto = moneda === 'USD'
+        ? `$${montoOriginal.toFixed(2)} USD (≈ C$ ${(montoOriginal * TASA_CAMBIO_POS).toFixed(2)})`
+        : `C$ ${montoOriginal.toFixed(2)}`;
+    const cambioTexto = moneda === 'USD'
+        ? `C$ ${cambioNIO.toFixed(2)} (ó $${(cambioNIO / TASA_CAMBIO_POS).toFixed(2)} USD)`
+        : `C$ ${cambioNIO.toFixed(2)}`;
 
     const ventana = window.open('', '_blank');
     if (!ventana) return;
@@ -921,13 +1037,13 @@ function imprimirFacturaPOS(dataVenta, items, subtotal, total, montoOriginal, mo
                     </table>
                     <div class="line-solid"></div>
                     <div style="display:flex; justify-content:space-between; font-size:9.5px;">
-                        <span>Subtotal:</span><b>$${subtotal.toFixed(2)}</b>
+                        <span>Subtotal:</span><b>C$ ${subtotal.toFixed(2)}</b>
                     </div>
                     <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; margin-top:3px;">
-                        <span>TOTAL USD:</span><span>$${total.toFixed(2)}</span>
+                        <span>TOTAL CÓRDOBAS:</span><span>C$ ${total.toFixed(2)}</span>
                     </div>
-                    <div style="display:flex; justify-content:space-between; font-size:9.5px; font-weight:700;">
-                        <span>TOTAL CÓRDOBAS:</span><span>C$ ${redondearComercialArribaNIO(total * TASA_CAMBIO_POS).toFixed(2)}</span>
+                    <div style="display:flex; justify-content:space-between; font-size:9.5px; font-weight:700; color:#4b5563;">
+                        <span>EQUIVALENTE USD:</span><span>$${(total / TASA_CAMBIO_POS).toFixed(2)} USD (T.C. ${TASA_CAMBIO_POS})</span>
                     </div>
                     <div class="line-dashed"></div>
                     <div style="display:flex; justify-content:space-between; font-size:9.5px;">

@@ -130,9 +130,17 @@ async function verDetalleVenta(ventaId) {
                 tbody.innerHTML = "";
                 items.forEach(it => {
                     const sub = it.cantidad * it.precio;
+                    const badgeMayor = (it.tipo_precio === 'MAYORISTA')
+                        ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-100 text-amber-900 border border-amber-300">Por Mayor</span>`
+                        : '';
                     tbody.innerHTML += `
                         <tr class="hover:bg-rose-50/40">
-                            <td class="py-2.5 px-3 font-semibold text-noir">${it.nombre}</td>
+                            <td class="py-2.5 px-3 font-semibold text-noir">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span>${it.nombre}</span>
+                                    ${badgeMayor}
+                                </div>
+                            </td>
                             <td class="py-2.5 px-3 font-mono text-zinc-500 text-[11px]">${it.sku}</td>
                             <td class="py-2.5 px-3 text-center font-bold text-noir">${it.cantidad}</td>
                             <td class="py-2.5 px-3 text-right font-medium text-noir">$${it.precio.toFixed(2)}</td>
@@ -211,15 +219,15 @@ async function imprimirTicketVenta(ventaId) {
                     <td style="text-align: center; padding: 5px 2px; font-weight: 700;">${i.cantidad}</td>
                     <td style="padding: 5px 4px;">
                         <div style="font-weight: 700; font-size: 10px;">${i.nombre.toUpperCase()}</div>
-                        <div style="font-size: 8.5px; color: #4b5563;">SKU: ${i.sku || 'S/N'} · $${i.precio.toFixed(2)} c/u</div>
+                        <div style="font-size: 8.5px; color: #4b5563;">SKU: ${i.sku || 'S/N'} · C$ ${i.precio.toFixed(2)} c/u</div>
                     </td>
-                    <td style="text-align: right; padding: 5px 2px; font-weight: 800;">$${importe.toFixed(2)}</td>
+                    <td style="text-align: right; padding: 5px 2px; font-weight: 800;">C$ ${importe.toFixed(2)}</td>
                 </tr>
             `;
         });
 
-        const cambioTexto = `$${fac.cambio.toFixed(2)}`;
-        const pagoTexto = `$${fac.monto_recibido.toFixed(2)}`;
+        const cambioTexto = `C$ ${fac.cambio.toFixed(2)}`;
+        const pagoTexto = `C$ ${fac.monto_recibido.toFixed(2)}`;
 
         const ventana = window.open('', '_blank');
         if (!ventana) {
@@ -297,13 +305,13 @@ async function imprimirTicketVenta(ventaId) {
                         </table>
                         <div class="line-solid"></div>
                         <div style="display:flex; justify-content:space-between; font-size:9.5px;">
-                            <span>Subtotal:</span><b>$${fac.subtotal.toFixed(2)}</b>
+                            <span>Subtotal:</span><b>C$ ${fac.subtotal.toFixed(2)}</b>
                         </div>
                         <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:900; margin-top:3px;">
-                            <span>TOTAL USD:</span><span>$${fac.total.toFixed(2)}</span>
+                            <span>TOTAL CÓRDOBAS:</span><span>C$ ${fac.total.toFixed(2)}</span>
                         </div>
-                        <div style="display:flex; justify-content:space-between; font-size:9.5px; font-weight:700;">
-                            <span>TOTAL CÓRDOBAS:</span><span>C$ ${(fac.total * TASA_CAMBIO_FACTURAS).toFixed(2)}</span>
+                        <div style="display:flex; justify-content:space-between; font-size:9.5px; font-weight:700; color:#4b5563;">
+                            <span>EQUIVALENTE USD:</span><span>$${(fac.total / TASA_CAMBIO_FACTURAS).toFixed(2)} USD</span>
                         </div>
                         <div class="line-dashed"></div>
                         <div style="display:flex; justify-content:space-between; font-size:9.5px;">

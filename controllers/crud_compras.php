@@ -21,10 +21,15 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         exit;
     }
 
-    $sql = "SELECT id, sku, nombre, precio_venta, stock_actual, imagen_url, activo 
-            FROM productos 
-            WHERE proveedor_id = ? 
-            ORDER BY activo DESC, nombre ASC";
+    $sql = "SELECT p.id, p.sku, p.nombre, p.precio_venta, p.stock_actual, p.stock_minimo, p.stock_maximo, p.imagen_url, p.activo,
+            COALESCE(
+                p.precio_compra,
+                (SELECT dc.precio_costo FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.producto_id = p.id AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                0.00
+            ) AS ultimo_costo
+            FROM productos p 
+            WHERE p.proveedor_id = ? 
+            ORDER BY p.activo DESC, p.nombre ASC";
 
     $stmt = $conn->prepare($sql);
     $productos = [];
@@ -35,10 +40,15 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         $resultado = $stmt->get_result();
 
         $stmtVar = $conn->prepare("
-            SELECT id, producto_id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, imagen_url, activo 
-            FROM variantes_producto 
-            WHERE producto_id = ? 
-            ORDER BY activo DESC, id ASC
+            SELECT vp.id, vp.producto_id, vp.nombre_variante, vp.color, vp.medida, vp.sku_variante, vp.precio_venta, vp.stock_actual, vp.stock_minimo, vp.stock_maximo, vp.imagen_url, vp.activo,
+            COALESCE(
+                vp.precio_compra,
+                (SELECT dc.precio_costo FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.variante_id = vp.id AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                0.00
+            ) AS ultimo_costo
+            FROM variantes_producto vp 
+            WHERE vp.producto_id = ? 
+            ORDER BY vp.activo DESC, vp.id ASC
         ");
 
         if ($resultado && $resultado->num_rows > 0) {
@@ -94,6 +104,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
             c.fecha,
             c.fecha_entrega,
             c.fecha_cancelacion,
+            c.proveedor_id,
             COALESCE(pr.nombre, 'Sin Proveedor') AS nombre_proveedor
         FROM compras c
         LEFT JOIN proveedores pr ON c.proveedor_id = pr.id
@@ -316,8 +327,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
         if ($compra_id <= 0) throw new Exception("Identificador de compra no válido.");
         if (!in_array($nuevo_estado, ['RECIBIDO', 'CANCELADO'])) throw new Exception("Estado no válido.");
 
-        // Obtener estado actual y datos de la orden
-        $stmtCheck = $conn->prepare("SELECT numero_orden, numero_factura_proveedor, status, total FROM compras WHERE id = ? LIMIT 1");
+        // Obtener estado actual y datos de la orden (incluyendo proveedor para verificar si es interno)
+        $stmtCheck = $conn->prepare("SELECT c.numero_orden, c.numero_factura_proveedor, c.status, c.total, c.proveedor_id, pr.nombre AS proveedor_nombre 
+                                      FROM compras c 
+                                      LEFT JOIN proveedores pr ON c.proveedor_id = pr.id 
+                                      WHERE c.id = ? LIMIT 1");
         $stmtCheck->bind_param("i", $compra_id);
         $stmtCheck->execute();
         $resCompra = $stmtCheck->get_result();
@@ -329,6 +343,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
         $compraData   = $resCompra->fetch_assoc();
         $estadoActual = $compraData['status'];
         $numeroOrden  = $compraData['numero_orden'];
+        $provId       = intval($compraData['proveedor_id'] ?? 0);
+        $provNombre   = strtolower(trim($compraData['proveedor_nombre'] ?? ''));
+        $esProveedorInterno = ($provId === 1 || (strpos($provNombre, 'garag') !== false && strpos($provNombre, 'interno') !== false));
         $stmtCheck->close();
 
         if (in_array($estadoActual, ['RECIBIDO', 'CANCELADO'])) {
@@ -347,9 +364,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
         // ====================================================================
         if ($nuevo_estado === 'RECIBIDO') {
 
-            if (empty($factura_prov)) {
+            // Solo es obligatorio el número de factura/voucher si NO es el proveedor interno (ID 1 o Garagón Interno)
+            if (!$esProveedorInterno && empty($factura_prov)) {
                 throw new Exception("El número de factura del proveedor es obligatorio.");
             }
+
+            $factura_guardar = !empty($factura_prov) ? $factura_prov : null;
 
             $itemsRecibidos = json_decode($items_json, true);
             if (empty($itemsRecibidos) || !is_array($itemsRecibidos)) {
@@ -408,8 +428,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                         $stmtSumarStockVar->bind_param("ii", $cantRecibida, $variante_id);
                         $stmtSumarStockVar->execute();
 
+                        // Actualizar último precio de compra en la variante si se recibió con costo válido
+                        if ($precioCosto > 0) {
+                            $stmtUpCostoVar = $conn->prepare("UPDATE variantes_producto SET precio_compra = ? WHERE id = ?");
+                            if ($stmtUpCostoVar) {
+                                $stmtUpCostoVar->bind_param("di", $precioCosto, $variante_id);
+                                $stmtUpCostoVar->execute();
+                                $stmtUpCostoVar->close();
+                            }
+                        }
+
                         // Movimiento Kardex
-                        $notaKardex = "Entrada por compra orden: $numeroOrden (Variante: $nomVar | Fac: $factura_prov)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
+                        $facTexto = !empty($factura_guardar) ? "Fac: $factura_guardar" : ($esProveedorInterno ? "Surtido Interno" : "Sin Fac");
+                        $notaKardex = "Entrada por compra orden: $numeroOrden (Variante: $nomVar | $facTexto)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
                         $stmtMovimiento->bind_param("iiis", $prod_id, $usuario_id, $cantRecibida, $notaKardex);
                         $stmtMovimiento->execute();
 
@@ -433,8 +464,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
                         $stmtSumarStockProd->bind_param("ii", $cantRecibida, $prod_id);
                         $stmtSumarStockProd->execute();
 
+                        // Actualizar último precio de compra en el producto base si se recibió con costo válido
+                        if ($precioCosto > 0) {
+                            $stmtUpCostoProd = $conn->prepare("UPDATE productos SET precio_compra = ? WHERE id = ?");
+                            if ($stmtUpCostoProd) {
+                                $stmtUpCostoProd->bind_param("di", $precioCosto, $prod_id);
+                                $stmtUpCostoProd->execute();
+                                $stmtUpCostoProd->close();
+                            }
+                        }
+
                         // Movimiento Kardex
-                        $notaKardex = "Entrada por compra orden: $numeroOrden (Fac: $factura_prov)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
+                        $facTexto = !empty($factura_guardar) ? "Fac: $factura_guardar" : ($esProveedorInterno ? "Surtido Interno" : "Sin Fac");
+                        $notaKardex = "Entrada por compra orden: $numeroOrden ($facTexto)" . (!empty($nota_usuario) ? " | $nota_usuario" : "");
                         $stmtMovimiento->bind_param("iiis", $prod_id, $usuario_id, $cantRecibida, $notaKardex);
                         $stmtMovimiento->execute();
 
@@ -452,7 +494,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
             // Actualizar Cabecera de compra con Factura, Notas, Total ajustado y Fecha de entrega
             $stmtUpdateCompra = $conn->prepare("UPDATE compras SET status = 'RECIBIDO', numero_factura_proveedor = ?, notas = ?, total = ?, fecha_entrega = NOW() WHERE id = ?");
-            $stmtUpdateCompra->bind_param("ssdi", $factura_prov, $nota_usuario, $nuevoTotalCalculado, $compra_id);
+            $stmtUpdateCompra->bind_param("ssdi", $factura_guardar, $nota_usuario, $nuevoTotalCalculado, $compra_id);
             $stmtUpdateCompra->execute();
 
         // ====================================================================

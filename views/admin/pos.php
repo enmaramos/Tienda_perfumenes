@@ -80,7 +80,7 @@ function calcularPrecioPromoPOS($precioBase, $promo) {
 
 // Preparar consulta de variantes activas por producto
 $stmtVarPOS = $conn->prepare("
-    SELECT id, producto_id, nombre_variante, color, medida, sku_variante, precio_venta, stock_actual, imagen_url
+    SELECT id, producto_id, nombre_variante, color, medida, sku_variante, precio_venta, precio_mayorista, stock_actual, imagen_url
     FROM variantes_producto
     WHERE producto_id = ? AND activo = 1
     ORDER BY id ASC
@@ -89,7 +89,7 @@ $stmtVarPOS = $conn->prepare("
 // Obtener productos activos para el catálogo POS junto con sus variantes
 $productosPOS = [];
 $sqlProductos = "
-    SELECT p.id, p.sku, p.nombre, p.descripcion, p.precio_venta, p.stock_actual, p.imagen_url,
+    SELECT p.id, p.sku, p.nombre, p.descripcion, p.precio_venta, p.precio_mayorista, p.genero, p.tipo, p.stock_actual, p.imagen_url,
            COALESCE(c.nombre, 'General') AS categoria
     FROM productos p
     LEFT JOIN categorias c ON p.categoria_id = c.id
@@ -102,6 +102,7 @@ if ($resProd) {
         $prodId = intval($p['id']);
         $imgBase = !empty($p['imagen_url']) ? '/Tienda_perfumenes/' . $p['imagen_url'] : '';
         $precioBaseProd = floatval($p['precio_venta']);
+        $precioMayoristaProd = !empty($p['precio_mayorista']) ? floatval($p['precio_mayorista']) : null;
 
         $promoP = $promosPorProducto[$prodId] ?? null;
         $precioPromoP = $promoP ? calcularPrecioPromoPOS($precioBaseProd, $promoP) : $precioBaseProd;
@@ -115,37 +116,42 @@ if ($resProd) {
             while ($v = $resV->fetch_assoc()) {
                 $vId = intval($v['id']);
                 $precioBaseVar = floatval($v['precio_venta']);
+                $precioMayoristaVar = !empty($v['precio_mayorista']) ? floatval($v['precio_mayorista']) : null;
                 $promoV = $promosPorVariante[$vId] ?? null;
                 $precioPromoV = $promoV ? calcularPrecioPromoPOS($precioBaseVar, $promoV) : $precioBaseVar;
                 $tienePromoV = ($promoV !== null && $precioPromoV < $precioBaseVar);
 
                 $listaVariantes[] = [
-                    'id'              => $vId,
-                    'producto_id'     => $prodId,
-                    'nombre_variante' => $v['nombre_variante'],
-                    'color'           => $v['color'] ?? '',
-                    'medida'          => $v['medida'] ?? '',
-                    'sku'             => $v['sku_variante'] ?: 'S/N',
-                    'precio'          => $precioBaseVar,
-                    'precio_promo'    => $precioPromoV,
-                    'tiene_promo'     => $tienePromoV,
-                    'stock'           => intval($v['stock_actual']),
-                    'imagen'          => !empty($v['imagen_url']) ? '/Tienda_perfumenes/' . $v['imagen_url'] : $imgBase
+                    'id'               => $vId,
+                    'producto_id'      => $prodId,
+                    'nombre_variante'  => $v['nombre_variante'],
+                    'color'            => $v['color'] ?? '',
+                    'medida'           => $v['medida'] ?? '',
+                    'sku'              => $v['sku_variante'] ?: 'S/N',
+                    'precio'           => $precioBaseVar,
+                    'precio_mayorista' => $precioMayoristaVar,
+                    'precio_promo'     => $precioPromoV,
+                    'tiene_promo'      => $tienePromoV,
+                    'stock'            => intval($v['stock_actual']),
+                    'imagen'           => !empty($v['imagen_url']) ? '/Tienda_perfumenes/' . $v['imagen_url'] : $imgBase
                 ];
             }
         }
 
         $productosPOS[] = [
-            'id'           => $prodId,
-            'sku'          => $p['sku'] ?? 'S/N',
-            'nombre'       => $p['nombre'],
-            'precio'       => $precioBaseProd,
-            'precio_promo' => $precioPromoP,
-            'tiene_promo'  => $tienePromoP,
-            'stock'        => intval($p['stock_actual']),
-            'categoria'    => $p['categoria'],
-            'imagen'       => $imgBase,
-            'variantes'    => $listaVariantes
+            'id'               => $prodId,
+            'sku'              => $p['sku'] ?? 'S/N',
+            'nombre'           => $p['nombre'],
+            'genero'           => $p['genero'] ?? 'Mujer',
+            'tipo'             => $p['tipo'] ?? 'Perfume',
+            'precio'           => $precioBaseProd,
+            'precio_mayorista' => $precioMayoristaProd,
+            'precio_promo'     => $precioPromoP,
+            'tiene_promo'      => $tienePromoP,
+            'stock'            => intval($p['stock_actual']),
+            'categoria'        => $p['categoria'],
+            'imagen'           => $imgBase,
+            'variantes'        => $listaVariantes
         ];
     }
 }
@@ -231,18 +237,18 @@ if ($stmtVarPOS) {
               <div class="space-y-1 text-xs text-rose-900">
                 <div class="flex justify-between items-center">
                   <span class="font-semibold">Subtotal:</span>
-                  <span id="ticket-subtotal" class="font-extrabold text-sm text-noir">$0.00</span>
+                  <span id="ticket-subtotal" class="font-extrabold text-sm text-noir">C$ 0.00</span>
                 </div>
                 <!-- IVA oculto temporalmente por solicitud -->
                 <div class="hidden justify-between">
                   <span>IVA (15%):</span>
-                  <span id="ticket-iva" class="font-bold">$0.00</span>
+                  <span id="ticket-iva" class="font-bold">C$ 0.00</span>
                 </div>
                 <div class="flex justify-between items-baseline text-base font-extrabold text-noir pt-1 border-t border-rose-100">
                   <span>Total General:</span>
                   <div class="text-right">
-                    <span id="ticket-total" class="text-rose-600 font-serif text-2xl font-black block leading-tight">$0.00</span>
-                    <span id="ticket-total-cordobas" class="text-[11px] font-bold text-rose-700">Equivalente: C$ 0.00</span>
+                    <span id="ticket-total" class="text-rose-600 font-serif text-2xl font-black block leading-tight">C$ 0.00</span>
+                    <span id="ticket-total-cordobas" class="text-[11px] font-bold text-rose-700">Equivalente: $0.00 USD</span>
                   </div>
                 </div>
               </div>
@@ -281,22 +287,22 @@ if ($stmtVarPOS) {
     <div class="p-6 space-y-5">
       <!-- Resumen de Total a Pagar -->
       <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 text-center space-y-1">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-800 block">Total a Pagar</span>
-        <p id="modal-cobro-total-usd" class="font-serif font-black text-3xl text-rose-600 leading-none">$0.00</p>
-        <p id="modal-cobro-total-nio" class="text-xs font-bold text-rose-900 pt-1">Equivalente: C$ 0.00 (T.C. 36.8)</p>
+        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-800 block">Total a Cobrar</span>
+        <p id="modal-cobro-total-nio" class="font-serif font-black text-3xl text-rose-600 leading-none">C$ 0.00</p>
+        <p id="modal-cobro-total-usd" class="text-xs font-bold text-rose-900 pt-1">Equivalente: $0.00 USD (T.C. 36.65)</p>
       </div>
 
-      <!-- Selección de Método / Moneda de Pago -->
+      <!-- Selección de Método / Moneda de Pago: CÓRDOBAS POR DEFECTO -->
       <div class="space-y-2">
-        <label class="block text-[11px] font-bold text-rose-900 uppercase tracking-wider">Método de Pago:</label>
+        <label class="block text-[11px] font-bold text-rose-900 uppercase tracking-wider">Moneda de Pago:</label>
         <div class="grid grid-cols-3 gap-2">
-          <button type="button" id="btn-metodo-usd" onclick="seleccionarMetodoPagoPOS('USD')" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex flex-col items-center justify-center gap-1">
+          <button type="button" id="btn-metodo-nio" onclick="seleccionarMetodoPagoPOS('NIO')" class="py-2.5 px-2 rounded-xl text-xs font-bold bg-rose-600 text-white shadow-sm transition-all cursor-pointer flex flex-col items-center justify-center gap-1">
+            <span class="font-extrabold text-sm leading-none">C$</span>
+            <span>Córdobas (C$)</span>
+          </button>
+          <button type="button" id="btn-metodo-usd" onclick="seleccionarMetodoPagoPOS('USD')" class="py-2.5 px-2 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex flex-col items-center justify-center gap-1">
             <i class="ph-bold ph-currency-dollar text-base"></i>
             <span>Dólares ($)</span>
-          </button>
-          <button type="button" id="btn-metodo-nio" onclick="seleccionarMetodoPagoPOS('NIO')" class="py-2.5 px-2 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex flex-col items-center justify-center gap-1">
-            <span class="font-extrabold text-sm leading-none">C$</span>
-            <span>Córdobas</span>
           </button>
           <button type="button" id="btn-metodo-transf" onclick="seleccionarMetodoPagoPOS('TRANSFERENCIA')" title="Deshabilitado hasta nuevo aviso" class="py-2.5 px-2 rounded-xl text-xs font-semibold bg-zinc-100 border border-zinc-200 text-zinc-400 cursor-not-allowed flex flex-col items-center justify-center gap-1">
             <i class="ph-bold ph-lock-key text-base"></i>
@@ -308,12 +314,15 @@ if ($stmtVarPOS) {
       <!-- Ingreso de Efectivo y Cálculo de Cambio -->
       <div class="p-4 bg-white rounded-2xl border border-rose-200 space-y-3 shadow-2xs">
         <div class="flex items-center justify-between gap-3">
-          <label id="lbl-paga-con-pos" class="font-bold text-noir text-sm">Paga con ($):</label>
+          <label id="lbl-paga-con-pos" class="font-bold text-noir text-sm">Paga con (C$):</label>
           <input type="number" step="0.01" id="pos-monto-pago" oninput="calcularCambioPOS()" placeholder="0.00" class="w-36 text-right bg-rose-50/70 border border-rose-300 rounded-xl px-3 py-2 font-extrabold text-base text-noir focus:outline-none focus:ring-2 focus:ring-rose-500">
         </div>
         <div class="flex items-center justify-between pt-2.5 border-t border-rose-100">
-          <span class="text-rose-800 text-sm font-bold">Cambio a entregar:</span>
-          <span id="pos-monto-cambio" class="text-emerald-700 text-lg font-black">$0.00</span>
+          <div>
+            <span class="text-rose-800 text-sm font-bold block">Cambio a entregar:</span>
+            <span id="lbl-cambio-secundario" class="text-[10px] text-emerald-700 font-bold block"></span>
+          </div>
+          <span id="pos-monto-cambio" class="text-emerald-700 text-lg font-black">C$ 0.00</span>
         </div>
       </div>
     </div>
@@ -369,4 +378,4 @@ if ($stmtVarPOS) {
     window.hayCajaAbiertaPOS = <?= json_encode($hayCajaAbiertaPOS) ?>;
 </script>
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/pos.js"></script>
+<script src="/Tienda_perfumenes/assets/js/pos.js?v=<?= time() ?>"></script>

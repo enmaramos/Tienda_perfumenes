@@ -225,6 +225,11 @@ async function cargarProductosPorProveedor(proveedorId) {
                              <span class="material-symbols-outlined text-[16px]">add</span>
                            </button>`;
 
+                    const ultimoCostoVar = parseFloat(v.ultimo_costo || 0);
+                    const labelCostoVar = ultimoCostoVar > 0
+                        ? `<span class="block text-xs font-bold text-zinc-700" title="Último precio de compra registrado">C$ ${ultimoCostoVar.toFixed(2)}</span>`
+                        : `<span class="block text-[11px] text-zinc-400 font-medium italic" title="Sin compra previa registrada">C$ 0.00</span>`;
+
                     filasVariantes += `
                         <div class="flex items-center gap-2.5 p-2 bg-rose-50/50 hover:bg-rose-50 border border-rose-100 rounded-xl transition-all">
                             <div class="w-9 h-9 bg-white border border-rose-100 rounded-lg overflow-hidden flex justify-center items-center shrink-0">
@@ -244,9 +249,7 @@ async function cargarProductosPorProveedor(proveedorId) {
                                 </div>
                             </div>
                             <div class="flex items-center gap-2.5 shrink-0">
-                                <span class="block text-xs font-bold ${varActiva ? 'text-primary' : 'text-error'}">
-                                    C$ ${parseFloat(v.precio_venta || 0).toFixed(2)}
-                                </span>
+                                ${labelCostoVar}
                                 ${btnAgregarVar}
                             </div>
                         </div>`;
@@ -267,6 +270,11 @@ async function cargarProductosPorProveedor(proveedorId) {
                         </div>
                     </div>`;
             }
+
+            const ultimoCosto = parseFloat(prod.ultimo_costo || 0);
+            const labelCostoProd = ultimoCosto > 0
+                ? `<span class="block text-xs font-bold text-zinc-700" title="Último precio de compra registrado">C$ ${ultimoCosto.toFixed(2)}</span>`
+                : `<span class="block text-[11px] text-zinc-400 font-medium italic" title="Sin compra previa registrada">C$ 0.00</span>`;
 
             const htmlProducto = `
                 <div class="${contenedorClases}">
@@ -295,9 +303,7 @@ async function cargarProductosPorProveedor(proveedorId) {
 
                         <!-- PRECIO Y BOTÓN + -->
                         <div class="flex items-center gap-3 shrink-0">
-                            <span class="block text-xs font-bold ${esActivo ? 'text-primary' : 'text-error'}">
-                                C$ ${parseFloat(prod.precio_venta).toFixed(2)}
-                            </span>
+                            ${labelCostoProd}
                             ${botonAgregar}
                         </div>
                     </div>
@@ -424,8 +430,8 @@ function agregarAlCarrito(producto, variante = null) {
         itemExistente.cantidad += 1;
     } else {
         const costoBase = variante
-            ? (parseFloat(variante.precio_venta) || parseFloat(producto.precio_venta) || 0.00)
-            : (parseFloat(producto.precio_venta) || 0.00);
+            ? (parseFloat(variante.ultimo_costo || 0) || 0.00)
+            : (parseFloat(producto.ultimo_costo || 0) || 0.00);
 
         const imgPath = (variante && variante.imagen_url) ? variante.imagen_url : producto.imagen_url;
         const etiquetaVariante = variante
@@ -442,6 +448,9 @@ function agregarAlCarrito(producto, variante = null) {
             precio_costo: costoBase,
             precio_anterior: costoBase,
             cantidad: 1,
+            stock_actual: variante ? parseInt(variante.stock_actual || 0) : parseInt(producto.stock_actual || 0),
+            stock_maximo: variante ? parseInt(variante.stock_maximo || 0) : parseInt(producto.stock_maximo || 0),
+            stock_minimo: variante ? parseInt(variante.stock_minimo || 0) : parseInt(producto.stock_minimo || 0),
             imagen_url: imgPath ? `/Tienda_perfumenes/${imgPath}` : null
         });
     }
@@ -573,14 +582,21 @@ function renderizarCarrito() {
 
         const precioAnteriorTexto = item.precio_anterior && item.precio_anterior > 0
             ? `C$ ${item.precio_anterior.toFixed(2)}`
-            : `C$ ${item.precio_costo.toFixed(2)}`;
+            : `Sin compra previa`;
 
         const badgeTipo = item.variante_id
             ? `<span class="inline-block text-[9px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold uppercase">Variante: ${item.variante_nombre}</span>`
             : `<span class="inline-block text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase">Producto Principal</span>`;
 
+        const sMax = parseInt(item.stock_maximo) || 0;
+        const sAct = parseInt(item.stock_actual) || 0;
+        const superaMax = sMax > 0 && ((item.cantidad > sMax) || ((sAct + item.cantidad) > sMax));
+        const badgeExceso = superaMax
+            ? `<span class="inline-flex items-center gap-1 text-[9px] bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-bold" title="Superará el stock máximo (${sMax}). Proyección: ${sAct + item.cantidad}"><span class="material-symbols-outlined text-[12px] text-amber-700">warning</span> Supera Máx (${sMax})</span>`
+            : '';
+
         const htmlItem = `
-            <div class="bg-white shadow-xs p-3.5 border border-rose-200/80 rounded-2xl animate-fade-in">
+            <div class="bg-white shadow-xs p-3.5 border ${superaMax ? 'border-amber-300 bg-amber-50/20' : 'border-rose-200/80'} rounded-2xl animate-fade-in">
             
                 <!-- FILA SUPERIOR: FOTO, NOMBRE Y SUBTOTAL -->
                 <div class="flex items-center gap-3">
@@ -596,6 +612,7 @@ function renderizarCarrito() {
                         <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                             <p class="text-[10px] text-muted">SKU: ${item.sku}</p>
                             ${badgeTipo}
+                            ${badgeExceso}
                         </div>
                     </div>
 
@@ -616,7 +633,7 @@ function renderizarCarrito() {
                             class="bg-rose-50/40 px-2.5 border border-rose-200 focus:border-rose-500 rounded-lg w-full h-8 font-bold text-noir text-xs outline-none transition-all">
                         
                         <span class="block mt-1 text-[9px] text-muted font-medium">
-                            Precio ref.: <b class="text-noir font-semibold">${precioAnteriorTexto}</b>
+                            Costo ant.: <b class="text-noir font-semibold">${precioAnteriorTexto}</b>
                         </span>
                     </div>
 
@@ -722,29 +739,89 @@ document.addEventListener("DOMContentLoaded", function () {
         // Calcular total actual
         const totalActual = carritoCompra.reduce((acc, item) => acc + (item.cantidad * item.precio_costo), 0);
 
-        // 4. CONFIRMACIÓN PREVIA CON SWEETALERT2
-        const confirmacion = await Swal.fire({
-            title: '¿Confirmar Orden de Compra?',
-            html: `
-                <div class="text-left text-sm space-y-1.5 bg-rose-50/70 p-4 rounded-2xl border border-rose-200/80 text-noir">
-                    <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span></p>
-                    <p><b>Proveedor:</b> ${nombreProveedor}</p>
-                    <p><b>Productos:</b> ${carritoCompra.length} ítem(s)</p>
-                    <p class="text-rose-700 font-black text-base pt-2 border-t border-rose-200/60 mt-2">Total: C$ ${totalActual.toFixed(2)}</p>
-                </div>
-                <p class="text-xs text-muted mt-3">La orden se creará en estado <b class="text-amber-700">PENDIENTE</b> (el stock se ingresará al finalizar la compra).</p>
-            `,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#e11d48',
-            cancelButtonColor: '#181114',
-            confirmButtonText: 'Sí, generar orden',
-            cancelButtonText: 'Revisar pedido',
-            reverseButtons: true,
-            customClass: swalClassesMaisonRose
+        // 4. VERIFICAR SI HAY PRODUCTOS CUYA COMPRA SUPERE EL STOCK MÁXIMO
+        const itemsExcedidos = carritoCompra.filter(item => {
+            const sMax = parseInt(item.stock_maximo) || 0;
+            const sAct = parseInt(item.stock_actual) || 0;
+            return sMax > 0 && ((item.cantidad > sMax) || ((sAct + item.cantidad) > sMax));
         });
 
-        if (!confirmacion.isConfirmed) return;
+        if (itemsExcedidos.length > 0) {
+            let listaHTML = itemsExcedidos.map(it => {
+                const sMax = parseInt(it.stock_maximo) || 0;
+                const sAct = parseInt(it.stock_actual) || 0;
+                const sProy = sAct + it.cantidad;
+                const exceso = sProy - sMax;
+                return `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/90 text-left text-xs mb-2">
+                        <div class="min-w-0 pr-2">
+                            <p class="font-bold text-amber-950 truncate">${it.nombre} ${it.variante_nombre ? '<span class="text-[10px] text-rose-700 font-semibold">(' + it.variante_nombre + ')</span>' : ''}</p>
+                            <p class="text-[10px] text-amber-800">Stock actual: <b>${sAct}</b> · Pide en orden: <b class="text-rose-700">${it.cantidad} uds</b></p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-amber-200/90 text-amber-950 font-black text-[10px]">Máx: ${sMax}</span>
+                            <p class="text-[10px] font-extrabold text-rose-700">Proyección: ${sProy} <span class="text-red-600 font-bold">(+${exceso})</span></p>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            const avisoExceso = await Swal.fire({
+                title: 'Aviso: Stock Máximo Excedido',
+                html: `
+                    <div class="text-left space-y-3">
+                        <p class="text-xs text-zinc-600">La orden de compra generará un inventario que <b>supera el stock máximo configurado</b> para los siguientes productos:</p>
+                        <div class="max-h-52 overflow-y-auto pr-1">
+                            ${listaHTML}
+                        </div>
+                        <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-[11px] text-amber-950 leading-relaxed">
+                            <p class="font-bold text-amber-900 mb-0.5 flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[16px] text-amber-700">warning</span> Advertencia de Stock:
+                            </p>
+                            Debes <b>aumentar el stock máximo en inventario</b> o <b>reducir la cantidad de la orden de compra</b> si no deseas sobreabastecer la tienda.
+                        </div>
+                        <div class="p-2.5 bg-rose-50/70 rounded-xl border border-rose-200/80 text-xs">
+                            <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span> · Total: <b class="text-rose-700 font-black">C$ ${totalActual.toFixed(2)}</b></p>
+                        </div>
+                        <p class="text-xs font-bold text-noir text-center pt-1">¿Deseas autorizar y generar la orden de todas formas?</p>
+                    </div>
+                `,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#181114',
+                confirmButtonText: 'Sí, generar orden de compra',
+                cancelButtonText: 'Revisar / Corregir pedido',
+                reverseButtons: true,
+                customClass: swalClassesMaisonRose
+            });
+
+            if (!avisoExceso.isConfirmed) return;
+        } else {
+            // 4. CONFIRMACIÓN NORMAL CON SWEETALERT2
+            const confirmacion = await Swal.fire({
+                title: '¿Confirmar Orden de Compra?',
+                html: `
+                    <div class="text-left text-sm space-y-1.5 bg-rose-50/70 p-4 rounded-2xl border border-rose-200/80 text-noir">
+                        <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span></p>
+                        <p><b>Proveedor:</b> ${nombreProveedor}</p>
+                        <p><b>Productos:</b> ${carritoCompra.length} ítem(s)</p>
+                        <p class="text-rose-700 font-black text-base pt-2 border-t border-rose-200/60 mt-2">Total: C$ ${totalActual.toFixed(2)}</p>
+                    </div>
+                    <p class="text-xs text-muted mt-3">La orden se creará en estado <b class="text-amber-700">PENDIENTE</b> (el stock se ingresará al finalizar la compra).</p>
+                `,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#e11d48',
+                cancelButtonColor: '#181114',
+                confirmButtonText: 'Sí, generar orden',
+                cancelButtonText: 'Revisar pedido',
+                reverseButtons: true,
+                customClass: swalClassesMaisonRose
+            });
+
+            if (!confirmacion.isConfirmed) return;
+        }
 
         // 5. ENVIAR DATOS
         const datos = new FormData();
@@ -875,6 +952,26 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
         if (data.status === "success") {
             productosOrdenActual = data.items;
 
+            const provId = parseInt(data.compra.proveedor_id || 0);
+            const provNombre = (data.compra.nombre_proveedor || "").toLowerCase();
+            const esInterno = (provId === 1 || (provNombre.includes("garag") && provNombre.includes("interno")));
+
+            const formFinalizar = document.getElementById("form-confirmar-recepcion");
+            if (formFinalizar) {
+                formFinalizar.dataset.esInterno = esInterno ? "1" : "0";
+            }
+
+            const labelFactura = document.getElementById("label-finalizar-factura");
+            if (labelFactura) {
+                if (esInterno) {
+                    labelFactura.innerHTML = `N° de Factura / Voucher <span class="text-zinc-400 font-normal normal-case text-[10px]">(Opcional - Surtido Interno)</span>`;
+                    if (inputFactura) inputFactura.placeholder = "Opcional (Ej: INT-001 o dejar en blanco)";
+                } else {
+                    labelFactura.innerHTML = `N° de Factura del Proveedor <span class="text-red-600">*</span>`;
+                    if (inputFactura) inputFactura.placeholder = "Ej: FAC-PROV-9082";
+                }
+            }
+
             if (data.compra.numero_factura_proveedor) {
                 inputFactura.value = data.compra.numero_factura_proveedor;
             }
@@ -931,8 +1028,10 @@ document.addEventListener("DOMContentLoaded", function () {
             const numFactura = document.getElementById("finalizar_numero_factura").value.trim();
             const notas = document.getElementById("finalizar_notas").value.trim();
 
-            // 1. Factura obligatoria (NO CIERRA EL MODAL)
-            if (!numFactura) {
+            const esInterno = formFinalizar.dataset.esInterno === "1";
+
+            // 1. Factura obligatoria solo si no es surtidor interno (NO CIERRA EL MODAL)
+            if (!esInterno && !numFactura) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'N° de Factura Requerido',
@@ -1252,7 +1351,10 @@ async function verDetalleCompra(compraId) {
             // Asignación de datos
             txtOrden.textContent = `#${c.numero_orden || 'S/N'}`;
             txtProv.textContent = c.nombre_proveedor || 'Sin Proveedor';
-            txtFac.textContent = (c.numero_factura_proveedor && c.numero_factura_proveedor.trim() !== '') ? c.numero_factura_proveedor : 'Sin Factura';
+            const esProvInterno = (c.proveedor_id == 1 || (c.nombre_proveedor && c.nombre_proveedor.toLowerCase().includes('garag') && c.nombre_proveedor.toLowerCase().includes('interno')));
+            txtFac.textContent = (c.numero_factura_proveedor && c.numero_factura_proveedor.trim() !== '') 
+                ? c.numero_factura_proveedor 
+                : (esProvInterno ? 'Surtido Interno (Sin Factura)' : 'Sin Factura');
             txtNotas.textContent = (c.notas && c.notas.trim() !== '') ? c.notas : 'Sin observaciones registradas.';
 
             // Determinar la fecha según el estado

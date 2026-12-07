@@ -12,6 +12,9 @@ include '../../config/conexion.php';
 $sql_categorias = "SELECT id, nombre FROM categorias ORDER BY nombre ASC";
 $resultado_categorias = $conn->query($sql_categorias);
 
+$sql_marcas = "SELECT id, nombre FROM marcas WHERE activo = 1 ORDER BY nombre ASC";
+$resultado_marcas = $conn->query($sql_marcas);
+
 $sql_proveedores = "SELECT id, nombre FROM proveedores ORDER BY nombre ASC";
 $resultado_proveedores = $conn->query($sql_proveedores);
 
@@ -21,15 +24,7 @@ $resultado_proveedores = $conn->query($sql_proveedores);
 |--------------------------------------------------------------------------
 */
 $filtro_categoria = $_GET['categoria'] ?? '';
-$buscar = $_GET['buscar'] ?? '';
-
-/*
-|--------------------------------------------------------------------------
-| CONSULTA PRODUCTOS
-|--------------------------------------------------------------------------
-*/
-// Capturar filtros
-$filtro_categoria = $_GET['categoria'] ?? '';
+$filtro_marca = $_GET['marca'] ?? '';
 $filtro_estado = $_GET['estado'] ?? 'todos';
 $buscar = $_GET['buscar'] ?? '';
 
@@ -39,17 +34,32 @@ $sql = "SELECT
             productos.sku,
             productos.descripcion,
             productos.precio_venta,
+            productos.precio_mayorista,
+            COALESCE(
+                productos.precio_compra,
+                (SELECT dc.precio_costo FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.producto_id = productos.id AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1)
+            ) AS precio_compra,
             productos.stock_actual,
             productos.stock_minimo,
             productos.stock_maximo,
             productos.imagen_url,
             productos.categoria_id,
+            productos.marca_id,
+            productos.genero,
+            productos.tipo,
             productos.proveedor_id,
             productos.activo,
             categorias.nombre AS categoria,
-            proveedores.nombre AS proveedor
+            marcas.nombre AS marca,
+            proveedores.nombre AS proveedor,
+            COALESCE((
+                SELECT GROUP_CONCAT(CONCAT(v.nombre_variante, ' ', COALESCE(v.sku_variante, ''), ' ', COALESCE(v.color, ''), ' ', COALESCE(v.medida, '')) SEPARATOR ' ')
+                FROM variantes_producto v 
+                WHERE v.producto_id = productos.id
+            ), '') AS variantes_info
         FROM productos
         LEFT JOIN categorias ON productos.categoria_id = categorias.id
+        LEFT JOIN marcas ON productos.marca_id = marcas.id
         LEFT JOIN proveedores ON productos.proveedor_id = proveedores.id
         WHERE 1=1";
 
@@ -62,19 +72,39 @@ if (!empty($filtro_categoria) && $filtro_categoria !== 'todos') {
     $types .= "s";
 }
 
-// Filtro por Estado (Activo/Inactivo)
-if ($filtro_estado !== 'todos') {
+if (!empty($filtro_marca) && $filtro_marca !== 'todos') {
+    $sql .= " AND marcas.nombre = ?";
+    $params[] = $filtro_marca;
+    $types .= "s";
+}
+
+// Filtro por Estado (Activo/Inactivo/Exceso de stock)
+if ($filtro_estado === 'exceso_stock') {
+    $sql .= " AND productos.stock_maximo > 0 AND productos.stock_actual > productos.stock_maximo";
+} elseif ($filtro_estado !== 'todos') {
     $sql .= " AND productos.activo = ?";
     $params[] = intval($filtro_estado);
     $types .= "i";
 }
 
 if (!empty($buscar)) {
-    $sql .= " AND (productos.nombre LIKE ? OR productos.sku LIKE ?)";
-    $busqueda = "\%{$buscar}%";
+    $sql .= " AND (
+        productos.nombre LIKE ? 
+        OR productos.sku LIKE ?
+        OR EXISTS (
+            SELECT 1 FROM variantes_producto vp 
+            WHERE vp.producto_id = productos.id 
+            AND (vp.nombre_variante LIKE ? OR vp.sku_variante LIKE ? OR vp.color LIKE ? OR vp.medida LIKE ?)
+        )
+    )";
+    $busqueda = "%{$buscar}%";
     $params[] = $busqueda;
     $params[] = $busqueda;
-    $types .= "ss";
+    $params[] = $busqueda;
+    $params[] = $busqueda;
+    $params[] = $busqueda;
+    $params[] = $busqueda;
+    $types .= "ssssss";
 }
 
 $stmt = $conn->prepare($sql);
@@ -91,64 +121,85 @@ $resultado = $stmt->get_result();
     <div class="w-full space-y-6">
 
         <!-- ======================= CONTROLES DE BÚSQUEDA, FILTROS Y ACCIONES ======================= -->
-        <div class="flex flex-col lg:flex-row items-center justify-between gap-4 frosted-card p-5 rounded-2xl shadow-sm bg-white/60 backdrop-blur-md border border-rose-200/85">
+        <div class="frosted-card px-4 py-2.5 rounded-2xl shadow-sm bg-white/75 backdrop-blur-md border border-rose-200/85 overflow-x-auto">
+            <div class="flex flex-nowrap items-center justify-between gap-3 min-w-max">
 
-            <!-- Lado Izquierdo: Buscador, Categorías, Estado y Paginación -->
-            <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto flex-wrap">
+                <!-- Lado Izquierdo: Buscador, Categorías, Marcas, Estado y Paginación -->
+                <div class="flex items-center gap-2 shrink-0 flex-nowrap">
 
-                <!-- Buscador más ancho (Corregido) -->
-                <div class="relative w-full sm:w-80">
-                    <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-base">search</span>
-                    <input type="text" id="buscador" value="<?= htmlspecialchars($buscar) ?>" placeholder="Buscar por categoria, perfume o SKU..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-rose-200 rounded-xl text-sm text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
-                </div>
+                    <!-- Buscador -->
+                    <div class="relative w-44 sm:w-52 shrink-0">
+                        <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 text-sm">search</span>
+                        <input type="text" id="buscador" value="<?= htmlspecialchars($buscar) ?>" placeholder="Buscar perfume o SKU..." class="w-full pl-8 pr-3 py-1.5 bg-white border border-rose-200 rounded-xl text-xs font-semibold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
 
-                <!-- Filtro Categoría / Familia -->
-                <select id="filtro-inventario-categoria" onchange="actualizarFiltrosInventario()" class="w-full sm:w-auto bg-white border border-rose-200 text-sm rounded-xl px-4 pr-10 py-2.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium cursor-pointer">
-                    <option value="todos" <?= empty($filtro_categoria) ? 'selected' : '' ?>>Todas las categorías</option>
-                    <?php
-                    if ($resultado_categorias) {
-                        $resultado_categorias->data_seek(0);
-                        while ($cat = $resultado_categorias->fetch_assoc()):
-                    ?>
-                            <option value="<?= htmlspecialchars($cat['nombre']) ?>" <?= ($filtro_categoria === $cat['nombre']) ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($cat['nombre']) ?>
-                            </option>
-                    <?php
-                        endwhile;
-                    }
-                    ?>
-                </select>
-
-                <!-- Filtro Estado (Activos / Inactivos) -->
-                <select id="filtro-inventario-estado" onchange="actualizarFiltrosInventario()" class="w-full sm:w-auto bg-white border border-rose-200 text-sm rounded-xl px-4 pr-10 py-2.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium cursor-pointer">
-                    <option value="todos" <?= ($filtro_estado === 'todos') ? 'selected' : '' ?>>Todos los estados</option>
-                    <option value="1" <?= ($filtro_estado === '1') ? 'selected' : '' ?>>Activos</option>
-                    <option value="0" <?= ($filtro_estado === '0') ? 'selected' : '' ?>>Inactivos</option>
-                </select>
-
-                <!-- Selector de filas por página -->
-                <div class="flex items-center gap-2 bg-white/80 border border-rose-200 px-3.5 py-2 rounded-xl text-xs font-bold text-zinc-700">
-                    <span>Mostrar:</span>
-                    <select id="productosPorPagina" class="bg-rose-50/50 border border-rose-200 rounded-lg px-2 py-1 text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer font-bold">
-                        <option value="5">5</option>
-                        <option value="10" selected>10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="todos">Todos</option>
+                    <!-- Filtro Categoría / Familia -->
+                    <select id="filtro-inventario-categoria" onchange="actualizarFiltrosInventario()" class="shrink-0 bg-white border border-rose-200 text-xs rounded-xl px-2.5 py-1.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-bold cursor-pointer max-w-[145px] truncate">
+                        <option value="todos" <?= (empty($filtro_categoria) || $filtro_categoria === 'todos') ? 'selected' : '' ?>>Todas las categorías</option>
+                        <?php
+                        if ($resultado_categorias) {
+                            $resultado_categorias->data_seek(0);
+                            while ($cat = $resultado_categorias->fetch_assoc()):
+                        ?>
+                                <option value="<?= htmlspecialchars($cat['nombre']) ?>" <?= ($filtro_categoria === $cat['nombre']) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($cat['nombre']) ?>
+                                </option>
+                        <?php
+                            endwhile;
+                        }
+                        ?>
                     </select>
-                    <span>x página</span>
+
+                    <!-- Filtro Marca / Casa -->
+                    <select id="filtro-inventario-marca" onchange="actualizarFiltrosInventario()" class="shrink-0 bg-white border border-rose-200 text-xs rounded-xl px-2.5 py-1.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-bold cursor-pointer max-w-[140px] truncate">
+                        <option value="todos" <?= (empty($filtro_marca) || $filtro_marca === 'todos') ? 'selected' : '' ?>>Todas las marcas</option>
+                        <?php
+                        if ($resultado_marcas) {
+                            $resultado_marcas->data_seek(0);
+                            while ($m = $resultado_marcas->fetch_assoc()):
+                        ?>
+                                <option value="<?= htmlspecialchars($m['nombre']) ?>" <?= ($filtro_marca === $m['nombre']) ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars($m['nombre']) ?>
+                                </option>
+                        <?php
+                            endwhile;
+                        }
+                        ?>
+                    </select>
+
+                    <!-- Filtro Estado (Activos / Inactivos / Sobrestock) -->
+                    <select id="filtro-inventario-estado" onchange="actualizarFiltrosInventario()" class="shrink-0 bg-white border border-rose-200 text-xs rounded-xl px-2.5 py-1.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-bold cursor-pointer">
+                        <option value="todos" <?= ($filtro_estado === 'todos') ? 'selected' : '' ?>>Todos los estados</option>
+                        <option value="1" <?= ($filtro_estado === '1') ? 'selected' : '' ?>>Activos</option>
+                        <option value="0" <?= ($filtro_estado === '0') ? 'selected' : '' ?>>Inactivos</option>
+                        <option value="exceso_stock" <?= ($filtro_estado === 'exceso_stock') ? 'selected' : '' ?>>⚠️ Con sobrestock (Exceso)</option>
+                    </select>
+
+                    <!-- Selector de filas por página -->
+                    <div class="flex items-center gap-1.5 bg-white border border-rose-200 px-2 py-1 rounded-xl text-xs font-bold text-zinc-700 shrink-0">
+                        <span class="text-[11px] text-zinc-500">Ver:</span>
+                        <select id="productosPorPagina" class="bg-rose-50/50 border border-rose-200 rounded-lg px-1.5 py-0.5 text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer font-bold">
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="todos">Todos</option>
+                        </select>
+                    </div>
+
                 </div>
 
-            </div>
-
-            <!-- Lado Derecho: Botón Exportar y Botón Registrar -->
-            <div class="flex items-center gap-3 w-full lg:w-auto justify-end">
-                <button onclick="exportarInventarioExcel()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer">
-                    <i class="ph-bold ph-file-xls text-base text-rose-600"></i> Exportar
-                </button>
-                <button onclick="abrirModalAgregar()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md shadow-rose-400/30 transition-all cursor-pointer">
-                    <i class="ph-bold ph-plus text-base"></i> Registrar Perfume
-                </button>
+                <!-- Lado Derecho: Botón Exportar y Botón Registrar -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="exportarInventarioExcel()" class="whitespace-nowrap px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer">
+                        <i class="ph-bold ph-file-xls text-sm text-rose-600"></i>
+                        <span>Exportar</span>
+                    </button>
+                    <button type="button" onclick="abrirModalAgregar()" class="whitespace-nowrap px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-rose-400/30 transition-all cursor-pointer">
+                        <i class="ph-bold ph-plus text-sm"></i>
+                        <span>Registrar Perfume</span>
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -162,8 +213,8 @@ $resultado = $stmt->get_result();
                             <th class="py-3.5 px-6">Perfume</th>
                             <th class="py-3.5 px-6">Categorias</th>
                             <th class="py-3.5 px-6 text-center">Stock</th>
-                            <th class="py-3.5 px-6 text-right">P. Compra</th>
-                            <th class="py-3.5 px-6 text-right">P. Venta</th>
+                            <th class="py-3.5 px-6 text-right">P. Compra (C$)</th>
+                            <th class="py-3.5 px-6 text-right">P. Venta & Mayor (C$)</th>
                             <th class="py-3.5 px-6 text-center">Estado</th>
                             <th class="py-3.5 px-6 text-center">Acciones</th>
                         </tr>
@@ -174,28 +225,49 @@ $resultado = $stmt->get_result();
                                 ? '/Tienda_perfumenes/' . $producto['imagen_url']
                                 : 'https://via.placeholder.com/150';
 
-                            $precio_compra = $producto['precio_venta'] * 0.55;
+                            $precio_compra = (!empty($producto['precio_compra']) && floatval($producto['precio_compra']) > 0)
+                                ? floatval($producto['precio_compra'])
+                                : null;
+
+                            $stockActual = intval($producto['stock_actual'] ?? 0);
+                            $stockMinimo = intval($producto['stock_minimo'] ?? 0);
+                            $stockMaximo = intval($producto['stock_maximo'] ?? 0);
+                            $esExcesoStock = ($stockMaximo > 0 && $stockActual > $stockMaximo);
+                            $esBajoStock   = ($stockActual <= $stockMinimo);
                         ?>
-                            <tr class="hover:bg-rose-50/40 transition-colors cursor-pointer"
+                            <tr class="<?= $esExcesoStock ? 'bg-amber-50/70 hover:bg-amber-100/80 border-l-4 border-l-amber-500 shadow-2xs' : 'hover:bg-rose-50/40' ?> transition-colors cursor-pointer"
                                 onclick="abrirModalVer(this)"
                                 data-id="<?= $producto['id'] ?>"
                                 data-imagen="<?= $imagen ?>"
                                 data-nombre="<?= htmlspecialchars($producto['nombre']) ?>"
                                 data-sku="<?= htmlspecialchars($producto['sku']) ?>"
                                 data-precio="<?= number_format($producto['precio_venta'], 2) ?>"
+                                data-precio-mayorista="<?= !empty($producto['precio_mayorista']) ? number_format($producto['precio_mayorista'], 2) : '' ?>"
+                                data-precio-compra="<?= $precio_compra !== null ? number_format($precio_compra, 2) : '' ?>"
                                 data-categoria="<?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>"
+                                data-marca="<?= htmlspecialchars($producto['marca'] ?? 'Sin marca') ?>"
+                                data-marca-id="<?= $producto['marca_id'] ?? '' ?>"
+                                data-genero="<?= htmlspecialchars($producto['genero'] ?? 'Mujer') ?>"
+                                data-tipo="<?= htmlspecialchars($producto['tipo'] ?? 'Perfume') ?>"
                                 data-proveedor="<?= htmlspecialchars($producto['proveedor'] ?? 'Sin proveedor') ?>"
-                                data-stock="<?= $producto['stock_actual'] ?>"
-                                data-stock-minimo="<?= $producto['stock_minimo'] ?>"
-                                data-stock-maximo="<?= $producto['stock_maximo'] ?>"
+                                data-stock="<?= $stockActual ?>"
+                                data-stock-minimo="<?= $stockMinimo ?>"
+                                data-stock-maximo="<?= $stockMaximo ?>"
+                                data-stock-exceso="<?= $esExcesoStock ? '1' : '0' ?>"
                                 data-estado="<?= $producto['activo'] == 1 ? 'Activo' : 'Inactivo' ?>"
-                                data-descripcion="<?= htmlspecialchars($producto['descripcion']) ?>">
+                                data-descripcion="<?= htmlspecialchars($producto['descripcion']) ?>"
+                                data-variantes="<?= htmlspecialchars($producto['variantes_info'] ?? '') ?>">
 
                                 <!-- SKU / FOTO -->
                                 <td class="py-4 px-6">
                                     <div class="flex items-center gap-3.5">
-                                        <div class="w-12 h-12 rounded-xl overflow-hidden bg-rose-100 border border-rose-200 shrink-0 shadow-xs">
+                                        <div class="relative w-12 h-12 rounded-xl overflow-hidden bg-rose-100 border border-rose-200 shrink-0 shadow-xs cursor-pointer group hover:scale-105 transition-all"
+                                             onclick="event.stopPropagation(); verImagenGrande('<?= $imagen ?>', '<?= htmlspecialchars(addslashes($producto['nombre'])) ?>', 'SKU: <?= htmlspecialchars($producto['sku']) ?>')"
+                                             title="Clic para ver imagen más grande">
                                             <img src="<?= $imagen ?>" class="w-full h-full object-cover" alt="<?= htmlspecialchars($producto['nombre']) ?>">
+                                            <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                                <i class="ph-bold ph-magnifying-glass-plus text-xs"></i>
+                                            </div>
                                         </div>
                                         <div>
                                             <span class="font-bold text-rose-700 block text-sm"><?= htmlspecialchars($producto['sku']) ?></span>
@@ -204,9 +276,27 @@ $resultado = $stmt->get_result();
                                     </div>
                                 </td>
 
-                                <!-- PERFUME -->
-                                <td class="py-4 px-6 font-bold text-noir text-base">
-                                    <?= htmlspecialchars($producto['nombre']) ?>
+                                <!-- PERFUME & CLASIFICACIÓN -->
+                                <td class="py-4 px-6">
+                                    <div class="font-bold text-noir text-base"><?= htmlspecialchars($producto['nombre']) ?></div>
+                                    <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                        <?php if (!empty($producto['marca'])): ?>
+                                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200/80">
+                                                <?= htmlspecialchars($producto['marca']) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/60">
+                                            <?= htmlspecialchars($producto['genero'] ?? 'Mujer') ?>
+                                        </span>
+                                        <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60">
+                                            <?= htmlspecialchars($producto['tipo'] ?? 'Perfume') ?>
+                                        </span>
+                                        <?php if ($esExcesoStock): ?>
+                                            <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 shadow-2xs" title="Stock actual (<?= $stockActual ?>) excede el stock máximo permitido (<?= $stockMaximo ?>)">
+                                                <i class="ph-bold ph-warning text-amber-700"></i> Sobrestock (+<?= ($stockActual - $stockMaximo) ?>)
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
 
                                 <!-- FAMILIA -->
@@ -217,18 +307,34 @@ $resultado = $stmt->get_result();
                                 </td>
 
                                 <!-- STOCK -->
-                                <td class="py-4 px-6 text-center font-extrabold text-base <?= ($producto['stock_actual'] <= $producto['stock_minimo']) ? 'text-red-600' : 'text-noir' ?>">
-                                    <?= $producto['stock_actual'] ?>
+                                <td class="py-4 px-6 text-center">
+                                    <div class="font-black text-base <?= $esExcesoStock ? 'text-amber-700 font-black' : ($esBajoStock ? 'text-red-600 font-extrabold' : 'text-noir font-extrabold') ?>">
+                                        <?= $stockActual ?>
+                                    </div>
+                                    <?php if ($esExcesoStock): ?>
+                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-950 bg-amber-200/90 border border-amber-300 px-1.5 py-0.2 rounded-full uppercase tracking-wider mt-0.5" title="Máximo permitido: <?= $stockMaximo ?>">
+                                            Máx: <?= $stockMaximo ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- P. COMPRA -->
-                                <td class="py-4 px-6 text-right text-zinc-500 font-semibold text-sm">
-                                    $<?= number_format($precio_compra, 2) ?>
+                                <td class="py-4 px-6 text-right font-semibold text-sm">
+                                    <?php if ($precio_compra !== null): ?>
+                                        <span class="text-zinc-700 font-bold">C$ <?= number_format($precio_compra, 2) ?></span>
+                                    <?php else: ?>
+                                        <span class="text-zinc-400 font-normal italic text-xs">Sin compra</span>
+                                    <?php endif; ?>
                                 </td>
 
-                                <!-- P. VENTA -->
-                                <td class="py-4 px-6 text-right font-extrabold text-noir text-base">
-                                    $<?= number_format($producto['precio_venta'], 2) ?>
+                                <!-- P. VENTA & MAYORISTA -->
+                                <td class="py-4 px-6 text-right">
+                                    <div class="font-extrabold text-noir text-base">C$ <?= number_format($producto['precio_venta'], 2) ?></div>
+                                    <?php if (!empty($producto['precio_mayorista'])): ?>
+                                        <span class="inline-block mt-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.2 rounded" title="Precio al por Mayor">
+                                            Mayor: C$ <?= number_format($producto['precio_mayorista'], 2) ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </td>
 
                                 <!-- ESTADO -->
@@ -312,11 +418,16 @@ $resultado = $stmt->get_result();
 
             <!-- Imagen en Cuadro Centrado -->
             <div class="flex flex-col items-center justify-center">
-                <div class="relative w-32 h-32 rounded-2xl overflow-hidden bg-rose-50 border-2 border-rose-200/80 shadow-md">
-                    <img id="view_imagen" src="https://via.placeholder.com/400" class="w-full h-full object-cover">
+                <div class="relative w-32 h-32 rounded-2xl overflow-hidden bg-rose-50 border-2 border-rose-200/80 shadow-md group cursor-pointer hover:border-rose-400 transition-all"
+                     onclick="verImagenGrandeModalVer()" title="Clic para ver imagen más grande">
+                    <img id="view_imagen" src="https://via.placeholder.com/400" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
+                    <div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-xs font-semibold gap-1">
+                        <i class="ph-bold ph-magnifying-glass-plus text-xl"></i>
+                        <span class="text-[9px] uppercase tracking-wider font-bold">Ampliar</span>
+                    </div>
                 </div>
-                <span class="mt-2 text-[10px] font-bold text-rose-600 uppercase tracking-widest">
-                    Gararon Parfumerie
+                <span class="mt-2 text-[10px] font-bold text-rose-600 uppercase tracking-widest flex items-center gap-1 cursor-pointer hover:underline" onclick="verImagenGrandeModalVer()">
+                    <i class="ph-bold ph-magnifying-glass-plus"></i> Ver en tamaño grande
                 </span>
             </div>
 
@@ -335,12 +446,32 @@ $resultado = $stmt->get_result();
                         <div id="view_sku" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-rose-700"></div>
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta</label>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (C$)</label>
                         <div id="view_precio" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-noir"></div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio al por Mayor (C$)</label>
+                        <div id="view_precio_mayorista" class="mt-1 bg-emerald-50/60 border border-emerald-200/80 rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-800"></div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-[10px] font-bold text-zinc-600 uppercase tracking-wider">Último Precio de Compra (C$)</label>
+                        <div id="view_precio_compra" class="mt-1 bg-zinc-50 border border-zinc-200 rounded-xl px-3.5 py-2 text-xs font-bold text-zinc-700"></div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Público / Género</label>
+                        <div id="view_genero" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-noir"></div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Tipo de Producto</label>
+                        <div id="view_tipo" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-noir"></div>
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Categoría / Familia</label>
                         <div id="view_categoria" class="mt-1 bg-rose-50/40 border border-rose-100 rounded-xl px-3.5 py-2 text-xs font-bold text-noir"></div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-amber-800 uppercase tracking-wider">Marca / Casa</label>
+                        <div id="view_marca" class="mt-1 bg-amber-50/40 border border-amber-200/80 rounded-xl px-3.5 py-2 text-xs font-bold text-amber-900"></div>
                     </div>
                     <div class="md:col-span-2">
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Proveedor</label>
@@ -457,8 +588,32 @@ $resultado = $stmt->get_result();
                         <input id="add_sku" type="text" placeholder="Ej: DIOR-SAU-01" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (USD)</label>
-                        <input id="add_precio" type="number" step="0.01" placeholder="0.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (C$)</label>
+                        <input id="add_precio" type="number" step="0.01" placeholder="Ej: 900.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>Precio al por Mayor (C$)</span>
+                            <span class="text-emerald-700 font-bold lowercase text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Mayorista</span>
+                        </label>
+                        <input id="add_precio_mayorista" type="number" step="0.01" placeholder="Ej: 750.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Público / Género</label>
+                        <select id="add_genero" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="Mujer">Damas / Mujer</option>
+                            <option value="Hombre">Caballeros / Hombre</option>
+                            <option value="Niño">Niños</option>
+                            <option value="Niña">Niñas</option>
+                            <option value="Unisex">Unisex</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Tipo de Producto</label>
+                        <select id="add_tipo" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="Perfume">Perfume Individual</option>
+                            <option value="Set">Set / Estuche de Regalo</option>
+                        </select>
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Categoría / Familia</label>
@@ -470,14 +625,28 @@ $resultado = $stmt->get_result();
                             <?php endwhile; ?>
                         </select>
                     </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Marca / Casa</label>
+                        <?php if ($resultado_marcas) $resultado_marcas->data_seek(0); ?>
+                        <select id="add_marca" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="">Seleccione marca (Opcional)</option>
+                            <?php if ($resultado_marcas): ?>
+                                <?php while ($m = $resultado_marcas->fetch_assoc()): ?>
+                                    <option value="<?= $m['id'] ?>"><?= htmlspecialchars($m['nombre']) ?></option>
+                                <?php endwhile; ?>
+                            <?php endif; ?>
+                        </select>
+                    </div>
                     <div class="md:col-span-2">
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Proveedor</label>
                         <?php if ($resultado_proveedores) $resultado_proveedores->data_seek(0); ?>
                         <select id="add_proveedor" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
-                            <option value="">Seleccione proveedor</option>
+                            <option value="">Seleccione proveedor (Opcional)</option>
                             <?php if ($resultado_proveedores): ?>
                                 <?php while ($prov = $resultado_proveedores->fetch_assoc()): ?>
-                                    <option value="<?= $prov['id'] ?>"><?= htmlspecialchars($prov['nombre']) ?></option>
+                                    <option value="<?= $prov['id'] ?>" <?= ($prov['id'] == 1 || stripos($prov['nombre'], 'Garagón') !== false) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($prov['nombre']) ?>
+                                    </option>
                                 <?php endwhile; ?>
                             <?php endif; ?>
                         </select>
@@ -597,9 +766,15 @@ $resultado = $stmt->get_result();
                 <input id="sub_var_sku" type="text" placeholder="Ej: DIOR-SAU-100M" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
             </div>
 
-            <div>
-                <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio de Venta ($)</label>
-                <input id="sub_var_pventa" type="number" step="0.01" placeholder="0.00" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio Detalle (C$)</label>
+                    <input id="sub_var_pventa" type="number" step="0.01" placeholder="Ej: 900.00" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-1">Precio Mayorista (C$)</label>
+                    <input id="sub_var_pmayorista" type="number" step="0.01" placeholder="Ej: 750.00" class="w-full px-3 py-2 bg-amber-50/40 border border-amber-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-amber-400" title="Precio especial para ventas al por mayor">
+                </div>
             </div>
 
             <!-- Control de Stock Mínimo y Máximo (El stock actual se alimenta desde el módulo de compras) -->
@@ -683,8 +858,32 @@ $resultado = $stmt->get_result();
                         <input id="edit_sku" type="text" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (USD)</label>
-                        <input id="edit_precio" type="number" step="0.01" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (C$)</label>
+                        <input id="edit_precio" type="number" step="0.01" placeholder="Ej: 900.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>Precio al por Mayor (C$)</span>
+                            <span class="text-emerald-700 font-bold lowercase text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Mayorista</span>
+                        </label>
+                        <input id="edit_precio_mayorista" type="number" step="0.01" placeholder="Ej: 750.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Público / Género</label>
+                        <select id="edit_genero" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="Mujer">Damas / Mujer</option>
+                            <option value="Hombre">Caballeros / Hombre</option>
+                            <option value="Niño">Niños</option>
+                            <option value="Niña">Niñas</option>
+                            <option value="Unisex">Unisex</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Tipo de Producto</label>
+                        <select id="edit_tipo" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="Perfume">Perfume Individual</option>
+                            <option value="Set">Set / Estuche de Regalo</option>
+                        </select>
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Categoría / Familia</label>
@@ -694,6 +893,18 @@ $resultado = $stmt->get_result();
                             <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
                                 <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
                             <?php endwhile; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Marca / Casa</label>
+                        <?php if ($resultado_marcas) $resultado_marcas->data_seek(0); ?>
+                        <select id="edit_marca" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                            <option value="">Seleccione marca (Opcional)</option>
+                            <?php if ($resultado_marcas): ?>
+                                <?php while ($m = $resultado_marcas->fetch_assoc()): ?>
+                                    <option value="<?= $m['id'] ?>"><?= htmlspecialchars($m['nombre']) ?></option>
+                                <?php endwhile; ?>
+                            <?php endif; ?>
                         </select>
                     </div>
                     <div class="md:col-span-2">
@@ -820,9 +1031,15 @@ $resultado = $stmt->get_result();
                 <input id="edit_sub_var_sku" type="text" placeholder="Ej: SKU-VAR-01" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
             </div>
 
-            <div>
-                <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio de Venta ($)</label>
-                <input id="edit_sub_var_pventa" type="number" step="0.01" placeholder="0.00" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">Precio Detalle (C$)</label>
+                    <input id="edit_sub_var_pventa" type="number" step="0.01" placeholder="Ej: 900.00" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-amber-800 uppercase tracking-wider mb-1">Precio Mayorista (C$)</label>
+                    <input id="edit_sub_var_pmayorista" type="number" step="0.01" placeholder="Ej: 750.00" class="w-full px-3 py-2 bg-amber-50/40 border border-amber-200 rounded-xl text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-amber-400" title="Precio especial para ventas al por mayor">
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -849,8 +1066,31 @@ $resultado = $stmt->get_result();
     </div>
 </div>
 
+<!-- =========================================================
+     MODAL LIGHTBOX: VER IMAGEN EN TAMAÑO COMPLETO
+========================================================= -->
+<div id="modal-lightbox-imagen" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-noir/80 backdrop-blur-md animate-fade-in" onclick="cerrarLightboxImagen(event)">
+    <div class="relative max-w-4xl max-h-[92vh] flex flex-col items-center bg-white/95 rounded-3xl p-4 shadow-2xl border border-rose-200/70 overflow-hidden" onclick="event.stopPropagation()">
+        <!-- Botón cerrar flotante -->
+        <button type="button" onclick="cerrarLightboxImagen()" class="absolute top-3 right-3 z-20 w-9 h-9 bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-800 rounded-full flex items-center justify-center shadow-md transition-all cursor-pointer">
+            <i class="ph-bold ph-x text-base"></i>
+        </button>
+
+        <!-- Título -->
+        <div class="w-full text-center pb-2.5 px-12 border-b border-rose-100">
+            <h4 id="lightbox-titulo" class="font-serif font-bold text-base sm:text-lg text-rose-900 truncate">Perfume</h4>
+            <span id="lightbox-subtitulo" class="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider">Vista ampliada de alta resolución</span>
+        </div>
+
+        <!-- Imagen ampliada -->
+        <div class="relative mt-3 max-h-[75vh] flex items-center justify-center overflow-hidden rounded-2xl bg-rose-50/40 p-2">
+            <img id="lightbox-img" src="" alt="Imagen ampliada" class="max-h-[70vh] max-w-[85vw] object-contain rounded-xl shadow-xs transition-transform duration-300">
+        </div>
+    </div>
+</div>
+
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="../../assets/js/producto.js"></script>
+<script src="../../assets/js/producto.js?v=<?= time() ?>"></script>
 <script>
     function abrirModalVerDesdeFila(fila) {
         if (typeof abrirModalVer === 'function') {
@@ -860,10 +1100,35 @@ $resultado = $stmt->get_result();
 
     $(document).ready(function() {
         $('#buscador').on('keyup', function() {
-            var valor = $(this).val().toLowerCase();
-            $('#cuerpo-inventario tr').filter(function() {
-                $(this).toggle($(this).text().toLowerCase().indexOf(valor) > -1);
+            var valor = $(this).val().toLowerCase().trim();
+            var palabras = valor.split(/\s+/).filter(Boolean);
+            
+            $('#cuerpo-inventario tr').each(function() {
+                var $fila = $(this);
+                if (palabras.length === 0) {
+                    $fila.show();
+                    return;
+                }
+                var textoVisible = $fila.text().toLowerCase();
+                var textoVariantes = ($fila.attr('data-variantes') || '').toLowerCase();
+                var textoCompleto = textoVisible + ' ' + textoVariantes;
+                
+                var coincide = palabras.every(function(p) {
+                    return textoCompleto.indexOf(p) > -1;
+                });
+                
+                $fila.toggle(coincide);
             });
+            
+            // Recalcular contador o paginación si aplica
+            var visibles = $('#cuerpo-inventario tr:visible').length;
+            var total = $('#cuerpo-inventario tr').length;
+            if (valor !== '') {
+                $('#textoMostrando').text(`Mostrando ${visibles} de ${total} productos (filtrados)`);
+                $('#paginacion').empty();
+            } else if (typeof renderTabla === 'function') {
+                renderTabla();
+            }
         });
     });
 
@@ -871,8 +1136,9 @@ $resultado = $stmt->get_result();
 
     function actualizarFiltrosInventario() {
         let categoria = document.getElementById('filtro-inventario-categoria').value;
+        let marca = document.getElementById('filtro-inventario-marca') ? document.getElementById('filtro-inventario-marca').value : 'todos';
         let estado = document.getElementById('filtro-inventario-estado').value;
-        window.location.href = `inventario.php?categoria=${encodeURIComponent(categoria)}&estado=${encodeURIComponent(estado)}`;
+        window.location.href = `inventario.php?categoria=${encodeURIComponent(categoria)}&marca=${encodeURIComponent(marca)}&estado=${encodeURIComponent(estado)}`;
     }
 </script>
 
