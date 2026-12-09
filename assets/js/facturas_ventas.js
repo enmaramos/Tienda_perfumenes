@@ -2,7 +2,7 @@
  * Lógica para la vista de Facturas de Ventas (historial_fac.php)
  */
 
-const TASA_CAMBIO_FACTURAS = 36.65;
+const TASA_CAMBIO_FACTURAS = 36.62;
 
 // ============================================================================
 // 1. FILTRADO DE LA TABLA DE FACTURAS (BÚSQUEDA, CAJA/TURNO Y FECHA)
@@ -68,17 +68,17 @@ function aplicarFiltrosFacturas() {
     if (celdaSuma && q !== '') {
         celdaSuma.innerHTML = `
             <span class="font-serif font-black text-lg sm:text-xl text-rose-700 block leading-tight">
-              $${sumaTotal.toFixed(2)}
+              C$ ${sumaTotal.toFixed(2)}
             </span>
             <span class="text-[10px] text-zinc-600 font-bold block mt-0.5">
-              C$ ${(sumaTotal * TASA_CAMBIO_FACTURAS).toFixed(2)}
+              ≈ $${(sumaTotal / TASA_CAMBIO_FACTURAS).toFixed(2)} USD
             </span>
         `;
     }
 
     const lblContador = document.getElementById('contador-facturas-visibles');
     if (lblContador) {
-        lblContador.textContent = `${visibles} venta(s) · Total: $${sumaTotal.toFixed(2)}`;
+        lblContador.textContent = `${visibles} venta(s) · Total: C$ ${sumaTotal.toFixed(2)}`;
     }
 
     const msgVacio = document.getElementById('sin-resultados-facturas');
@@ -114,44 +114,64 @@ async function verDetalleVenta(ventaId) {
             document.getElementById("modal-fac-fecha").textContent = fac.fecha_legible;
             document.getElementById("modal-fac-cajero").textContent = fac.cajero;
             document.getElementById("modal-fac-cliente").textContent = fac.cliente;
-            document.getElementById("modal-fac-metodo").textContent = fac.metodo_pago;
+            document.getElementById("modal-fac-metodo").textContent = (fac.tipo_venta === 'CREDITO') ? 'CRÉDITO / FIADO' : fac.metodo_pago;
 
             const badgeEstado = document.getElementById("modal-fac-estado");
             const esAnulada = (fac.estado === 'ANULADO' || fac.estado === 'CANCELADO');
             if (badgeEstado) {
-                badgeEstado.textContent = esAnulada ? 'ANULADA' : 'COMPLETADA';
-                badgeEstado.className = esAnulada
-                    ? "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-100 text-red-700"
-                    : "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700";
+                if (esAnulada) {
+                    badgeEstado.textContent = 'ANULADA';
+                    badgeEstado.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-100 text-red-700";
+                } else if (fac.tipo_venta === 'CREDITO' && parseFloat(fac.saldo_pendiente || 0) > 0) {
+                    badgeEstado.textContent = fac.estado_pago || 'PENDIENTE';
+                    badgeEstado.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-900";
+                } else {
+                    badgeEstado.textContent = fac.tipo_venta === 'CREDITO' ? 'PAGADO' : 'COMPLETADA';
+                    badgeEstado.className = "px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700";
+                }
             }
 
             const tbody = document.getElementById("modal-fac-items");
             if (tbody) {
                 tbody.innerHTML = "";
                 items.forEach(it => {
-                    const sub = it.cantidad * it.precio;
-                    const badgeMayor = (it.tipo_precio === 'MAYORISTA')
+                    const esReg = (it.tipo_precio === 'REGALIA');
+                    const sub = esReg ? 0 : (it.cantidad * it.precio);
+                    const badgeMayor = (!esReg && it.tipo_precio === 'MAYORISTA')
                         ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-amber-100 text-amber-900 border border-amber-300">Por Mayor</span>`
                         : '';
+                    const badgeRegalia = esReg
+                        ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">🎁 ${it.promo_regalia_nombre ? ('Promo: ' + it.promo_regalia_nombre) : 'Regalía'}</span>`
+                        : '';
                     tbody.innerHTML += `
-                        <tr class="hover:bg-rose-50/40">
+                        <tr class="${esReg ? 'bg-emerald-50/40' : 'hover:bg-rose-50/40'}">
                             <td class="py-2.5 px-3 font-semibold text-noir">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <span>${it.nombre}</span>
                                     ${badgeMayor}
+                                    ${badgeRegalia}
                                 </div>
                             </td>
                             <td class="py-2.5 px-3 font-mono text-zinc-500 text-[11px]">${it.sku}</td>
                             <td class="py-2.5 px-3 text-center font-bold text-noir">${it.cantidad}</td>
-                            <td class="py-2.5 px-3 text-right font-medium text-noir">$${it.precio.toFixed(2)}</td>
-                            <td class="py-2.5 px-3 text-right font-bold text-rose-700">$${sub.toFixed(2)}</td>
+                            <td class="py-2.5 px-3 text-right font-medium text-noir">${esReg ? '<span class="text-emerald-700 font-bold">GRATIS</span>' : `C$ ${it.precio.toFixed(2)}`}</td>
+                            <td class="py-2.5 px-3 text-right font-bold ${esReg ? 'text-emerald-700' : 'text-rose-700'}">${esReg ? 'C$ 0.00' : `C$ ${sub.toFixed(2)}`}</td>
                         </tr>
                     `;
                 });
             }
 
-            document.getElementById("modal-fac-total-usd").textContent = `$${fac.total.toFixed(2)}`;
-            document.getElementById("modal-fac-total-nio").textContent = `C$ ${(fac.total * TASA_CAMBIO_FACTURAS).toFixed(2)}`;
+            document.getElementById("modal-fac-total-usd").textContent = `C$ ${fac.total.toFixed(2)}`;
+            document.getElementById("modal-fac-total-nio").textContent = `≈ $${(fac.total / TASA_CAMBIO_FACTURAS).toFixed(2)} USD (T.C. ${TASA_CAMBIO_FACTURAS.toFixed(2)})`;
+            const lblCredRes = document.getElementById("modal-fac-credito-resumen");
+            if (lblCredRes) {
+                if (fac.tipo_venta === 'CREDITO') {
+                    lblCredRes.textContent = `Pagado: C$ ${parseFloat(fac.monto_pagado || 0).toFixed(2)} · Saldo pendiente: C$ ${parseFloat(fac.saldo_pendiente || 0).toFixed(2)} · Próx. pago: ${fac.fecha_proximo_pago || 'Flexible'}`;
+                    lblCredRes.classList.remove("hidden");
+                } else {
+                    lblCredRes.classList.add("hidden");
+                }
+            }
 
             const btnImprimir = document.getElementById("btn-modal-reimprimir");
             if (btnImprimir) {
@@ -213,15 +233,23 @@ async function imprimirTicketVenta(ventaId) {
 
         let filasProductos = "";
         items.forEach(i => {
-            const importe = i.cantidad * i.precio;
+            const esReg = (i.tipo_precio === 'REGALIA');
+            const precioUnit = esReg ? 0 : (parseFloat(i.precio) || 0);
+            const importe = i.cantidad * precioUnit;
+            const etiquetaMayor = (!esReg && i.tipo_precio === 'MAYORISTA')
+                ? ` <span style="font-size: 7.5px; font-weight: 800; background: #fef3c7; color: #92400e; padding: 1px 3px; border-radius: 3px; border: 0.5px solid #fde68a;">[POR MAYOR]</span>`
+                : '';
+            const etiquetaRegalia = esReg
+                ? ` <span style="font-size: 7.5px; font-weight: 800; background: #dcfce7; color: #166534; padding: 1px 3px; border-radius: 3px; border: 0.5px solid #86efac;">[REGALÍA]</span>`
+                : '';
             filasProductos += `
                 <tr style="border-bottom: 1px solid rgba(0,0,0,0.08);">
                     <td style="text-align: center; padding: 5px 2px; font-weight: 700;">${i.cantidad}</td>
                     <td style="padding: 5px 4px;">
-                        <div style="font-weight: 700; font-size: 10px;">${i.nombre.toUpperCase()}</div>
-                        <div style="font-size: 8.5px; color: #4b5563;">SKU: ${i.sku || 'S/N'} · C$ ${i.precio.toFixed(2)} c/u</div>
+                        <div style="font-weight: 700; font-size: 10px;">${i.nombre.toUpperCase()}${etiquetaMayor}${etiquetaRegalia}</div>
+                        <div style="font-size: 8.5px; color: #4b5563;">SKU: ${i.sku || 'S/N'} · ${esReg ? 'CORTESÍA GRATIS' : `C$ ${precioUnit.toFixed(2)} c/u`}</div>
                     </td>
-                    <td style="text-align: right; padding: 5px 2px; font-weight: 800;">C$ ${importe.toFixed(2)}</td>
+                    <td style="text-align: right; padding: 5px 2px; font-weight: 800;">${esReg ? 'GRATIS' : `C$ ${importe.toFixed(2)}`}</td>
                 </tr>
             `;
         });
@@ -287,10 +315,11 @@ async function imprimirTicketVenta(ventaId) {
                         </div>
                         <div class="line-solid"></div>
                         <div class="text-center">
-                            <div style="font-size: 10.5px; font-weight: 900;">FACTURA DE VENTA</div>
+                            <div style="font-size: 10.5px; font-weight: 900;">${fac.tipo_venta === 'CREDITO' ? 'COMPROBANTE DE VENTA AL CRÉDITO' : 'FACTURA DE VENTA'}</div>
                             <div style="font-size: 11px; font-weight: 800;">${fac.numero_factura}</div>
                             <div style="font-size: 8.5px; color: #4b5563;">Fecha: ${fac.fecha} · Hora: ${fac.hora}</div>
                             <div style="font-size: 8.5px; color: #4b5563;">Cajero: ${fac.cajero}</div>
+                            <div style="font-size: 9px; font-weight: 700; color: #111827; margin-top: 2px;">Cliente: ${fac.cliente}</div>
                         </div>
                         <div class="line-dashed"></div>
                         <table class="detalle-table">
@@ -314,12 +343,24 @@ async function imprimirTicketVenta(ventaId) {
                             <span>EQUIVALENTE USD:</span><span>$${(fac.total / TASA_CAMBIO_FACTURAS).toFixed(2)} USD</span>
                         </div>
                         <div class="line-dashed"></div>
-                        <div style="display:flex; justify-content:space-between; font-size:9.5px;">
-                            <span>Método / Recibido:</span><b>${fac.metodo_pago} (${pagoTexto})</b>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800;">
-                            <span>Cambio:</span><span>${cambioTexto}</span>
-                        </div>
+                        ${fac.tipo_venta === 'CREDITO' ? `
+                            <div style="display:flex; justify-content:space-between; font-size:9.5px;">
+                                <span>Pagado / Abonado:</span><b>C$ ${parseFloat(fac.monto_pagado || 0).toFixed(2)}</b>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:900; margin-top:2px;">
+                                <span>SALDO PENDIENTE:</span><span>C$ ${parseFloat(fac.saldo_pendiente || 0).toFixed(2)}</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:9px; color:#374151;">
+                                <span>Próximo pago:</span><b>${fac.fecha_proximo_pago || 'Flexible'}</b>
+                            </div>
+                        ` : `
+                            <div style="display:flex; justify-content:space-between; font-size:9.5px;">
+                                <span>Método / Recibido:</span><b>${fac.metodo_pago} (${pagoTexto})</b>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800;">
+                                <span>Cambio:</span><span>${cambioTexto}</span>
+                            </div>
+                        `}
                         <div class="text-center" style="margin-top: 12px; font-size: 8.5px; font-weight: 700;">
                             ¡GRACIAS POR SU COMPRA!
                         </div>
@@ -491,6 +532,7 @@ function modalExportarFacturas() {
                     </div>
                     <select id="export_select_estado" disabled class="w-full bg-white border border-rose-200 text-xs rounded-xl px-3 py-2 text-noir font-medium focus:outline-none disabled:opacity-50 transition-opacity mt-1 cursor-pointer">
                         <option value="COMPLETADO">Solo Ventas Completadas</option>
+                        <option value="CREDITO">Solo Ventas al Crédito</option>
                         <option value="ANULADO">Solo Ventas Anuladas</option>
                     </select>
                 </label>

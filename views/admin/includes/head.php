@@ -1,3 +1,13 @@
+<?php
+$isHttpsHead = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')
+    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+    || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+$pwaOriginHead = ($isHttpsHead ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$scriptDirHead = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+$pwaBaseHead = preg_replace('#/views/admin$#', '', rtrim($scriptDirHead, '/'));
+if ($pwaBaseHead === '/') $pwaBaseHead = '';
+$pwaFullBaseHead = $pwaOriginHead . $pwaBaseHead;
+?>
 <!DOCTYPE html>
 <html lang="es" class="light">
 
@@ -6,8 +16,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SIGOP – Perfumería Garagon</title>
 
-    <!-- Favicon (Icono de la pestaña) -->
-    <link rel="icon" type="image/png" href="../../assets/img/logo_sin _fondo.png" />
+    <!-- PWA & Favicon -->
+    <link rel="manifest" href="<?= $pwaFullBaseHead ?>/manifest.json" crossorigin="use-credentials" data-sw="<?= $pwaFullBaseHead ?>/sw.js" />
+    <meta name="theme-color" content="#4c0519" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Garagon SIGOP" />
+    <link rel="apple-touch-icon" href="<?= $pwaFullBaseHead ?>/assets/img/pwa-icon-192.png" />
+    <link rel="icon" type="image/png" href="<?= $pwaFullBaseHead ?>/assets/img/pwa-icon-192.png" />
+    <script>
+        window.PWA_BASE_PATH = <?= json_encode($pwaBaseHead) ?>;
+        window.__pwaDeferredPrompt = null;
+        window.__pwaPromptListenerBound = true;
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__pwaDeferredPrompt = e;
+            if (typeof window.__onPwaPromptReady === 'function') window.__onPwaPromptReady();
+        });
+        if ('serviceWorker' in navigator) {
+            window.__pwaSwRegistered = true;
+            navigator.serviceWorker.register('<?= $pwaFullBaseHead ?>/sw.js', { scope: '<?= $pwaFullBaseHead ?>/' }).catch(function () {});
+        }
+    </script>
+    <script defer src="<?= $pwaFullBaseHead ?>/assets/js/pwa.js?v=5"></script>
 
     <!-- Google Fonts: Inter, Playfair Display & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -94,6 +126,17 @@
             background: rgba(255, 241, 242, 0.96);
             backdrop-filter: blur(16px);
             border-right: 1px solid #fecdd3;
+        }
+
+        /* Ajuste compacto global para el header (h-16 = 64px) y footer (~30px) */
+        body > main.pt-24 {
+            padding-top: 5rem !important;
+        }
+        body > main.pb-32,
+        body > main.pb-28,
+        body > main.pb-24,
+        body > main.pb-20 {
+            padding-bottom: 3.25rem !important;
         }
     </style>
 </head>

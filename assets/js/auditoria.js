@@ -317,16 +317,64 @@ function buscarAuditoria(texto) {
                         break;
                     case "proveedores": modulo = "Proveedores"; break;
                     case "categorias": modulo = "Categorías"; break;
+                    case "marcas": modulo = "Marcas"; break;
                     case "usuarios": modulo = "Usuarios"; break;
+                    case "accesos": modulo = "Accesos"; break;
                     case "compras": modulo = "Compras"; break;
-                    default: modulo = cambio.tabla_afectada;
+                    case "ventas": modulo = "Ventas"; break;
+                    case "cajas": modulo = "Caja y Turnos"; break;
+                    case "clientes": modulo = "Clientes"; break;
+                    case "abonos_credito": modulo = "Créditos y Abonos"; break;
+                    case "promociones": modulo = "Promociones"; break;
+                    case "regalias": modulo = "Regalías"; break;
+                    case "promociones_regalias": modulo = "Promos de Regalía"; break;
+                    case "configuracion_web": modulo = "Configuración Web"; break;
+                    case "respaldos": modulo = "Respaldos"; break;
+                    default: modulo = cambio.tabla_afectada.replace(/_/g, ' ');
                 }
             }
 
             // Renderizado adaptado al nuevo diseño de la tabla
             let campoMostrar = cambio.campo_modificado ?? '';
+            let textoDirecto = false;
             if (cambio.tabla_afectada === 'compras' && campoMostrar === 'Estado' && (cambio.valor_nuevo || '').toUpperCase().includes('CANCELADO')) {
                 campoMostrar = 'Solicitud de compra cancelada';
+            }
+            if (cambio.tabla_afectada === 'ventas') {
+                textoDirecto = true;
+                const rawV = campoMostrar.toLowerCase();
+                if (rawV.includes('anulad')) campoMostrar = 'Venta anulada';
+                else if (rawV.includes('crédito') || rawV.includes('credito')) campoMostrar = 'Venta al crédito registrada';
+                else campoMostrar = 'Venta exitosa';
+            }
+            if (cambio.tabla_afectada === 'cajas') {
+                textoDirecto = true;
+                const cUp = campoMostrar.trim().toUpperCase();
+                if (cUp === 'APERTURA') campoMostrar = 'Caja aperturada correctamente';
+                else if (cUp === 'CIERRE') campoMostrar = 'Caja cerrada correctamente';
+                else if (cUp === 'ENTRADA CAJA') campoMostrar = 'Entrada registrada en caja';
+                else if (cUp === 'RETIRO CAJA') campoMostrar = 'Retiro registrado en caja';
+                else if (cUp === 'CONFIG CAJA ADMIN') campoMostrar = cambio.valor_nuevo || 'Configuración de caja actualizada';
+            }
+            if (cambio.tabla_afectada === 'accesos' || cambio.tabla_afectada === 'regalias' || cambio.tabla_afectada === 'promociones_regalias') {
+                textoDirecto = true;
+            }
+            if (cambio.tabla_afectada === 'clientes') {
+                textoDirecto = true;
+                const cLow = campoMostrar.toLowerCase();
+                if (cLow.includes('nuevo')) campoMostrar = 'Cliente registrado';
+                else if (cLow.includes('edici')) campoMostrar = 'Datos del cliente actualizados';
+                else if (cLow.includes('estado')) campoMostrar = ((cambio.valor_nuevo || '').trim().toLowerCase() === 'activo') ? 'Cliente reactivado' : 'Cliente inactivado';
+            }
+            if (cambio.tabla_afectada === 'abonos_credito') {
+                textoDirecto = true;
+                const aLow = campoMostrar.toLowerCase();
+                if (aLow.includes('anul')) {
+                    campoMostrar = 'Abono anulado';
+                } else {
+                    const m = (cambio.valor_nuevo || '').match(/Monto:\s*(C\$\s*[0-9,\.]+)/i);
+                    campoMostrar = 'Abono registrado' + (m ? ` (${m[1].trim()})` : '');
+                }
             }
 
             campoMostrar = campoMostrar
@@ -355,9 +403,11 @@ function buscarAuditoria(texto) {
                 }
             }
 
-            const htmlCampoSuceso = esBajaOReactivacion
-                ? `Modificación: <span class="font-bold text-noir">${campoMostrar}</span>`
-                : `Modificación en <span class="font-bold text-noir">${campoMostrar}</span>`;
+            const htmlCampoSuceso = textoDirecto
+                ? `<span class="font-bold text-noir">${campoMostrar}</span>`
+                : (esBajaOReactivacion
+                    ? `Modificación: <span class="font-bold text-noir">${campoMostrar}</span>`
+                    : `Modificación en <span class="font-bold text-noir">${campoMostrar}</span>`);
 
             cuerpoAuditorias.innerHTML += `
                 <tr class="hover:bg-rose-50/40 transition-colors cursor-pointer"

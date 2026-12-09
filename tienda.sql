@@ -386,7 +386,7 @@ CREATE TABLE `productos` (
   `imagen_url` varchar(500) DEFAULT NULL,
   `categoria_id` int(11) DEFAULT NULL,
   `marca_id` int(11) DEFAULT NULL,
-  `genero` enum('Mujer','Hombre','Ni?o','Ni?a','Unisex') NOT NULL DEFAULT 'Mujer',
+  `genero` enum('Mujer','Hombre','Niño','Niña') NOT NULL DEFAULT 'Mujer',
   `tipo` enum('Perfume','Set') NOT NULL DEFAULT 'Perfume',
   `proveedor_id` int(11) DEFAULT NULL,
   `activo` tinyint(1) NOT NULL DEFAULT 1,

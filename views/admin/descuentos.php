@@ -62,6 +62,7 @@ $total_activos = 0;
 $total_pausados = 0;
 $total_expirados = 0;
 $productos_con_promo_activa = [];
+$variantes_con_promo_activa = [];
 $mapa_promociones_js = [];
 
 if ($res_descuentos) {
@@ -79,6 +80,8 @@ if ($res_descuentos) {
             $total_activos++;
             if (empty($row['variante_id'])) {
                 $productos_con_promo_activa[] = intval($row['producto_id']);
+            } else {
+                $variantes_con_promo_activa[] = intval($row['variante_id']);
             }
         } elseif ($es_exp) {
             $row['estado_clave'] = 'expiradas';
@@ -94,11 +97,11 @@ if ($res_descuentos) {
 }
 $total_todos = count($lista_descuentos);
 
-// Productos disponibles para aplicar descuento
+// Productos disponibles de cualquier categoría para aplicar descuento
 $sql_prods = "SELECT p.id, p.nombre, p.sku, p.precio_venta, p.imagen_url, p.stock_actual, c.nombre AS categoria_nombre 
               FROM productos p 
               LEFT JOIN categorias c ON p.categoria_id = c.id 
-              WHERE p.activo = 1 
+              WHERE p.activo = 1
               ORDER BY p.nombre ASC";
 $res_prods = $conn->query($sql_prods);
 $productos_disponibles = [];
@@ -108,8 +111,14 @@ if ($res_prods) {
     }
 }
 
-// Consultar todas las variantes activas agrupadas por producto_id
-$sql_variantes = "SELECT id, producto_id, nombre_variante, sku_variante, precio_venta, imagen_url 
+$promosRegaliaCountBadge = 0;
+$resPRCnt = $conn->query("SELECT COUNT(*) AS c FROM promociones_regalias WHERE activo = 1 AND (fecha_fin IS NULL OR fecha_fin >= CURDATE())");
+if ($resPRCnt) {
+    $promosRegaliaCountBadge = intval($resPRCnt->fetch_assoc()['c'] ?? 0);
+}
+
+// Consultar todas las variantes activas agrupadas por producto_id (incluyendo stock_actual)
+$sql_variantes = "SELECT id, producto_id, nombre_variante, sku_variante, precio_venta, stock_actual, imagen_url 
                   FROM variantes_producto 
                   WHERE activo = 1 
                   ORDER BY precio_venta ASC";
@@ -122,10 +131,37 @@ if ($res_variantes) {
 }
 ?>
 
-<main class="pt-24 pb-28 px-6 md:px-10 w-full">
+<main class="pt-24 pb-28 px-4 sm:px-6 md:px-8 w-full transition-all">
 
-    <!-- 2. VISTA: PROMOCIONES POR FECHAS -->
-    <div id="vista-promociones" class="space-y-4">
+    <!-- 2. VISTA UNIFICADA: PROMOCIONES Y REGALÍAS -->
+    <div id="vista-promociones" class="space-y-5">
+
+        <!-- BARRA UNIFICADA DE 3 PESTAÑAS (DESCUENTOS + PROMOS REGALÍA + HISTORIAL REGALÍAS) -->
+        <div class="frosted-card p-3 rounded-2xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div class="inline-flex flex-wrap p-1 rounded-xl bg-rose-50 border border-rose-200 gap-1">
+                <a href="descuentos.php" class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 bg-rose-600 text-white shadow-xs">
+                    <i class="ph-bold ph-tag-chevron"></i>
+                    <span>Descuentos y Ofertas</span>
+                    <?php if ($total_activos > 0): ?>
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-white/25 text-white font-black"><?= $total_activos ?></span>
+                    <?php endif; ?>
+                </a>
+                <a href="regalias.php?tab=promos" class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-rose-800 hover:bg-white">
+                    <i class="ph-bold ph-gift"></i>
+                    <span>Promos con Regalía</span>
+                    <?php if ($promosRegaliaCountBadge > 0): ?>
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-200/80 text-rose-900 font-black"><?= $promosRegaliaCountBadge ?></span>
+                    <?php endif; ?>
+                </a>
+                <a href="regalias.php?tab=historial" class="px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 text-rose-800 hover:bg-white">
+                    <i class="ph-bold ph-clock-counter-clockwise"></i>
+                    <span>Historial de Regalías</span>
+                </a>
+            </div>
+            <span class="text-[11px] text-zinc-500 font-medium hidden lg:inline">
+                Rebajas de precio (% / C$) visibles en POS y tienda web
+            </span>
+        </div>
         
         <!-- BARRA SUPERIOR DE BÚSQUEDA, FILTROS Y ACCIONES -->
         <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 frosted-card p-4 rounded-2xl shadow-sm">
@@ -532,18 +568,21 @@ if ($res_variantes) {
                                 </div>
                             </div>
 
-                            <!-- Lista scrollable de perfumes con foto limpia -->
+                            <!-- Lista scrollable de perfumes y variantes con stock disponible -->
                             <div id="custom-select-options" class="max-h-60 overflow-y-auto divide-y divide-rose-50 p-1">
                                 <?php foreach ($productos_disponibles as $p):
+                                    $stock_base = intval($p['stock_actual'] ?? 0);
                                     $tiene_promo = in_array(intval($p['id']), $productos_con_promo_activa);
                                     $img_item = resolverUrlImagen($p['imagen_url']);
                                     $search_item = strtolower($p['nombre'] . ' ' . $p['sku'] . ' ' . ($p['categoria_nombre'] ?? ''));
                                 ?>
+                                    <?php if ($stock_base > 0): ?>
                                     <div class="custom-select-item flex items-center justify-between p-2 rounded-xl transition-colors <?= $tiene_promo ? 'opacity-50 cursor-not-allowed bg-zinc-50/70' : 'cursor-pointer hover:bg-rose-50/80' ?>"
                                         data-id="<?= $p['id'] ?>"
                                         data-nombre="<?= htmlspecialchars($p['nombre']) ?>"
                                         data-sku="<?= htmlspecialchars($p['sku']) ?>"
                                         data-precio="<?= $p['precio_venta'] ?>"
+                                        data-stock-base="<?= $stock_base ?>"
                                         data-img="<?= $img_item ?>"
                                         data-search="<?= htmlspecialchars($search_item) ?>"
                                         data-en-promo="<?= $tiene_promo ? '1' : '0' ?>"
@@ -565,8 +604,10 @@ if ($res_variantes) {
 
                                             <div class="min-w-0">
                                                 <div class="font-bold text-noir text-xs truncate max-w-[240px]"><?= htmlspecialchars($p['nombre']) ?></div>
-                                                <div class="text-[10px] text-zinc-400 flex items-center gap-1.5">
+                                                <div class="text-[10px] text-zinc-400 flex items-center gap-1.5 flex-wrap">
                                                     <span class="font-mono">SKU: <?= htmlspecialchars($p['sku']) ?></span>
+                                                    <span>•</span>
+                                                    <span class="text-emerald-700 font-bold">Stock: <?= $stock_base ?></span>
                                                     <?php if (!empty($p['categoria_nombre'])): ?>
                                                         <span>•</span>
                                                         <span class="text-rose-600 font-medium"><?= htmlspecialchars($p['categoria_nombre']) ?></span>
@@ -582,9 +623,63 @@ if ($res_variantes) {
                                             <?php endif; ?>
                                         </div>
                                     </div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($variantes_por_producto[$p['id']])): ?>
+                                        <?php foreach ($variantes_por_producto[$p['id']] as $vItem):
+                                            $stock_var = intval($vItem['stock_actual'] ?? 0);
+                                            if ($stock_var <= 0) continue;
+                                            $var_en_promo = in_array(intval($vItem['id']), $variantes_con_promo_activa);
+                                            $img_var = !empty($vItem['imagen_url']) ? resolverUrlImagen($vItem['imagen_url']) : $img_item;
+                                            $sku_var = !empty($vItem['sku_variante']) ? $vItem['sku_variante'] : $p['sku'];
+                                            $search_var = strtolower($vItem['nombre_variante'] . ' ' . $p['nombre'] . ' ' . $sku_var . ' ' . ($p['categoria_nombre'] ?? ''));
+                                        ?>
+                                            <div class="custom-select-item flex items-center justify-between p-2 <?= $stock_base > 0 ? 'pl-4' : '' ?> rounded-xl transition-colors <?= $var_en_promo ? 'opacity-50 cursor-not-allowed bg-zinc-50/70' : 'cursor-pointer hover:bg-purple-50/70' ?>"
+                                                data-id="<?= $p['id'] ?>"
+                                                data-variante-id="<?= $vItem['id'] ?>"
+                                                data-nombre="<?= htmlspecialchars($p['nombre']) ?>"
+                                                data-sku="<?= htmlspecialchars($p['sku']) ?>"
+                                                data-precio="<?= $p['precio_venta'] ?>"
+                                                data-stock-base="<?= $stock_base ?>"
+                                                data-img="<?= $img_item ?>"
+                                                data-search="<?= htmlspecialchars($search_var) ?>"
+                                                data-en-promo="<?= $var_en_promo ? '1' : '0' ?>"
+                                                onclick="<?= $var_en_promo ? '' : 'seleccionarPerfumeCustom(this)' ?>">
+                                                <div class="flex items-center gap-2.5 min-w-0">
+                                                    <?php if (!empty($img_var)): ?>
+                                                        <div class="w-9 h-9 rounded-lg bg-white border border-purple-200 overflow-hidden flex items-center justify-center shrink-0">
+                                                            <img src="<?= $img_var ?>" alt="<?= htmlspecialchars($vItem['nombre_variante']) ?>" class="w-full h-full object-cover" onerror="this.style.display='none';">
+                                                        </div>
+                                                    <?php else: ?>
+                                                        <div class="w-9 h-9 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-300 shrink-0">
+                                                            <i class="ph-bold ph-stack text-sm"></i>
+                                                        </div>
+                                                    <?php endif; ?>
+                                                    <div class="min-w-0">
+                                                        <div class="flex items-center gap-1.5">
+                                                            <span class="font-bold text-noir text-xs truncate max-w-[200px]"><?= htmlspecialchars($vItem['nombre_variante']) ?></span>
+                                                            <span class="px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 text-[9px] font-bold uppercase shrink-0">Variante</span>
+                                                        </div>
+                                                        <div class="text-[10px] text-zinc-400 flex items-center gap-1.5 truncate">
+                                                            <span class="text-zinc-500"><?= htmlspecialchars($p['nombre']) ?></span>
+                                                            <span>•</span>
+                                                            <span class="text-emerald-700 font-bold">Stock: <?= $stock_var ?></span>
+                                                            <span>•</span>
+                                                            <span class="font-mono">SKU: <?= htmlspecialchars($sku_var) ?></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="text-right shrink-0 ml-2">
+                                                    <span class="font-extrabold text-purple-700 text-xs block"><?= $moneda ?><?= number_format($vItem['precio_venta'], 2) ?></span>
+                                                    <?php if ($var_en_promo): ?>
+                                                        <span class="text-[9px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded">En Promo</span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </div>
+                                        <?php endforeach; ?>
+                                    <?php endif; ?>
                                 <?php endforeach; ?>
                                 <div id="custom-select-empty" class="hidden p-4 text-center text-xs text-zinc-400">
-                                    No se encontraron perfumes coincidentes.
+                                    No se encontraron perfumes con stock disponibles.
                                 </div>
                             </div>
                         </div>
@@ -955,12 +1050,13 @@ if ($res_variantes) {
     }
 
     function filtrarListaPerfumesSelect() {
-        const q = (document.getElementById('custom-select-search')?.value || '').toLowerCase().trim();
+        const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+        const q = norm(document.getElementById('custom-select-search')?.value || '');
         const items = document.querySelectorAll('.custom-select-item');
         let visibles = 0;
 
         items.forEach(it => {
-            const s = it.getAttribute('data-search') || '';
+            const s = norm(it.getAttribute('data-search') || '');
             const coincide = (q === '' || s.includes(q));
             it.classList.toggle('hidden', !coincide);
             if (coincide) visibles++;
@@ -972,74 +1068,102 @@ if ($res_variantes) {
 
     function seleccionarPerfumeCustom(elem) {
         const id = elem.getAttribute('data-id');
+        const varId = elem.getAttribute('data-variante-id') || '';
         const nombre = elem.getAttribute('data-nombre');
         const sku = elem.getAttribute('data-sku');
         const precio = elem.getAttribute('data-precio');
+        const stockBase = parseInt(elem.getAttribute('data-stock-base') || '0', 10);
         const img = elem.getAttribute('data-img');
 
         // Actualizar input oculto
         document.getElementById('form-producto-id').value = id;
 
+        // Cargar variantes con stock del producto en el select del contenedor izquierdo
+        cargarVariantesEnSelect(id, sku, precio, img, stockBase);
+
+        let nombreMostrar = nombre;
+        let skuMostrar = sku;
+        let precioMostrar = precio;
+        let imgMostrar = img;
+        let badgeVarHtml = '';
+
+        if (varId) {
+            const selectVar = document.getElementById('form-variante-id');
+            if (selectVar) {
+                selectVar.value = varId;
+                const optSel = selectVar.options[selectVar.selectedIndex];
+                if (optSel) {
+                    precioMostrar = optSel.getAttribute('data-precio') || precio;
+                    skuMostrar = optSel.getAttribute('data-sku') || sku;
+                    imgMostrar = optSel.getAttribute('data-img') || img;
+                }
+            }
+            const listaVars = window.variantesData[id] || [];
+            const vObj = listaVars.find(v => String(v.id) === String(varId));
+            if (vObj && vObj.nombre_variante) {
+                nombreMostrar = `${vObj.nombre_variante} (${nombre})`;
+                badgeVarHtml = ` <span class="px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 text-[9px] font-bold uppercase">Variante</span>`;
+            }
+        }
+
         // Actualizar caja del trigger
         const boxImg = document.getElementById('custom-select-box-img');
-        if (img) {
+        if (imgMostrar) {
             boxImg.className = 'w-8 h-8 rounded-lg bg-white border border-rose-200 overflow-hidden flex items-center justify-center shrink-0';
-            boxImg.innerHTML = `<img src="${img}" class="w-full h-full object-cover" onerror="this.parentElement.className='w-8 h-8 rounded-lg bg-zinc-50 border border-zinc-200 flex items-center justify-center text-zinc-300 shrink-0'; this.parentElement.innerHTML='<i class=\\'ph-bold ph-drop text-sm\\'></i>';">`;
+            boxImg.innerHTML = `<img src="${imgMostrar}" class="w-full h-full object-cover" onerror="this.parentElement.className='w-8 h-8 rounded-lg bg-zinc-50 border border-zinc-200 flex items-center justify-center text-zinc-300 shrink-0'; this.parentElement.innerHTML='<i class=\\'ph-bold ph-drop text-sm\\'></i>';">`;
         } else {
             boxImg.className = 'w-8 h-8 rounded-lg bg-zinc-50 border border-zinc-200 flex items-center justify-center text-zinc-300 shrink-0';
             boxImg.innerHTML = `<i class="ph-bold ph-drop text-sm"></i>`;
         }
 
         document.getElementById('custom-select-texto').innerHTML = `
-            <span class="font-bold text-noir text-xs truncate block">${nombre}</span>
-            <span class="text-[10px] text-zinc-400 block">SKU: ${sku} — ${SIMBOLO_MONEDA}${parseFloat(precio).toFixed(2)}</span>
+            <span class="font-bold text-noir text-xs truncate block">${nombreMostrar}${badgeVarHtml}</span>
+            <span class="text-[10px] text-zinc-400 block">SKU: ${skuMostrar} — ${SIMBOLO_MONEDA}${parseFloat(precioMostrar).toFixed(2)}</span>
         `;
 
         // Actualizar tarjeta previa izquierda
-        if (img) {
-            mostrarConImagenPreview(img);
+        if (imgMostrar) {
+            mostrarConImagenPreview(imgMostrar);
         } else {
             mostrarSinImagenPreview();
         }
-        document.getElementById('prev-nombre-frasco').innerText = nombre;
-        document.getElementById('prev-sku-frasco').innerText = 'SKU: ' + sku;
-        document.getElementById('prev-tag-precio').innerText = SIMBOLO_MONEDA + parseFloat(precio).toFixed(2);
+        document.getElementById('prev-nombre-frasco').innerText = nombreMostrar;
+        document.getElementById('prev-sku-frasco').innerText = 'SKU: ' + skuMostrar;
+        document.getElementById('prev-tag-precio').innerText = SIMBOLO_MONEDA + parseFloat(precioMostrar).toFixed(2);
 
-        // Cargar variantes del producto en el select del contenedor izquierdo
-        cargarVariantesEnSelect(id, sku, precio, img);
-
-        actualizarCalculoEnVivo(precio);
+        actualizarCalculoEnVivo(precioMostrar);
         toggleDropdownPerfumes(true);
     }
 
-    function cargarVariantesEnSelect(productoId, skuBase, precioBase, imgBase) {
+    function cargarVariantesEnSelect(productoId, skuBase, precioBase, imgBase, stockBase = 1) {
         const selectVar = document.getElementById('form-variante-id');
         if (!selectVar) return;
 
         selectVar.innerHTML = '';
 
-        // Opción 1: Presentación Principal / Estándar
-        const optPrincipal = document.createElement('option');
-        optPrincipal.value = '';
-        optPrincipal.text = `Principal / Estándar (${SIMBOLO_MONEDA}${parseFloat(precioBase).toFixed(2)})`;
-        optPrincipal.setAttribute('data-precio', precioBase);
-        optPrincipal.setAttribute('data-sku', skuBase);
-        optPrincipal.setAttribute('data-img', imgBase || '');
-        selectVar.appendChild(optPrincipal);
+        const variantesConStock = (window.variantesData[productoId] || []).filter(v => parseInt(v.stock_actual || 0, 10) > 0);
 
-        // Opciones adicionales: Variantes
-        const variantes = window.variantesData[productoId] || [];
-        if (variantes.length > 0) {
-            variantes.forEach(v => {
-                const opt = document.createElement('option');
-                opt.value = v.id;
-                opt.text = `${v.nombre_variante} (${SIMBOLO_MONEDA}${parseFloat(v.precio_venta).toFixed(2)})`;
-                opt.setAttribute('data-precio', v.precio_venta);
-                opt.setAttribute('data-sku', v.sku_variante || skuBase);
-                opt.setAttribute('data-img', v.imagen_url ? resolverUrlImagenJS(v.imagen_url) : (imgBase || ''));
-                selectVar.appendChild(opt);
-            });
+        // Opción 1: Presentación Principal / Estándar (solo si el producto base tiene stock)
+        if (stockBase > 0 || variantesConStock.length === 0) {
+            const optPrincipal = document.createElement('option');
+            optPrincipal.value = '';
+            optPrincipal.text = `Principal / Estándar (${SIMBOLO_MONEDA}${parseFloat(precioBase).toFixed(2)})`;
+            optPrincipal.setAttribute('data-precio', precioBase);
+            optPrincipal.setAttribute('data-sku', skuBase);
+            optPrincipal.setAttribute('data-img', imgBase || '');
+            selectVar.appendChild(optPrincipal);
         }
+
+        // Opciones adicionales: Variantes con stock disponible
+        variantesConStock.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.id;
+            opt.text = `${v.nombre_variante} (${SIMBOLO_MONEDA}${parseFloat(v.precio_venta).toFixed(2)}) — Stock: ${v.stock_actual}`;
+            opt.setAttribute('data-precio', v.precio_venta);
+            opt.setAttribute('data-sku', v.sku_variante || skuBase);
+            opt.setAttribute('data-img', v.imagen_url ? resolverUrlImagenJS(v.imagen_url) : (imgBase || ''));
+            selectVar.appendChild(opt);
+        });
     }
 
     function actualizarSeleccionVariante() {

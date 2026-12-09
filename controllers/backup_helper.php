@@ -19,6 +19,183 @@ if (!defined('BACKUP_MANUAL_DIR')) {
 if (!defined('BACKUP_ERROR_LOG')) {
     define('BACKUP_ERROR_LOG', BACKUP_ROOT_DIR . DIRECTORY_SEPARATOR . 'backup_errors.log');
 }
+if (!defined('BACKUP_CONFIG_FILE')) {
+    define('BACKUP_CONFIG_FILE', BACKUP_ROOT_DIR . DIRECTORY_SEPARATOR . 'backup_config.json');
+}
+if (!defined('BACKUP_LOCK_FILE')) {
+    define('BACKUP_LOCK_FILE', BACKUP_ROOT_DIR . DIRECTORY_SEPARATOR . '.auto_backup.lock');
+}
+
+/**
+ * Obtiene la configuración del respaldo automático (hora HH:MM y estado activo).
+ * Por defecto 23:00 (11:00 PM) todos los días, editable desde el panel de Respaldos.
+ */
+function obtenerConfigRespaldoAuto() {
+    date_default_timezone_set('America/Managua');
+    $defecto = [
+        'activo' => true,
+        'hora'   => '23:00'
+    ];
+    if (!file_exists(BACKUP_CONFIG_FILE)) {
+        if (!is_dir(BACKUP_ROOT_DIR)) {
+            @mkdir(BACKUP_ROOT_DIR, 0777, true);
+        }
+        @file_put_contents(BACKUP_CONFIG_FILE, json_encode($defecto, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        return $defecto;
+    }
+    $raw = @file_get_contents(BACKUP_CONFIG_FILE);
+    $cfg = json_decode($raw ?: '', true);
+    if (!is_array($cfg)) {
+        return $defecto;
+    }
+    $hora = isset($cfg['hora']) && preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $cfg['hora'])
+        ? $cfg['hora']
+        : $defecto['hora'];
+    return [
+        'activo' => isset($cfg['activo']) ? (bool)$cfg['activo'] : true,
+        'hora'   => $hora
+    ];
+}
+
+/**
+ * Guarda la configuración de respaldo automático (hora HH:MM y activo).
+ */
+function guardarConfigRespaldoAuto($hora, $activo = true) {
+    if (!preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $hora)) {
+        return false;
+    }
+    if (!is_dir(BACKUP_ROOT_DIR)) {
+        @mkdir(BACKUP_ROOT_DIR, 0777, true);
+    }
+    $data = [
+        'activo' => (bool)$activo,
+        'hora'   => $hora
+    ];
+    return @file_put_contents(BACKUP_CONFIG_FILE, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX) !== false;
+}
+
+/**
+ * Formatea una hora 'HH:MM' a formato amigable 12 horas (ej: '10:00 AM', '11:50 PM')
+ */
+function formatearHoraRespaldo($hora24) {
+    $ts = strtotime('2000-01-01 ' . $hora24 . ':00');
+    return $ts ? date('g:i A', $ts) : $hora24;
+}
+
+/**
+ * Motor Lazy-Cron: Verifica si ya pasó la hora programada hoy y aún no existe el respaldo
+ * automático del día. Si falta, lo genera automáticamente con bloqueo anti-duplicados.
+ * Funciona tanto en XAMPP local como en hostings gratuitos (InfinityFree) sin cron de servidor.
+ */
+function verificarYEjecutarRespaldoAutomatico($conn, $forzar = false) {
+    date_default_timezone_set('America/Managua');
+    $cfg = obtenerConfigRespaldoAuto();
+    $horaProg = $cfg['hora'];
+    $horaFmt  = formatearHoraRespaldo($horaProg);
+
+    if (!$forzar && empty($cfg['activo'])) {
+        return [
+            'ok' => true,
+            'ejecutado' => false,
+            'motivo' => 'pausado',
+            'hora' => $horaProg,
+            'hora_fmt' => $horaFmt
+        ];
+    }
+
+    $hoy = date('Y-m-d');
+    $nombreHoy = 'auto_bd_' . $hoy . '.sql.gz';
+    $rutaHoy = BACKUP_AUTO_DIR . DIRECTORY_SEPARATOR . $nombreHoy;
+
+    // Si ya existe un respaldo automático válido de hoy, no repetir
+    if (!$forzar && file_exists($rutaHoy) && filesize($rutaHoy) > 1024) {
+        return [
+            'ok' => true,
+            'ejecutado' => false,
+            'ya_existe' => true,
+            'archivo' => $nombreHoy,
+            'hora' => $horaProg,
+            'hora_fmt' => $horaFmt
+        ];
+    }
+
+    // Verificar si ya llegamos o pasamos la hora programada de hoy
+    $tsProgramado = strtotime($hoy . ' ' . $horaProg . ':00');
+    if (!$forzar && time() < $tsProgramado) {
+        return [
+            'ok' => true,
+            'ejecutado' => false,
+            'pendiente' => true,
+            'faltan_seg' => max(0, $tsProgramado - time()),
+            'hora' => $horaProg,
+            'hora_fmt' => $horaFmt
+        ];
+    }
+
+    // Bloqueo atómico para evitar dos ejecuciones simultáneas
+    if (!is_dir(BACKUP_ROOT_DIR)) {
+        @mkdir(BACKUP_ROOT_DIR, 0777, true);
+    }
+    if (file_exists(BACKUP_LOCK_FILE) && (time() - filemtime(BACKUP_LOCK_FILE)) < 120) {
+        return [
+            'ok' => true,
+            'ejecutado' => false,
+            'en_proceso' => true,
+            'hora' => $horaProg,
+            'hora_fmt' => $horaFmt
+        ];
+    }
+    @file_put_contents(BACKUP_LOCK_FILE, date('Y-m-d H:i:s'));
+
+    @set_time_limit(180);
+
+    try {
+        $adminId = 1;
+        if ($conn) {
+            $resAdmin = @$conn->query("SELECT id FROM usuarios WHERE rol_id = 1 OR rol_id = '1' ORDER BY id ASC LIMIT 1");
+            if ($resAdmin && $rowAdmin = $resAdmin->fetch_assoc()) {
+                $adminId = intval($rowAdmin['id']);
+            }
+        }
+
+        $res = generarRespaldoGz($conn, 'auto', $adminId, "Sistema (Automático {$horaFmt})");
+        if (!$res['ok']) {
+            @unlink(BACKUP_LOCK_FILE);
+            return [
+                'ok' => false,
+                'ejecutado' => false,
+                'mensaje' => $res['mensaje'] ?? 'No se pudo generar el respaldo automático.',
+                'hora' => $horaProg,
+                'hora_fmt' => $horaFmt
+            ];
+        }
+
+        $limpieza = ejecutarLimpiezaSemanalLunes($res['ruta']);
+        @unlink(BACKUP_LOCK_FILE);
+
+        return [
+            'ok' => true,
+            'ejecutado' => true,
+            'archivo' => $res['archivo'],
+            'tamano' => $res['tamano'],
+            'fecha' => $res['fecha'],
+            'limpieza' => $limpieza,
+            'hora' => $horaProg,
+            'hora_fmt' => $horaFmt,
+            'mensaje' => "Respaldo automático ({$horaFmt}) generado correctamente."
+        ];
+    } catch (Throwable $e) {
+        @unlink(BACKUP_LOCK_FILE);
+        registrarFalloBackup("Excepción en respaldo automático", $e->getMessage());
+        return [
+            'ok' => false,
+            'ejecutado' => false,
+            'mensaje' => $e->getMessage(),
+            'hora' => $horaProg,
+            'hora_fmt' => $horaFmt
+        ];
+    }
+}
 
 /**
  * Convierte bytes a formato amigable (KB, MB, GB)
@@ -193,7 +370,8 @@ function generarRespaldoGz($conn, $tipo = 'manual', $usuarioId = null, $nombreUs
 
     // 4. Registro en Auditoría
     if ($conn) {
-        $campoMod = ($tipo === 'auto') ? 'Respaldo Automático GZ (11:50 PM)' : 'Respaldo Manual GZ';
+        $cfgHoraLbl = formatearHoraRespaldo(obtenerConfigRespaldoAuto()['hora']);
+        $campoMod = ($tipo === 'auto') ? "Respaldo Automático GZ ({$cfgHoraLbl})" : 'Respaldo Manual GZ';
         $valNvo = "Generado por {$nombreUsuario} ({$tamanoFormateado})";
         $regId = 0;
         $tablaAud = 'respaldos';
@@ -321,6 +499,7 @@ function obtenerTodosLosRespaldos($filtroFecha = '', $filtroTipo = '', $busqueda
 
             $tamanoBytes = filesize($ruta);
             $esAuto = ($tipo === 'auto' || str_starts_with($archivo, 'auto_'));
+            $horaAutoLabel = formatearHoraRespaldo(obtenerConfigRespaldoAuto()['hora']);
 
             $lista[] = [
                 'nombre' => $archivo,
@@ -331,7 +510,7 @@ function obtenerTodosLosRespaldos($filtroFecha = '', $filtroTipo = '', $busqueda
                 'fecha' => $fechaHora,
                 'fecha_solo' => $fechaSolo,
                 'timestamp' => $timestamp,
-                'tipo' => $esAuto ? 'Automático (11:50 PM)' : 'Manual',
+                'tipo' => $esAuto ? "Automático ({$horaAutoLabel})" : 'Manual',
                 'es_auto' => $esAuto
             ];
         }

@@ -3,6 +3,166 @@
 
 include("../config/conexion.php");
 
+/*
+|--------------------------------------------------------------------------
+| HELPER: GENERADOR AUTOMÁTICO DE SKU ÚNICO (PRODUCTOS Y VARIANTES)
+| Formato: {MARCA}-{3 LETRAS}[-SET|-MEDIDA]-{01,02...}
+|--------------------------------------------------------------------------
+*/
+function limpiarTokenSku($texto) {
+    $texto = trim((string)$texto);
+    if ($texto === '') return '';
+    $mapa = [
+        'á'=>'a','à'=>'a','ä'=>'a','â'=>'a','Á'=>'A','À'=>'A','Ä'=>'A','Â'=>'A',
+        'é'=>'e','è'=>'e','ë'=>'e','ê'=>'e','É'=>'E','È'=>'E','Ë'=>'E','Ê'=>'E',
+        'í'=>'i','ì'=>'i','ï'=>'i','î'=>'i','Í'=>'I','Ì'=>'I','Ï'=>'I','Î'=>'I',
+        'ó'=>'o','ò'=>'o','ö'=>'o','ô'=>'o','Ó'=>'O','Ò'=>'O','Ö'=>'O','Ô'=>'O',
+        'ú'=>'u','ù'=>'u','ü'=>'u','û'=>'u','Ú'=>'U','Ù'=>'U','Ü'=>'U','Û'=>'U',
+        'ñ'=>'N','Ñ'=>'N'
+    ];
+    $texto = strtr($texto, $mapa);
+    $texto = strtoupper($texto);
+    return preg_replace('/[^A-Z0-9\s]/', ' ', $texto);
+}
+
+function skuExisteEnSistema($conn, $skuCandidato, $excluirLista = []) {
+    $candUpper = strtoupper(trim($skuCandidato));
+    if ($candUpper === '') return true;
+
+    foreach ($excluirLista as $ex) {
+        if (strtoupper(trim($ex)) === $candUpper) {
+            return true;
+        }
+    }
+
+    $stmt1 = $conn->prepare("SELECT id FROM productos WHERE UPPER(sku) = ? LIMIT 1");
+    if ($stmt1) {
+        $stmt1->bind_param("s", $candUpper);
+        $stmt1->execute();
+        $existe1 = $stmt1->get_result()->num_rows > 0;
+        $stmt1->close();
+        if ($existe1) return true;
+    }
+
+    $stmt2 = $conn->prepare("SELECT id FROM variantes_producto WHERE UPPER(sku_variante) = ? LIMIT 1");
+    if ($stmt2) {
+        $stmt2->bind_param("s", $candUpper);
+        $stmt2->execute();
+        $existe2 = $stmt2->get_result()->num_rows > 0;
+        $stmt2->close();
+        if ($existe2) return true;
+    }
+
+    return false;
+}
+
+function generarSkuAutomatico($conn, $nombre = '', $marcaId = 0, $marcaNombre = '', $tipo = 'Perfume', $esVariante = false, $skuPadre = '', $medida = '', $excluirLista = []) {
+    // 1) Resolver nombre de marca si viene por ID
+    $marcaLimpia = trim((string)$marcaNombre);
+    if ($marcaLimpia === '' && intval($marcaId) > 0 && $conn) {
+        $stmtM = $conn->prepare("SELECT nombre FROM marcas WHERE id = ? LIMIT 1");
+        if ($stmtM) {
+            $mid = intval($marcaId);
+            $stmtM->bind_param("i", $mid);
+            $stmtM->execute();
+            $rowM = $stmtM->get_result()->fetch_assoc();
+            $stmtM->close();
+            if ($rowM && !empty($rowM['nombre'])) {
+                $marcaLimpia = $rowM['nombre'];
+            }
+        }
+    }
+
+    // Prefijo de marca (primera palabra limpia, máx 8 chars) o "GAR"
+    $prefMarca = '';
+    if ($marcaLimpia !== '') {
+        $palabrasMarca = preg_split('/\s+/', trim(limpiarTokenSku($marcaLimpia)));
+        $primeraMarca = $palabrasMarca[0] ?? '';
+        $prefMarca = substr($primeraMarca, 0, 8);
+    }
+    if ($prefMarca === '' && $esVariante && trim((string)$skuPadre) !== '') {
+        $partesPadre = explode('-', strtoupper(trim($skuPadre)));
+        $prefMarca = preg_replace('/[^A-Z0-9]/', '', $partesPadre[0] ?? '');
+    }
+    if ($prefMarca === '') {
+        $prefMarca = 'GAR';
+    }
+
+    // 2) Código de 3 letras del nombre (ignorando prefijos genéricos como SET, ESTUCHE, PERFUME, MUESTRA)
+    $palabrasIgnorar = ['SET', 'ESTUCHE', 'PERFUME', 'PERFUMES', 'MUESTRA', 'MUESTRAS', 'FRAGANCIA', 'DE', 'LA', 'EL', 'LOS', 'LAS', 'DEL', 'CON', 'PARA', 'MINI', 'EDP', 'EDT'];
+    $tokensNombre = array_values(array_filter(preg_split('/\s+/', trim(limpiarTokenSku($nombre)))));
+    $palabraClave = '';
+    foreach ($tokensNombre as $tk) {
+        if (!in_array($tk, $palabrasIgnorar, true) && strlen($tk) >= 2) {
+            // Evitar repetir la marca exacta si el nombre empieza con la marca
+            if ($tk === $prefMarca && count($tokensNombre) > 1) continue;
+            $palabraClave = $tk;
+            break;
+        }
+    }
+    if ($palabraClave === '' && !empty($tokensNombre)) {
+        $palabraClave = $tokensNombre[0];
+    }
+
+    $codNombre = substr(preg_replace('/[^A-Z0-9]/', '', $palabraClave), 0, 3);
+    if ($codNombre === '' && $esVariante && trim((string)$skuPadre) !== '') {
+        $partesPadre = explode('-', strtoupper(trim($skuPadre)));
+        $codNombre = substr(preg_replace('/[^A-Z0-9]/', '', $partesPadre[1] ?? 'VAR'), 0, 3);
+    }
+    if ($codNombre === '') {
+        $codNombre = 'PRF';
+    }
+
+    // 3) Construir base del SKU
+    $segmentos = [$prefMarca, $codNombre];
+
+    if ($esVariante) {
+        // Si trae medida útil (ej: 100ml, 50ml, 30ml), incorporarla si es corta y numérica
+        $medLimpia = preg_replace('/[^A-Z0-9]/', '', limpiarTokenSku($medida));
+        if ($medLimpia !== '' && preg_match('/^\d+(ML|OZ|G|GR|L)?$/', $medLimpia) && strlen($medLimpia) <= 6) {
+            $segmentos[] = $medLimpia;
+        }
+    } else {
+        if (strcasecmp(trim((string)$tipo), 'Set') === 0) {
+            $segmentos[] = 'SET';
+        }
+    }
+
+    $base = implode('-', $segmentos);
+
+    // 4) Buscar siguiente consecutivo libre (01, 02, 03...) consultando BD + lista de exclusión
+    $num = 1;
+    do {
+        $sufijo = str_pad((string)$num, 2, '0', STR_PAD_LEFT);
+        $candidato = $base . '-' . $sufijo;
+        $num++;
+    } while (skuExisteEnSistema($conn, $candidato, $excluirLista) && $num < 999);
+
+    return $candidato;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ENDPOINT: GENERAR SKU AUTOMÁTICO (GET)
+|--------------------------------------------------------------------------
+*/
+if (isset($_GET['accion']) && $_GET['accion'] === 'generar_sku') {
+    header('Content-Type: application/json');
+    $nombre      = trim($_GET['nombre'] ?? '');
+    $marcaId     = intval($_GET['marca_id'] ?? 0);
+    $marcaNombre = trim($_GET['marca_nombre'] ?? '');
+    $tipo        = trim($_GET['tipo'] ?? 'Perfume');
+    $esVariante  = (isset($_GET['es_variante']) && ($_GET['es_variante'] === '1' || $_GET['es_variante'] === 'true'));
+    $skuPadre    = trim($_GET['sku_padre'] ?? '');
+    $medida      = trim($_GET['medida'] ?? '');
+    $excluirRaw  = trim($_GET['excluir'] ?? '');
+    $excluirArr  = $excluirRaw !== '' ? array_filter(array_map('trim', explode(',', $excluirRaw))) : [];
+
+    $skuGen = generarSkuAutomatico($conn, $nombre, $marcaId, $marcaNombre, $tipo, $esVariante, $skuPadre, $medida, $excluirArr);
+    echo json_encode(['estado' => 'ok', 'sku' => $skuGen]);
+    exit;
+}
+
 
 
 
@@ -203,7 +363,7 @@ if (
         $marca_id = !empty($_POST['marca_id']) ? intval($_POST['marca_id']) : null;
         $proveedor_id = !empty($_POST['proveedor_id']) ? intval($_POST['proveedor_id']) : null;
         $precio_mayorista = (isset($_POST['precio_mayorista']) && $_POST['precio_mayorista'] !== '') ? floatval($_POST['precio_mayorista']) : null;
-        $genero = !empty($_POST['genero']) ? $_POST['genero'] : 'Mujer';
+        $genero = (!empty($_POST['genero']) && in_array($_POST['genero'], ['Mujer', 'Hombre', 'Niño', 'Niña'], true)) ? $_POST['genero'] : 'Mujer';
         $tipo = !empty($_POST['tipo']) ? $_POST['tipo'] : 'Perfume';
         $stock_actual = 0;
         $imagen = null;
@@ -215,16 +375,16 @@ if (
 
         /*
         |------------------------------------------------------------------
-        | VALIDAR SKU DEL PRODUCTO PRINCIPAL
+        | GENERAR AUTOMÁTICAMENTE SI VIENE VACÍO Y VALIDAR SKU PRINCIPAL
         |------------------------------------------------------------------
         */
 
-        $sql = "SELECT id FROM productos WHERE sku=?";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("s", $sku);
-        $stmt->execute();
+        if ($sku === '') {
+            $sku = generarSkuAutomatico($conn, $nombre, intval($marca_id ?? 0), '', $tipo, false);
+        }
 
-        if ($stmt->get_result()->num_rows > 0) {
+        if (skuExisteEnSistema($conn, $sku)) {
+            $conn->rollback();
             echo json_encode([
                 'estado' => 'sku_duplicado'
             ]);
@@ -328,6 +488,7 @@ if (
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
             $stmt_var = $conn->prepare($sql_var);
+            $skusUsadosEnLote = [$sku];
 
             foreach ($variantes as $v) {
                 $v_nombre = trim($v['nombre'] ?? '');
@@ -341,6 +502,13 @@ if (
                 $v_max = intval($v['stock_maximo'] ?? 0);
                 $idxImg = $v['index_imagen'] ?? null;
                 $v_imagen_url = null;
+
+                if (!empty($v_nombre) && $v_sku === '') {
+                    $v_sku = generarSkuAutomatico($conn, $v_nombre, intval($marca_id ?? 0), '', $tipo, true, $sku, $v_medida, $skusUsadosEnLote);
+                }
+                if ($v_sku !== '') {
+                    $skusUsadosEnLote[] = $v_sku;
+                }
 
                 // Procesar la imagen de la variante si fue adjuntada desde el JS
                 if ($idxImg !== null && isset($_FILES["variante_imagen_{$idxImg}"]) && $_FILES["variante_imagen_{$idxImg}"]["error"] === UPLOAD_ERR_OK) {
@@ -489,7 +657,7 @@ if (
         $sku = trim($_POST['sku'] ?? '');
         $precio = floatval($_POST['precio'] ?? 0);
         $precio_mayorista = (isset($_POST['precio_mayorista']) && $_POST['precio_mayorista'] !== '') ? floatval($_POST['precio_mayorista']) : null;
-        $genero = !empty($_POST['genero']) ? $_POST['genero'] : 'Mujer';
+        $genero = (!empty($_POST['genero']) && in_array($_POST['genero'], ['Mujer', 'Hombre', 'Niño', 'Niña'], true)) ? $_POST['genero'] : 'Mujer';
         $tipo = !empty($_POST['tipo']) ? $_POST['tipo'] : 'Perfume';
         $stock_minimo = intval($_POST['stock_minimo'] ?? 0);
         $stock_maximo = intval($_POST['stock_maximo'] ?? 0);
@@ -549,6 +717,8 @@ if (
         $imagen = $anterior['imagen_url'];
         $imagenAuditoria = basename($anterior['imagen_url'] ?? '');
 
+        $imagenesARemover = [];
+
         if (
             isset($_FILES['imagen'])
             &&
@@ -569,6 +739,9 @@ if (
             $rutaBD = 'uploads/productos/' . $nombreArchivo;
 
             if (move_uploaded_file($_FILES['imagen']['tmp_name'], $rutaFisica)) {
+                if (!empty($anterior['imagen_url']) && $anterior['imagen_url'] !== $rutaBD) {
+                    $imagenesARemover[] = $anterior['imagen_url'];
+                }
                 $imagen = $rutaBD;
                 $imagenAuditoria = $nombreArchivo;
             } else {
@@ -640,6 +813,7 @@ if (
         $directorioVar = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
 
         if (!empty($variantes)) {
+            $skusUsadosEdit = [$sku];
             foreach ($variantes as $v) {
                 $var_id = intval($v['id'] ?? 0);
                 $var_nombre = trim($v['nombre'] ?? '');
@@ -654,6 +828,11 @@ if (
 
                 if (empty($var_nombre)) continue;
 
+                if (empty($var_sku)) {
+                    $var_sku = generarSkuAutomatico($conn, $var_nombre, intval($marca_id ?? 0), '', $tipo, true, $sku, (string)$var_medida, $skusUsadosEdit);
+                }
+                $skusUsadosEdit[] = $var_sku;
+
                 // Manejo de imagen de la variante
                 $var_imagen_url = $variantes_db[$var_id] ?? null;
 
@@ -667,7 +846,11 @@ if (
                     $rutaFisicaVar = $directorioVar . $nombreArchivoVar;
 
                     if (move_uploaded_file($_FILES["variante_imagen_edit_{$idxImg}"]['tmp_name'], $rutaFisicaVar)) {
-                        $var_imagen_url = 'uploads/productos/' . $nombreArchivoVar;
+                        $nuevaRutaVar = 'uploads/productos/' . $nombreArchivoVar;
+                        if (!empty($var_imagen_url) && $var_imagen_url !== $nuevaRutaVar) {
+                            $imagenesARemover[] = $var_imagen_url;
+                        }
+                        $var_imagen_url = $nuevaRutaVar;
                     }
                 }
 
@@ -704,6 +887,11 @@ if (
         // Eliminar variantes que el usuario quitó de la interfaz
         $ids_a_eliminar = array_diff($ids_existentes_db, $ids_enviados);
         if (!empty($ids_a_eliminar)) {
+            foreach ($ids_a_eliminar as $idElim) {
+                if (!empty($variantes_db[$idElim])) {
+                    $imagenesARemover[] = $variantes_db[$idElim];
+                }
+            }
             $ids_str = implode(',', array_map('intval', $ids_a_eliminar));
             $conn->query("DELETE FROM variantes_producto WHERE id IN ($ids_str) AND producto_id = $id");
         }
@@ -822,6 +1010,14 @@ if (
 
         // Confirmar transacción exitosa
         $conn->commit();
+
+        // Depurar físicamente imágenes anteriores reemplazadas o de variantes eliminadas
+        if (!empty($imagenesARemover)) {
+            require_once __DIR__ . '/limpiar_imagenes.php';
+            foreach ($imagenesARemover as $rutaVieja) {
+                eliminarArchivoUploadSiHuerfano($conn, $rutaVieja);
+            }
+        }
 
         echo json_encode([
             'estado' => 'ok'

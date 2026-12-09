@@ -8,9 +8,12 @@ $titulos_paginas = [
     'caja_arqueo'   => 'Caja y Turnos',
     'ventas'        => 'Caja y Turnos',
     'historial_fac' => 'Historial de Ventas',
+    'clientes'      => 'Directorio de Clientes',
+    'creditos'      => 'Créditos y Abonos',
     'detalles_fac'  => 'Detalle de Factura',
-    'descuentos'    => 'Promociones y Ofertas',
-    'promociones'   => 'Promociones y Ofertas',
+    'descuentos'    => 'Promociones y Regalías',
+    'promociones'   => 'Promociones y Regalías',
+    'regalias'      => 'Promociones y Regalías',
     'compras'       => 'Registro de Compras',
     'inventario'    => 'Perfumes y Stock',
     'categoria'     => 'Categorías de Perfumes',
@@ -49,36 +52,36 @@ if (count($palabras) >= 2) {
 ?>
 
 <!-- ======================= TOP APP BAR ======================= -->
-<header class="fixed top-0 w-full flex justify-between items-center px-6 h-20 bg-white/70 backdrop-blur-md border-b border-rose-200/80 shadow-sm shadow-rose-200/20 z-40">
-    <div class="flex items-center gap-4">
+<header class="fixed top-0 w-full flex justify-between items-center px-5 h-16 bg-white/80 backdrop-blur-md border-b border-rose-200/80 shadow-xs shadow-rose-200/20 z-40">
+    <div class="flex items-center gap-3.5 min-w-0">
         <!-- Botón Hamburguesa -->
-        <button id="menu-toggle" type="button" class="w-10 h-10 rounded-xl bg-rose-100/60 border border-rose-200/60 flex items-center justify-center text-rose-700 hover:bg-rose-200/50 transition-all active:scale-95 cursor-pointer">
-            <i class="ph-bold ph-list text-2xl"></i>
+        <button id="menu-toggle" type="button" class="w-9 h-9 rounded-xl bg-rose-100/70 border border-rose-200/70 flex items-center justify-center text-rose-700 hover:bg-rose-200/60 transition-all active:scale-95 cursor-pointer shrink-0">
+            <i class="ph-bold ph-list text-xl"></i>
         </button>
         <!-- Título Dinámico No Técnico -->
-        <div class="flex items-center gap-2.5">
-            <h1 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-noir">
+        <div class="flex items-center gap-2 min-w-0">
+            <h1 class="font-serif text-xl sm:text-2xl font-bold tracking-tight text-noir truncate">
                 <?= $titulo_seccion; ?>
             </h1>
         </div>
     </div>
 
     <!-- Perfil de Usuario & Botón Cerrar Sesión en Header -->
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2.5 shrink-0">
 
         <!-- Tarjeta Informativa del Perfil (Abre el modal con los datos) -->
-        <div id="open-profile-modal" class="flex items-center gap-3 p-1.5 pl-3 rounded-2xl bg-white/80 border border-rose-200/80 shadow-sm cursor-pointer hover:bg-rose-50 transition-all">
+        <div id="open-profile-modal" class="flex items-center gap-2.5 p-1 pl-3 rounded-xl bg-white/85 border border-rose-200/80 shadow-2xs cursor-pointer hover:bg-rose-50 transition-all">
             <div class="text-right hidden sm:block">
                 <p class="text-xs font-bold text-noir leading-none"><?= htmlspecialchars($nombre_usuario); ?></p>
-                <p class="text-[10px] text-rose-600 font-semibold uppercase mt-0.5"><?= htmlspecialchars($rol_usuario); ?></p>
+                <p class="text-[10px] text-rose-600 font-semibold uppercase mt-0.5 leading-none"><?= htmlspecialchars($rol_usuario); ?></p>
             </div>
-            <div class="w-9 h-9 rounded-xl bg-rose-600 text-white font-bold flex items-center justify-center text-xs shadow-sm shadow-rose-300">
+            <div class="w-8 h-8 rounded-xl bg-rose-600 text-white font-bold flex items-center justify-center text-xs shadow-2xs shadow-rose-300">
                 <?= $iniciales; ?>
             </div>
         </div>
 
         <!-- Botón Destacado para Cerrar Sesión Directo -->
-        <button id="btn-logout-header" type="button" title="Cerrar Sesión" class="w-10 h-10 rounded-2xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 flex items-center justify-center transition-all duration-200 shadow-sm hover:shadow-md hover:shadow-rose-600/20 active:scale-95 cursor-pointer group">
+        <button id="btn-logout-header" type="button" title="Cerrar Sesión" class="w-9 h-9 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/80 flex items-center justify-center transition-all duration-200 shadow-2xs hover:shadow-md hover:shadow-rose-600/20 active:scale-95 cursor-pointer group">
             <i class="ph-bold ph-sign-out text-lg transition-transform group-hover:scale-110"></i>
         </button>
 
@@ -90,20 +93,24 @@ if (count($palabras) >= 2) {
     <div class="flex flex-col h-full overflow-hidden">
 
         <!-- Header del Menú Lateral -->
-        <div class="h-20 flex items-center justify-between px-5 border-b border-rose-200/80 bg-white/70 backdrop-blur-xs shrink-0">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-11 h-11 rounded-2xl bg-white border border-rose-200/80 flex items-center justify-center p-0.5 shadow-md shadow-rose-500/10 overflow-hidden shrink-0">
-                    <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain">
+        <div class="relative px-4 py-3.5 bg-gradient-to-r from-rose-950 via-noir to-rose-900 border-b border-rose-200/30 flex items-center justify-between gap-2.5 shrink-0 overflow-hidden">
+            <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-amber-400/10 rounded-full blur-xl pointer-events-none"></div>
+            <div class="flex items-center gap-3 min-w-0 relative z-10">
+                <div class="w-12 h-12 rounded-2xl bg-white/10 border border-amber-300/30 flex items-center justify-center p-1 shadow-md shadow-black/30 backdrop-blur-xs shrink-0">
+                    <img src="../../assets/img/logo_GG_transparente.png" alt="Perfumería Garagon" class="w-full h-full object-contain drop-shadow-[0_1px_4px_rgba(251,191,36,0.35)]">
                 </div>
                 <div class="min-w-0">
-                    <span class="font-serif text-lg font-extrabold tracking-tight text-noir block leading-none">
-                        Perfumería <span class="text-rose-600">Garagon</span>
+                    <span class="font-serif text-[17px] font-bold tracking-tight text-white block leading-tight truncate">
+                        Perfumería <span class="text-amber-300">Garagon</span>
                     </span>
-                    <span class="text-[10px] text-zinc-500 font-semibold tracking-wider uppercase mt-1 block">Panel de Control</span>
+                    <span class="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[9px] text-rose-100 font-bold tracking-widest uppercase">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+                        Panel de Control
+                    </span>
                 </div>
             </div>
-            <button id="close-drawer" class="w-8 h-8 rounded-xl flex items-center justify-center text-rose-700 hover:bg-rose-100 transition-colors shrink-0 cursor-pointer">
-                <i class="ph-bold ph-x text-xl"></i>
+            <button id="close-drawer" class="relative z-10 w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-rose-100 hover:text-white transition-colors shrink-0 cursor-pointer" title="Cerrar menú">
+                <i class="ph-bold ph-x text-base"></i>
             </button>
         </div>
 
@@ -148,6 +155,20 @@ if (count($palabras) >= 2) {
                     <i class="ph-duotone ph-receipt text-lg <?= ($pagina_actual == 'historial_fac' || $pagina_actual == 'detalles_fac') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
                     <span>Historial de Ventas</span>
                 </a>
+
+                <!-- DIRECTORIO DE CLIENTES -->
+                <a href="clientes.php"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'clientes') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-address-book text-lg <?= ($pagina_actual == 'clientes') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Clientes</span>
+                </a>
+
+                <!-- CRÉDITOS Y ABONOS -->
+                <a href="creditos.php"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'creditos') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-hand-coins text-lg <?= ($pagina_actual == 'creditos') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Créditos y Abonos</span>
+                </a>
             </div>
 
             <!-- ==========================================
@@ -188,11 +209,11 @@ if (count($palabras) >= 2) {
                     </a>
                 <?php endif; ?>
 
-                <!-- PROMOCIONES Y OFERTAS (Todos) -->
+                <!-- PROMOCIONES Y REGALÍAS (Unificado) -->
                 <a href="descuentos.php"
-                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones' || (isset($menu_activo) && $menu_activo == 'promociones')) ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
-                    <i class="ph-duotone ph-tag-chevron text-lg <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
-                    <span>Promociones y Ofertas</span>
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones' || $pagina_actual == 'regalias' || (isset($menu_activo) && $menu_activo == 'promociones')) ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                    <i class="ph-duotone ph-tag-chevron text-lg <?= ($pagina_actual == 'descuentos' || $pagina_actual == 'promociones' || $pagina_actual == 'regalias') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                    <span>Promociones y Regalías</span>
                 </a>
             </div>
 
@@ -268,6 +289,15 @@ if (count($palabras) >= 2) {
 
         </nav>
 
+        <!-- Botón Instalar App (solo visible si aún no está instalada como PWA) -->
+        <div class="p-3 border-t border-rose-200/70 bg-white/60 shrink-0 hidden" data-pwa-install-btn data-pwa-only-prompt="1">
+            <button type="button" onclick="instalarAppPWA()"
+                class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-rose-950 via-noir to-rose-900 hover:from-rose-900 hover:to-rose-800 text-white text-xs font-bold tracking-wide shadow-sm cursor-pointer transition-all active:scale-[0.99]">
+                <i class="ph-bold ph-download-simple text-amber-300 text-sm"></i>
+                <span>Instalar App SIGOP</span>
+            </button>
+        </div>
+
     </div>
 </aside>
 
@@ -279,10 +309,10 @@ if (count($palabras) >= 2) {
         <div class="h-24 bg-gradient-to-r from-rose-950 via-noir to-rose-900 relative flex items-start justify-between p-4 overflow-hidden">
             <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-rose-500/10 rounded-full blur-xl pointer-events-none"></div>
             <div class="flex items-center gap-2 relative z-10">
-                <div class="w-6 h-6 rounded-lg bg-white/10 backdrop-blur-xs p-0.5 border border-white/20 flex items-center justify-center">
-                    <img src="../../assets/img/logo_sin _fondo.png" alt="Garagon" class="w-full h-full object-contain filter brightness-200">
+                <div class="w-7 h-7 rounded-lg bg-white/10 backdrop-blur-xs p-0.5 border border-amber-300/30 flex items-center justify-center">
+                    <img src="../../assets/img/logo_GG_transparente.png" alt="Garagon" class="w-full h-full object-contain">
                 </div>
-                <span class="text-[10px] font-bold uppercase tracking-widest text-rose-300">Perfumería Garagon</span>
+                <span class="text-[10px] font-bold uppercase tracking-widest text-amber-200">Perfumería Garagon</span>
             </div>
 
             <!-- Botón Cerrar Modal -->

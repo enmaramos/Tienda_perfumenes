@@ -10,6 +10,32 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/../config/conexion.php';
 require_once __DIR__ . '/backup_helper.php';
 
+$accion = $_REQUEST['accion'] ?? ($_GET['accion'] ?? ($_POST['accion'] ?? ''));
+
+/*
+|--------------------------------------------------------------------------
+| ACCIÓN PÚBLICA SEGURA: VERIFICAR / DISPARAR RESPALDO AUTOMÁTICO PENDIENTE
+| No expone archivos ni datos; solo genera el respaldo del día si ya llegó la hora.
+| Permite que el respaldo automático funcione en InfinityFree y XAMPP sin cron externo.
+|--------------------------------------------------------------------------
+*/
+if ($accion === 'verificar_auto') {
+    header('Content-Type: application/json; charset=utf-8');
+    $resAuto = verificarYEjecutarRespaldoAutomatico($conn, false);
+    echo json_encode([
+        'estado'    => !empty($resAuto['ok']) ? 'ok' : 'error',
+        'ejecutado' => !empty($resAuto['ejecutado']),
+        'ya_existe' => !empty($resAuto['ya_existe']),
+        'pendiente' => !empty($resAuto['pendiente']),
+        'hora'      => $resAuto['hora'] ?? '',
+        'hora_fmt'  => $resAuto['hora_fmt'] ?? '',
+        'archivo'   => $resAuto['archivo'] ?? null,
+        'tamano'    => $resAuto['tamano'] ?? null,
+        'mensaje'   => $resAuto['mensaje'] ?? ''
+    ]);
+    exit;
+}
+
 // Validar que el usuario esté autenticado (soporta id_usuario y usuario_id)
 $usuarioId = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
 
@@ -23,7 +49,6 @@ if ($usuarioId <= 0) {
 }
 
 $nombreUsuario = $_SESSION['nombre_usuario'] ?? ($_SESSION['nombre'] ?? 'Administrador');
-$accion = $_REQUEST['accion'] ?? ($_GET['accion'] ?? ($_POST['accion'] ?? ''));
 
 /*
 |--------------------------------------------------------------------------
@@ -183,6 +208,59 @@ if ($accion === 'listar') {
         'estado' => 'ok',
         'respaldos' => $lista,
         'total' => count($lista)
+    ]);
+    exit;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ACCIÓN 5: GUARDAR HORA DE RESPALDO AUTOMÁTICO (SOLO ADMIN)
+|--------------------------------------------------------------------------
+*/
+if ($accion === 'guardar_config_auto') {
+    $rolId = intval($_SESSION['rol_id'] ?? 0);
+    if ($rolId !== 1) {
+        echo json_encode(['estado' => 'error', 'mensaje' => 'Solo un administrador puede cambiar la programación.']);
+        exit;
+    }
+
+    $hora = trim($_POST['hora'] ?? '');
+    $activo = isset($_POST['activo']) ? (intval($_POST['activo']) === 1) : true;
+
+    if (!preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', $hora)) {
+        echo json_encode(['estado' => 'error', 'mensaje' => 'Formato de hora inválido. Use HH:MM (ej. 10:00 o 23:50).']);
+        exit;
+    }
+
+    $cfgAnt = obtenerConfigRespaldoAuto();
+    if (!guardarConfigRespaldoAuto($hora, $activo)) {
+        echo json_encode(['estado' => 'error', 'mensaje' => 'No se pudo guardar la configuración en backups/. Verifique permisos.']);
+        exit;
+    }
+
+    $horaFmt = formatearHoraRespaldo($hora);
+    $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('respaldos', 0, 'Horario Respaldo Automático', ?, ?, ?, NOW())");
+    if ($stmtAud) {
+        $vAnt = formatearHoraRespaldo($cfgAnt['hora']) . ($cfgAnt['activo'] ? ' (Activo)' : ' (Pausado)');
+        $vNvo = $horaFmt . ($activo ? ' (Activo)' : ' (Pausado)');
+        $stmtAud->bind_param("ssi", $vAnt, $vNvo, $usuarioId);
+        $stmtAud->execute();
+        $stmtAud->close();
+    }
+
+    // Si ya pasó la nueva hora hoy y aún no existe respaldo de hoy, disparar de inmediato
+    $autoCheck = verificarYEjecutarRespaldoAutomatico($conn, false);
+
+    echo json_encode([
+        'estado'    => 'ok',
+        'hora'      => $hora,
+        'hora_fmt'  => $horaFmt,
+        'activo'    => $activo,
+        'ejecutado' => !empty($autoCheck['ejecutado']),
+        'archivo'   => $autoCheck['archivo'] ?? null,
+        'mensaje'   => !empty($autoCheck['ejecutado'])
+            ? "Horario actualizado a {$horaFmt} y se generó de inmediato el respaldo de hoy ({$autoCheck['archivo']})."
+            : "Horario automático guardado: todos los días a las {$horaFmt}."
     ]);
     exit;
 }

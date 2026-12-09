@@ -56,6 +56,12 @@ function resolverUrlImagen($url) {
 }
 
 // 1. Promociones activas vigentes
+require_once __DIR__ . '/includes/promos_regalias_web.php';
+$regaliasWebData       = obtenerPromosRegaliasWeb($conn, 'resolverUrlImagen');
+$promos_regalia_web    = $regaliasWebData['promos'];
+$promos_regalia_por_id = $regaliasWebData['por_producto'];
+$hay_promos_regalia    = !empty($promos_regalia_web);
+
 $promos_activas = [];
 $now = date('Y-m-d H:i:s');
 if (isset($conn) && !$conn->connect_error) {
@@ -115,7 +121,8 @@ if (isset($conn) && !$conn->connect_error) {
                  FROM productos p 
                  LEFT JOIN categorias c ON p.categoria_id = c.id 
                  LEFT JOIN marcas m ON p.marca_id = m.id 
-                 WHERE p.activo = 1";
+                 WHERE p.activo = 1
+                   AND p.precio_venta > 0";
     if (!empty($productos_ocultos_web)) {
         $ids_ocultos_str = implode(',', array_map('intval', $productos_ocultos_web));
         $sql_prod .= " AND p.id NOT IN ($ids_ocultos_str)";
@@ -204,6 +211,7 @@ if (isset($conn) && !$conn->connect_error) {
             ];
 
             $p['search_blob'] = strtolower(implode(' ', array_filter($searchTerms)));
+            $p['promos_regalia'] = $promos_regalia_por_id[intval($p['id'])] ?? [];
 
             $lista_productos[] = $p;
         }
@@ -233,6 +241,8 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     $categoria_activa = 'todo';
 } elseif ($cat_raw === 'descuentos' || $cat_raw === 'promociones') {
     $categoria_activa = 'descuentos';
+} elseif ($cat_raw === 'regalias' || $cat_raw === 'promos-gratis') {
+    $categoria_activa = 'regalias';
 } elseif ($cat_raw === 'ninos') {
     $categoria_activa = 'ninos';
 } elseif ($cat_raw === 'ninas') {
@@ -583,6 +593,15 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
             Descuentos
           </a>
         <?php endif; ?>
+
+        <?php if ($hay_promos_regalia): ?>
+          <a
+            href="/Tienda_perfumenes/catalogo?categoria=regalias"
+            class="pb-1 transition whitespace-nowrap text-emerald-700 font-bold <?= $categoria_activa === 'regalias' ? 'border-b-2 border-emerald-700' : 'hover:text-emerald-800' ?>"
+          >
+            🎁 Promosiones
+          </a>
+        <?php endif; ?>
       </nav>
 
     </div>
@@ -592,6 +611,10 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
   <!-- CONTENIDO PRINCIPAL DEL CATÁLOGO                                       -->
   <!-- ====================================================================== -->
   <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <?php if ($hay_promos_regalia && in_array($categoria_activa, ['todo', 'regalias'], true)): ?>
+      <?php renderSeccionPromosRegaliaWeb($promos_regalia_web, $whatsapp_tienda, $nombre_tienda_web, 'seccion-promos-regalia'); ?>
+    <?php endif; ?>
 
     <!-- ==================================================================== -->
     <!-- RENDERIZADO PARA DAMAS (PERFUMES Y ABAJO SETS DE DAMAS)               -->
@@ -821,6 +844,11 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           <?= htmlspecialchars($badgeTexto) ?>
         </span>
       <?php endif; ?>
+      <?php if (!empty($prod['promos_regalia'])): ?>
+        <span class="inline-block text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded tracking-wider uppercase mt-0.5">
+          🎁 Incluye Regalía
+        </span>
+      <?php endif; ?>
       <?php if (!empty($prod['tiene_promo']) && !empty($prod['precio_venta']) && $prod['precio_venta'] > $prod['precio_promo']): ?>
         <div class="flex items-center justify-center gap-1.5 flex-wrap mt-0.5">
           <span class="text-[10px] text-stone-400 line-through font-normal">C$ <?= number_format($prod['precio_venta'], 2); ?></span>
@@ -904,6 +932,11 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       <?php else: ?>
         <span class="inline-block text-[9px] font-semibold <?= $badgeColorClass ?> tracking-wider uppercase mt-0.5">
           <?= htmlspecialchars($badgeTexto) ?>
+        </span>
+      <?php endif; ?>
+      <?php if (!empty($prod['promos_regalia'])): ?>
+        <span class="inline-block text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded tracking-wider uppercase mt-0.5">
+          🎁 Incluye Regalía
         </span>
       <?php endif; ?>
       <?php if ($tienePromoVar): ?>
@@ -1121,13 +1154,23 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           <!-- COLUMNA IZQUIERDA: GALERÍA VISUAL Y MINIATURAS (5 col en desktop) -->
           <div class="md:col-span-5 flex flex-col items-center">
             
-            <!-- Marco de la imagen principal -->
-            <div id="modalProductArch" class="product-cylinder w-full p-4 flex items-center justify-center bg-brand-soft relative rounded-3xl shadow-xs">
+            <!-- Marco de la imagen principal (clic para ampliar) -->
+            <div
+              id="modalProductArch"
+              onclick="abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
+              title="Toca la imagen para verla más grande"
+              class="product-cylinder w-full p-4 flex items-center justify-center bg-brand-soft relative rounded-3xl shadow-xs cursor-zoom-in group/zoom"
+            >
               <!-- Badges sobre la foto -->
               <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider"></span>
               <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider">Variante</span>
               
               <img id="modalProductImg" src="" alt="" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" />
+
+              <span class="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition pointer-events-none">
+                <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                <span>Ampliar</span>
+              </span>
             </div>
 
             <!-- Miniaturas interactivas (cuando hay variantes o imágenes) -->
@@ -1427,6 +1470,31 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       const wsEl = document.getElementById('modalProductWholesalePrice');
       const descContainer = document.getElementById('modalProductDescContainer');
       const descEl = document.getElementById('modalProductDesc');
+
+      let regaliaBox = document.getElementById('modalProductRegaliaNotice');
+      if (!regaliaBox && descContainer && descContainer.parentNode) {
+        regaliaBox = document.createElement('div');
+        regaliaBox.id = 'modalProductRegaliaNotice';
+        regaliaBox.className = 'hidden mb-3 space-y-1.5';
+        descContainer.parentNode.insertBefore(regaliaBox, descContainer);
+      }
+      if (regaliaBox) {
+        if (Array.isArray(p.promos_regalia) && p.promos_regalia.length > 0) {
+          regaliaBox.innerHTML = p.promos_regalia.map(pr => `
+            <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] flex items-start gap-2">
+              <span class="text-sm leading-none">🎁</span>
+              <div>
+                <span class="font-extrabold uppercase text-[10px] block text-emerald-800">${pr.nombre}</span>
+                <span>${pr.condicion_texto} → Llévate <b>${pr.regalo_cantidad}x ${pr.regalo_nombre} GRATIS</b>.</span>
+              </div>
+            </div>
+          `).join('');
+          regaliaBox.classList.remove('hidden');
+        } else {
+          regaliaBox.innerHTML = '';
+          regaliaBox.classList.add('hidden');
+        }
+      }
       const specMedida = document.getElementById('modalSpecMedida');
       const specColor = document.getElementById('modalSpecColor');
       const discountBadge = document.getElementById('modalDiscountBadge');
@@ -1638,6 +1706,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           uid: uid,
           id: p.id,
           nombre: p.nombre,
+          genero: p.genero || 'Mujer',
           presentacion: presentacion,
           sku: skuItem,
           precio: precioUnit,
@@ -1752,7 +1821,10 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
         `;
       });
 
-      cont.innerHTML = html;
+      const bannerRegalias = (typeof renderBannerRegaliasEnBolsaWeb === 'function')
+        ? renderBannerRegaliasEnBolsaWeb(carrito)
+        : '';
+      cont.innerHTML = bannerRegalias + html;
     }
 
     function abrirCarritoDrawer() {
@@ -1802,7 +1874,10 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
         });
       });
 
-      const msg = generarTicketWhatsApp(items, totalCord, false);
+      let msg = generarTicketWhatsApp(items, totalCord, false);
+      if (typeof textoRegaliasWhatsAppWeb === 'function') {
+        msg += textoRegaliasWhatsAppWeb(carrito);
+      }
       const url = `https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(msg)}`;
       window.open(url, '_blank');
 
@@ -1831,5 +1906,6 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       }
     });
   </script>
+  <?php renderScriptPromosRegaliaCarritoWeb($promos_regalia_web, $whatsapp_tienda, $nombre_tienda_web); ?>
 </body>
 </html>

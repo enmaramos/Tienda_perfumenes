@@ -16,6 +16,49 @@ $conn->query("
 ");
 
 // ============================================================================
+// 0. CAMBIAR CONFIGURACIÓN DE CAJA OBLIGATORIA PARA ADMINISTRADORES (SOLO ADMIN)
+// ============================================================================
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['accion'] === 'cambiar_config_caja_admin') {
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json');
+
+    $usuario_id = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1));
+    $rol_id     = intval($_SESSION['rol_id'] ?? 2);
+    $rol_nombre = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
+    $es_admin   = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
+
+    if (!$es_admin) {
+        echo json_encode(["status" => "error", "message" => "Solo un administrador puede cambiar esta configuración."]);
+        exit;
+    }
+
+    $exigir = intval($_POST['exigir_caja_admin'] ?? 0) === 1 ? 1 : 0;
+    $stmt = $conn->prepare("UPDATE configuracion_web SET exigir_caja_admin = ? WHERE id = 1");
+    $stmt->bind_param("i", $exigir);
+    if ($stmt->execute()) {
+        $stmt->close();
+
+        $valAnt = $exigir === 1 ? 'Opcional para Administradores' : 'Obligatoria para Administradores';
+        $valNvo = $exigir === 1 ? 'Obligatoria para Administradores' : 'Opcional para Administradores';
+        $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('cajas', 0, 'CONFIG CAJA ADMIN', ?, ?, ?, NOW())");
+        $stmtAud->bind_param("ssi", $valAnt, $valNvo, $usuario_id);
+        $stmtAud->execute();
+        $stmtAud->close();
+
+        echo json_encode([
+            "status"            => "success",
+            "exigir_caja_admin" => $exigir === 1,
+            "message"           => $exigir === 1
+                ? "Ahora se exigirá abrir caja también a los administradores."
+                : "Modo libre activado: los administradores pueden vender sin abrir caja (y abrirla opcionalmente cuando deseen hacer arqueo)."
+        ]);
+    } else {
+        echo json_encode(["status" => "error", "message" => "No se pudo actualizar la configuración."]);
+    }
+    exit;
+}
+
+// ============================================================================
 // 1. APERTURA DE CAJA CON DESGLOSE DE BILLETES, MONEDAS Y CENTAVOS
 // ============================================================================
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['accion'] === 'abrir_caja') {
@@ -149,12 +192,12 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         exit;
     }
 
-    // Totales agrupados de ventas completadas en este turno
+    // Totales agrupados de ventas CONTADO completadas en este turno
     $sqlTotales = "
         SELECT 
-            COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' THEN total ELSE 0 END), 0) AS total_efectivo,
-            COALESCE(SUM(CASE WHEN metodo_pago = 'TRANSFERENCIA' THEN total ELSE 0 END), 0) AS total_transferencia,
-            COALESCE(SUM(CASE WHEN metodo_pago = 'TARJETA' THEN total ELSE 0 END), 0) AS total_tarjeta
+            COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_efectivo,
+            COALESCE(SUM(CASE WHEN metodo_pago = 'TRANSFERENCIA' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_transferencia,
+            COALESCE(SUM(CASE WHEN metodo_pago = 'TARJETA' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_tarjeta
         FROM ventas 
         WHERE caja_id = ? AND status = 'COMPLETADO'
     ";
@@ -163,6 +206,17 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
     $stmtTot->execute();
     $totales = $stmtTot->get_result()->fetch_assoc();
     $stmtTot->close();
+
+    // Abonos y primas de crédito cobrados en efectivo en este turno
+    $stmtAbonos = $conn->prepare("
+        SELECT COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' THEN monto ELSE 0 END), 0) AS total_abonos_efectivo
+        FROM abonos_credito
+        WHERE caja_id = ? AND status = 'ACTIVO'
+    ");
+    $stmtAbonos->bind_param("i", $caja_id);
+    $stmtAbonos->execute();
+    $abonosRes = $stmtAbonos->get_result()->fetch_assoc();
+    $stmtAbonos->close();
 
     // Movimientos manuales (Entradas y Retiros)
     $stmtMovs = $conn->prepare("
@@ -179,25 +233,27 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
 
     $montoInicial     = round(floatval($caja['monto_inicial']), 2); // En Córdobas C$
     $ventasEfectivo   = round(floatval($totales['total_efectivo']), 2); // En Córdobas C$
+    $abonosCredito    = round(floatval($abonosRes['total_abonos_efectivo'] ?? 0), 2); // En Córdobas C$
     $totalEntradas    = round(floatval($movs['total_entradas'] ?? 0), 2); // En Córdobas C$
     $totalEgresos     = round(floatval($movs['total_egresos'] ?? 0), 2); // En Córdobas C$
-    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $totalEntradas - $totalEgresos, 2); // En Córdobas C$
-    $tasaCambio       = 36.65;
+    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $abonosCredito + $totalEntradas - $totalEgresos, 2); // En Córdobas C$
+    $tasaCambio       = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
     $esperadoUSD      = round($esperadoEfectivo / $tasaCambio, 2);
 
     echo json_encode([
-        "status"              => "success",
-        "caja_id"             => $caja_id,
-        "monto_inicial"       => $montoInicial,
-        "total_efectivo"      => $ventasEfectivo,
-        "total_entradas"      => $totalEntradas,
-        "total_egresos"       => $totalEgresos,
-        "total_transferencia" => round(floatval($totales['total_transferencia']), 2),
-        "total_tarjeta"       => round(floatval($totales['total_tarjeta']), 2),
-        "esperado_efectivo"   => $esperadoEfectivo,
-        "esperado_nio"        => $esperadoEfectivo,
-        "esperado_usd"        => $esperadoUSD,
-        "tasa_cambio"         => $tasaCambio
+        "status"               => "success",
+        "caja_id"              => $caja_id,
+        "monto_inicial"        => $montoInicial,
+        "total_efectivo"       => $ventasEfectivo,
+        "total_abonos_credito" => $abonosCredito,
+        "total_entradas"       => $totalEntradas,
+        "total_egresos"        => $totalEgresos,
+        "total_transferencia"  => round(floatval($totales['total_transferencia']), 2),
+        "total_tarjeta"        => round(floatval($totales['total_tarjeta']), 2),
+        "esperado_efectivo"    => $esperadoEfectivo,
+        "esperado_nio"         => $esperadoEfectivo,
+        "esperado_usd"         => $esperadoUSD,
+        "tasa_cambio"          => $tasaCambio
     ]);
     exit;
 }
@@ -229,16 +285,16 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
         exit;
     }
 
-    $tasaCambio = 36.65;
+    $tasaCambio = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
     $desgloseApertura = json_decode($caja['desglose_apertura_json'] ?? '', true) ?: [];
     $desgloseCierre   = json_decode($caja['desglose_cierre_json'] ?? '', true) ?: [];
 
-    // Totales agrupados de ventas completadas
+    // Totales agrupados de ventas CONTADO completadas
     $sqlTotales = "
         SELECT 
-            COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' THEN total ELSE 0 END), 0) AS total_efectivo,
-            COALESCE(SUM(CASE WHEN metodo_pago = 'TRANSFERENCIA' THEN total ELSE 0 END), 0) AS total_transferencia,
-            COALESCE(SUM(CASE WHEN metodo_pago = 'TARJETA' THEN total ELSE 0 END), 0) AS total_tarjeta
+            COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_efectivo,
+            COALESCE(SUM(CASE WHEN metodo_pago = 'TRANSFERENCIA' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_transferencia,
+            COALESCE(SUM(CASE WHEN metodo_pago = 'TARJETA' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_tarjeta
         FROM ventas 
         WHERE caja_id = ? AND status = 'COMPLETADO'
     ";
@@ -247,6 +303,18 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
     $stmtTot->execute();
     $totales = $stmtTot->get_result()->fetch_assoc();
     $stmtTot->close();
+
+    // Abonos y primas de crédito cobrados en efectivo en este turno
+    $stmtAbonos = $conn->prepare("
+        SELECT COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' THEN monto ELSE 0 END), 0) AS total_abonos
+        FROM abonos_credito
+        WHERE caja_id = ? AND status = 'ACTIVO'
+    ");
+    $stmtAbonos->bind_param("i", $caja_id);
+    $stmtAbonos->execute();
+    $abonosDet = $stmtAbonos->get_result()->fetch_assoc();
+    $stmtAbonos->close();
+    $abonosCredito = round(floatval($abonosDet['total_abonos'] ?? 0), 2);
 
     // Movimientos manuales
     $stmtMovs = $conn->prepare("
@@ -280,7 +348,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
 
     $montoInicial     = round(floatval($caja['monto_inicial']), 2); // C$
     $ventasEfectivo   = round(floatval($totales['total_efectivo']), 2); // C$
-    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $totalEntradas - $totalEgresos, 2); // C$
+    $esperadoEfectivo = round($montoInicial + $ventasEfectivo + $abonosCredito + $totalEntradas - $totalEgresos, 2); // C$
     $esperadoUSD      = round($esperadoEfectivo / $tasaCambio, 2);
 
     $montoFinal       = round(floatval($caja['monto_final'] ?? 0), 2); // C$
@@ -314,6 +382,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['acc
             "notas_apertura"       => $caja['notas_apertura'] ?? '',
             "notas_cierre"         => $caja['notas_cierre'] ?? '',
             "ventas_efectivo"      => $ventasEfectivo,
+            "abonos_credito"       => $abonosCredito,
             "ventas_transferencia" => round(floatval($totales['total_transferencia']), 2),
             "ventas_tarjeta"       => round(floatval($totales['total_tarjeta']), 2),
             "total_entradas"       => $totalEntradas,
@@ -359,9 +428,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
 
     $sqlTot = "
         SELECT 
-            COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' THEN total ELSE 0 END), 0) AS total_efectivo,
-            COALESCE(SUM(CASE WHEN metodo_pago = 'TRANSFERENCIA' THEN total ELSE 0 END), 0) AS total_transferencia,
-            COALESCE(SUM(CASE WHEN metodo_pago = 'TARJETA' THEN total ELSE 0 END), 0) AS total_tarjeta
+            COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_efectivo,
+            COALESCE(SUM(CASE WHEN metodo_pago = 'TRANSFERENCIA' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_transferencia,
+            COALESCE(SUM(CASE WHEN metodo_pago = 'TARJETA' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS total_tarjeta
         FROM ventas 
         WHERE caja_id = ? AND status = 'COMPLETADO'
     ";
@@ -370,6 +439,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
     $stmtT->execute();
     $totales = $stmtT->get_result()->fetch_assoc();
     $stmtT->close();
+
+    $stmtAb = $conn->prepare("
+        SELECT COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' THEN monto ELSE 0 END), 0) AS total_abonos
+        FROM abonos_credito
+        WHERE caja_id = ? AND status = 'ACTIVO'
+    ");
+    $stmtAb->bind_param("i", $caja_id);
+    $stmtAb->execute();
+    $abRow = $stmtAb->get_result()->fetch_assoc();
+    $stmtAb->close();
 
     $stmtMovs = $conn->prepare("
         SELECT
@@ -386,14 +465,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
     $totEfectivo   = round(floatval($totales['total_efectivo']), 2);
     $totTransf     = round(floatval($totales['total_transferencia']), 2);
     $totTarjeta    = round(floatval($totales['total_tarjeta']), 2);
+    $totAbonos     = round(floatval($abRow['total_abonos'] ?? 0), 2);
     $totEntradas   = round(floatval($movs['total_entradas'] ?? 0), 2);
     $totEgresos    = round(floatval($movs['total_egresos'] ?? 0), 2);
     $montoInicial  = round(floatval($caja['monto_inicial']), 2);
-    $esperado      = round($montoInicial + $totEfectivo + $totEntradas - $totEgresos, 2);
+    $esperado      = round($montoInicial + $totEfectivo + $totAbonos + $totEntradas - $totEgresos, 2);
     $diferencia    = round($monto_real - $esperado, 2);
 
     // Criterio a favor del negocio (Cero Pérdidas):
-    // Si la diferencia es menor a 1 centavo ($0.01) por residuo de conversión de cambio, se normaliza como cuadrada exacta
     if (abs($diferencia) < 0.01) {
         $diferencia = 0.00;
         $monto_real = $esperado;
@@ -405,6 +484,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             total_ventas_efectivo = ?, 
             total_ventas_transferencia = ?, 
             total_ventas_tarjeta = ?, 
+            total_abonos_credito = ?,
             diferencia = ?, 
             desglose_cierre_json = ?, 
             notas_cierre = ?, 
@@ -412,7 +492,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['accion']) && $_POST['
             fecha_cierre = NOW() 
         WHERE id = ?
     ");
-    $stmtCierre->bind_param("ddddsssi", $monto_real, $totEfectivo, $totTransf, $totTarjeta, $diferencia, $desglose_json, $notas, $caja_id);
+    $stmtCierre->bind_param("ddddddssi", $monto_real, $totEfectivo, $totTransf, $totTarjeta, $totAbonos, $diferencia, $desglose_json, $notas, $caja_id);
 
     if ($stmtCierre->execute()) {
         // Auditoría

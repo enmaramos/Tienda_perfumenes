@@ -5,9 +5,10 @@
 
 // Detectar si estamos navegando localmente o en el servidor web
 $hostActual = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '';
+$esCliWindows = (php_sapi_name() === 'cli' && strtoupper(substr(PHP_OS, 0, 3)) === 'WIN');
 
-// Si el host incluye "localhost" o "127.0.0.1", estamos en la PC
-if (strpos($hostActual, 'localhost') !== false || strpos($hostActual, '127.0.0.1') !== false) {
+// Si el host incluye "localhost" o "127.0.0.1" (o se ejecuta por CLI en XAMPP Windows), estamos en la PC
+if ($esCliWindows || strpos($hostActual, 'localhost') !== false || strpos($hostActual, '127.0.0.1') !== false) {
     // ------------------------------------------------------------------------
     // ENTORNO LOCAL (XAMPP)
     // ------------------------------------------------------------------------
@@ -38,6 +39,23 @@ if ($conn->connect_error) {
 
 // 3. Configurar la codificación de caracteres en utf8mb4
 $conn->set_charset("utf8mb4");
+
+// 4. Tasa de cambio oficial del sistema (Córdobas por $1 USD)
+if (!defined('TASA_CAMBIO')) {
+    define('TASA_CAMBIO', 36.62);
+}
+
+// 5. Helper global: ¿se exige caja abierta a los Administradores? (0 = Opcional, 1 = Obligatoria)
+if (!function_exists('obtenerExigirCajaAdmin')) {
+    function obtenerExigirCajaAdmin($conn) {
+        if (!$conn) return false;
+        $res = @$conn->query("SELECT exigir_caja_admin FROM configuracion_web WHERE id = 1 LIMIT 1");
+        if ($res && $row = $res->fetch_assoc()) {
+            return intval($row['exigir_caja_admin'] ?? 0) === 1;
+        }
+        return false;
+    }
+}
 
 // ============================================================================
 // CONFIGURACIÓN DE RUTAS DINÁMICAS Y PORTABILIDAD (LOCAL & PRODUCCIÓN)

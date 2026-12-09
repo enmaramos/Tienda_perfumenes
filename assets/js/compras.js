@@ -44,6 +44,17 @@ async function abrirModalNuevaCompra() {
     const modal = document.getElementById("modal-compra-proveedor");
     const badge = document.getElementById("badge_codigo_texto");
 
+    // Limpiar campos de gastos de envío/retiro y notas al abrir una nueva compra
+    ["compra_costo_envio", "compra_peso_libras", "compra_tarifa_libra", "compra_costo_retiro", "compra_notas", "buscar-prod-catalogo-compra"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+    toggleGastosEnvioCompra(false);
+    const chkIng = document.getElementById("compra_ingreso_inmediato");
+    if (chkIng) chkIng.checked = true;
+    actualizarModoIngresoUI();
+    recalcularTotalesCompra();
+
     if (badge) {
         badge.textContent = "#Cargando...";
     }
@@ -84,6 +95,229 @@ async function abrirModalNuevaCompra() {
 // Variables de estado en memoria
 let productosProveedorActual = [];
 let proveedorIdSeleccionadoAnterior = "";
+let monedaCompraActual = "NIO"; // 'NIO' (C$) o 'USD' ($)
+
+function obtenerTasaCompra() {
+    const inp = document.getElementById("compra_tasa_cambio");
+    const val = parseFloat(inp ? inp.value : 0);
+    if (!isNaN(val) && val > 0) return val;
+    return (typeof window.TASA_CAMBIO_COMPRAS === "number" && window.TASA_CAMBIO_COMPRAS > 0) ? window.TASA_CAMBIO_COMPRAS : 36.62;
+}
+
+function obtenerFactorMonedaCompra() {
+    return monedaCompraActual === "USD" ? obtenerTasaCompra() : 1.0;
+}
+
+function simboloMonedaCompra() {
+    return monedaCompraActual === "USD" ? "$" : "C$";
+}
+
+function esProveedorInternoSeleccionado() {
+    const sel = document.getElementById("compra_proveedor_id");
+    if (!sel || !sel.value) return false;
+    const pid = parseInt(sel.value, 10);
+    if (pid === 1) return true;
+    const txt = (sel.options[sel.selectedIndex]?.text || "").toLowerCase();
+    return txt.includes("garag") && txt.includes("interno");
+}
+
+function actualizarModoIngresoUI() {
+    const esInterno = esProveedorInternoSeleccionado();
+    const bannerInterno = document.getElementById("banner-surtido-interno");
+    const wrapExterno = document.getElementById("wrap-ingreso-inmediato");
+    const titCatalogo = document.getElementById("titulo-catalogo-compra");
+
+    if (bannerInterno) bannerInterno.classList.toggle("hidden", !esInterno);
+    if (wrapExterno) wrapExterno.classList.toggle("hidden", esInterno);
+    if (titCatalogo) {
+        titCatalogo.textContent = esInterno
+            ? "Catálogo completo (Perfumería Garagón)"
+            : "Productos del proveedor";
+    }
+    actualizarBotonRegistrarCompra();
+}
+
+function actualizarBotonRegistrarCompra() {
+    const esInterno = esProveedorInternoSeleccionado();
+    const chk = document.getElementById("compra_ingreso_inmediato");
+    const ingresoDirecto = esInterno ? true : Boolean(chk ? chk.checked : true);
+    const btn = document.getElementById("btn-registrar-compra");
+    const badge = document.getElementById("badge-modo-ingreso");
+
+    if (badge) {
+        if (ingresoDirecto) {
+            badge.textContent = "Directo";
+            badge.className = "px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-extrabold uppercase";
+        } else {
+            badge.textContent = "Pendiente";
+            badge.className = "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-extrabold uppercase";
+        }
+    }
+
+    if (btn) {
+        btn.textContent = ingresoDirecto
+            ? "Registrar Compra e Ingresar Stock"
+            : "Guardar como Pedido Pendiente";
+    }
+}
+
+function cambiarMonedaCompra(nuevaMoneda) {
+    const destino = nuevaMoneda === "USD" ? "USD" : "NIO";
+    if (destino === monedaCompraActual) return;
+
+    const tasa = obtenerTasaCompra();
+    const convertir = (v) => {
+        const n = parseFloat(v) || 0;
+        if (n <= 0) return 0;
+        return destino === "USD" ? +(n / tasa).toFixed(2) : +(n * tasa).toFixed(2);
+    };
+
+    // Convertir precios de los productos ya agregados al carrito
+    carritoCompra.forEach(item => {
+        item.precio_costo = convertir(item.precio_costo);
+    });
+
+    // Convertir gastos de envío / tarifa / retiro si tenían monto
+    ["compra_costo_envio", "compra_tarifa_libra", "compra_costo_retiro"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.value !== "" && parseFloat(el.value) > 0) {
+            el.value = convertir(el.value).toFixed(2);
+        }
+    });
+
+    monedaCompraActual = destino;
+
+    const btnNio = document.getElementById("btn-moneda-nio");
+    const btnUsd = document.getElementById("btn-moneda-usd");
+    const boxTasa = document.getElementById("box-tasa-cambio-compra");
+
+    if (btnNio && btnUsd) {
+        if (destino === "USD") {
+            btnUsd.className = "px-2.5 py-1 rounded-md text-[10px] font-extrabold bg-rose-600 text-white shadow-2xs transition-all cursor-pointer";
+            btnNio.className = "px-2.5 py-1 rounded-md text-[10px] font-extrabold text-rose-800 hover:bg-white/70 transition-all cursor-pointer";
+        } else {
+            btnNio.className = "px-2.5 py-1 rounded-md text-[10px] font-extrabold bg-rose-600 text-white shadow-2xs transition-all cursor-pointer";
+            btnUsd.className = "px-2.5 py-1 rounded-md text-[10px] font-extrabold text-rose-800 hover:bg-white/70 transition-all cursor-pointer";
+        }
+    }
+
+    if (boxTasa) {
+        boxTasa.classList.toggle("hidden", destino !== "USD");
+        boxTasa.classList.toggle("flex", destino === "USD");
+    }
+
+    const simb = simboloMonedaCompra();
+    document.querySelectorAll(".lbl-moneda-compra").forEach(el => {
+        el.textContent = simb;
+    });
+
+    renderizarCarrito();
+}
+
+function toggleGastosEnvioCompra(forzarAbierto = null) {
+    const panel = document.getElementById("panel-gastos-envio-compra");
+    const icono = document.getElementById("icono-toggle-envio-compra");
+    if (!panel) return;
+    const abrir = (forzarAbierto === null) ? panel.classList.contains("hidden") : Boolean(forzarAbierto);
+    panel.classList.toggle("hidden", !abrir);
+    if (icono) icono.classList.toggle("rotate-180", abrir);
+}
+
+function calcularRetiroPorPeso() {
+    const peso = parseFloat(document.getElementById("compra_peso_libras")?.value || 0) || 0;
+    const tarifa = parseFloat(document.getElementById("compra_tarifa_libra")?.value || 0) || 0;
+    const inpRetiro = document.getElementById("compra_costo_retiro");
+
+    if (peso > 0 && tarifa > 0 && inpRetiro) {
+        inpRetiro.value = (peso * tarifa).toFixed(2);
+    }
+    recalcularTotalesCompra();
+}
+
+function filtrarCatalogoCompraModal(query) {
+    const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const q = norm(query);
+    const cards = document.querySelectorAll("#lista-productos-proveedor .item-catalogo-compra");
+    cards.forEach(card => {
+        const blob = norm(card.getAttribute("data-search") || card.textContent);
+        card.classList.toggle("hidden", q !== "" && !blob.includes(q));
+    });
+}
+
+function obtenerResumenCostosCompra() {
+    const factor = obtenerFactorMonedaCompra();
+    const tasa = obtenerTasaCompra();
+    const envioIn = Math.max(0, parseFloat(document.getElementById("compra_costo_envio")?.value || 0) || 0);
+    const pesoLb = Math.max(0, parseFloat(document.getElementById("compra_peso_libras")?.value || 0) || 0);
+    const retiroIn = Math.max(0, parseFloat(document.getElementById("compra_costo_retiro")?.value || 0) || 0);
+
+    let totalUnidades = 0;
+    let subtotalIn = 0;
+    carritoCompra.forEach(it => {
+        totalUnidades += (parseInt(it.cantidad, 10) || 0);
+        subtotalIn += (parseInt(it.cantidad, 10) || 0) * (parseFloat(it.precio_costo) || 0);
+    });
+
+    const subtotalC = +(subtotalIn * factor).toFixed(2);
+    const envioC = +(envioIn * factor).toFixed(2);
+    const retiroC = +(retiroIn * factor).toFixed(2);
+    const gastosExtraC = +(envioC + retiroC).toFixed(2);
+    const totalC = +(subtotalC + gastosExtraC).toFixed(2);
+    const totalUsd = tasa > 0 ? +(totalC / tasa).toFixed(2) : 0;
+    const extraPorUnidadC = totalUnidades > 0 ? (gastosExtraC / totalUnidades) : 0;
+
+    return {
+        moneda: monedaCompraActual,
+        simbolo: simboloMonedaCompra(),
+        factor,
+        tasa,
+        totalUnidades,
+        subtotalIn,
+        subtotalC,
+        envioIn,
+        envioC,
+        pesoLb,
+        retiroIn,
+        retiroC,
+        gastosExtraC,
+        totalC,
+        totalUsd,
+        extraPorUnidadC
+    };
+}
+
+function recalcularTotalesCompra() {
+    const r = obtenerResumenCostosCompra();
+
+    const lblSub = document.getElementById("compra_subtotal_texto");
+    const lblGastos = document.getElementById("compra_gastos_texto");
+    const lblTotal = document.getElementById("compra_total_texto");
+    const lblUsd = document.getElementById("compra_total_usd_texto");
+    const badgeExtra = document.getElementById("compra_extra_por_unidad_badge");
+
+    if (lblSub) lblSub.textContent = `C$ ${r.subtotalC.toFixed(2)}`;
+    if (lblGastos) lblGastos.textContent = `C$ ${r.gastosExtraC.toFixed(2)}`;
+    if (lblTotal) lblTotal.textContent = `C$ ${r.totalC.toFixed(2)}`;
+    if (lblUsd) lblUsd.textContent = `(≈ $${r.totalUsd.toFixed(2)} USD)`;
+    if (badgeExtra) badgeExtra.textContent = `Extra/frasco: +C$ ${r.extraPorUnidadC.toFixed(2)}`;
+
+    // Actualizar costo real y margen en vivo en cada tarjeta del carrito sin perder foco
+    carritoCompra.forEach(item => {
+        const costoBaseC = (parseFloat(item.precio_costo) || 0) * r.factor;
+        const costoRealC = costoBaseC + r.extraPorUnidadC;
+        const elReal = document.getElementById(`carrito-costo-real-${item.cart_key}`);
+        if (elReal) {
+            const pVenta = parseFloat(item.precio_venta) || 0;
+            if (pVenta > 0) {
+                const gan = pVenta - costoRealC;
+                const colGan = gan > 0 ? "text-emerald-700" : "text-red-600";
+                elReal.innerHTML = `Costo real: <b class="text-noir">C$ ${costoRealC.toFixed(2)}</b> · Venta: C$ ${pVenta.toFixed(2)} · <b class="${colGan}">${gan >= 0 ? '+' : ''}C$ ${gan.toFixed(2)}</b>`;
+            } else {
+                elReal.innerHTML = `Costo real puesto en tienda: <b class="text-noir">C$ ${costoRealC.toFixed(2)}</b>`;
+            }
+        }
+    });
+}
 
 // Configuración visual unificada Estilo Maison Rose para SweetAlert2
 const swalClassesMaisonRose = {
@@ -140,6 +374,9 @@ document.addEventListener("DOMContentLoaded", function () {
 async function cargarProductosPorProveedor(proveedorId) {
     const contenedor = document.getElementById("lista-productos-proveedor");
     const badgeCantidad = document.getElementById("cant-productos-disponibles");
+    const inpBuscar = document.getElementById("buscar-prod-catalogo-compra");
+    if (inpBuscar) inpBuscar.value = "";
+    actualizarModoIngresoUI();
 
     if (!proveedorId) {
         contenedor.innerHTML = `
@@ -276,8 +513,11 @@ async function cargarProductosPorProveedor(proveedorId) {
                 ? `<span class="block text-xs font-bold text-zinc-700" title="Último precio de compra registrado">C$ ${ultimoCosto.toFixed(2)}</span>`
                 : `<span class="block text-[11px] text-zinc-400 font-medium italic" title="Sin compra previa registrada">C$ 0.00</span>`;
 
+            const varSearchBlob = variantes.map(v => `${v.nombre_variante || ''} ${v.sku_variante || ''}`).join(' ');
+            const prodSearchBlob = `${prod.nombre || ''} ${prod.sku || ''} ${varSearchBlob}`.replace(/"/g, '&quot;');
+
             const htmlProducto = `
-                <div class="${contenedorClases}">
+                <div class="item-catalogo-compra ${contenedorClases}" data-search="${prodSearchBlob}">
                     <div class="group flex items-center gap-3 p-3 hover:bg-rose-50/30 transition-all">
                         <!-- FOTO / ÍCONO -->
                         <div class="w-12 h-12 bg-surface-container-high rounded-lg overflow-hidden flex justify-center items-center shrink-0">
@@ -429,9 +669,14 @@ function agregarAlCarrito(producto, variante = null) {
     if (itemExistente) {
         itemExistente.cantidad += 1;
     } else {
-        const costoBase = variante
+        const costoBaseC = variante
             ? (parseFloat(variante.ultimo_costo || 0) || 0.00)
             : (parseFloat(producto.ultimo_costo || 0) || 0.00);
+        const factor = obtenerFactorMonedaCompra();
+        const costoEnMonedaActual = factor > 0 ? +(costoBaseC / factor).toFixed(2) : costoBaseC;
+        const precioVentaC = variante
+            ? (parseFloat(variante.precio_venta || 0) || parseFloat(producto.precio_venta || 0))
+            : (parseFloat(producto.precio_venta || 0) || 0);
 
         const imgPath = (variante && variante.imagen_url) ? variante.imagen_url : producto.imagen_url;
         const etiquetaVariante = variante
@@ -445,8 +690,9 @@ function agregarAlCarrito(producto, variante = null) {
             variante_nombre: etiquetaVariante,
             nombre: variante ? variante.nombre_variante : producto.nombre,
             sku: (variante && variante.sku_variante) ? variante.sku_variante : (producto.sku || 'S/N'),
-            precio_costo: costoBase,
-            precio_anterior: costoBase,
+            precio_costo: costoEnMonedaActual,
+            precio_anterior: costoBaseC,
+            precio_venta: precioVentaC,
             cantidad: 1,
             stock_actual: variante ? parseInt(variante.stock_actual || 0) : parseInt(producto.stock_actual || 0),
             stock_maximo: variante ? parseInt(variante.stock_maximo || 0) : parseInt(producto.stock_maximo || 0),
@@ -556,28 +802,28 @@ function eliminarDelCarrito(cartKey) {
 function renderizarCarrito() {
     const contenedor = document.getElementById("contenedor-carrito-compra");
     const badgeCantidadItems = document.getElementById("cant-items-carrito");
-    const labelTotal = document.getElementById("compra_total_texto");
 
-    let totalGeneral = 0;
-    let totalUnidades = 0;
+    const r = obtenerResumenCostosCompra();
 
     if (carritoCompra.length === 0) {
         contenedor.innerHTML = `
-            <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-12 text-center text-muted">
+            <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-10 text-center text-muted">
                 <span class="mb-1 text-2xl text-rose-300 material-symbols-outlined">shopping_cart</span>
                 <p class="font-medium text-xs text-noir/70">El carrito de compra está vacío</p>
                 <p class="mt-0.5 text-[10px] text-muted">Agrega productos desde la columna izquierda</p>
             </div>`;
         if (badgeCantidadItems) badgeCantidadItems.textContent = "0";
-        if (labelTotal) labelTotal.textContent = "C$ 0.00";
+        recalcularTotalesCompra();
         return;
     }
 
     contenedor.innerHTML = "";
+    let totalUnidades = 0;
 
     carritoCompra.forEach(item => {
-        const subtotal = item.cantidad * item.precio_costo;
-        totalGeneral += subtotal;
+        const subtotalIn = item.cantidad * item.precio_costo;
+        const costoBaseC = item.precio_costo * r.factor;
+        const costoRealC = costoBaseC + r.extraPorUnidadC;
         totalUnidades += item.cantidad;
 
         const precioAnteriorTexto = item.precio_anterior && item.precio_anterior > 0
@@ -586,7 +832,7 @@ function renderizarCarrito() {
 
         const badgeTipo = item.variante_id
             ? `<span class="inline-block text-[9px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold uppercase">Variante: ${item.variante_nombre}</span>`
-            : `<span class="inline-block text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase">Producto Principal</span>`;
+            : `<span class="inline-block text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase">Principal</span>`;
 
         const sMax = parseInt(item.stock_maximo) || 0;
         const sAct = parseInt(item.stock_actual) || 0;
@@ -595,69 +841,73 @@ function renderizarCarrito() {
             ? `<span class="inline-flex items-center gap-1 text-[9px] bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-bold" title="Superará el stock máximo (${sMax}). Proyección: ${sAct + item.cantidad}"><span class="material-symbols-outlined text-[12px] text-amber-700">warning</span> Supera Máx (${sMax})</span>`
             : '';
 
+        const pVenta = parseFloat(item.precio_venta) || 0;
+        const gan = pVenta - costoRealC;
+        const lineaCostoRealHtml = pVenta > 0
+            ? `Costo real: <b class="text-noir">C$ ${costoRealC.toFixed(2)}</b> · Venta: C$ ${pVenta.toFixed(2)} · <b class="${gan > 0 ? 'text-emerald-700' : 'text-red-600'}">${gan >= 0 ? '+' : ''}C$ ${gan.toFixed(2)}</b>`
+            : `Costo real puesto en tienda: <b class="text-noir">C$ ${costoRealC.toFixed(2)}</b>`;
+
         const htmlItem = `
-            <div class="bg-white shadow-xs p-3.5 border ${superaMax ? 'border-amber-300 bg-amber-50/20' : 'border-rose-200/80'} rounded-2xl animate-fade-in">
+            <div class="bg-white shadow-2xs px-2.5 py-2 border ${superaMax ? 'border-amber-300 bg-amber-50/20' : 'border-rose-200/80'} rounded-xl animate-fade-in">
             
-                <!-- FILA SUPERIOR: FOTO, NOMBRE Y SUBTOTAL -->
-                <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 bg-rose-50/70 border border-rose-100 rounded-xl flex justify-center items-center overflow-hidden shrink-0">
+                <!-- FILA PRINCIPAL COMPACTA: FOTO + NOMBRE + COSTO + CANTIDAD + SUBTOTAL + QUITAR -->
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <div class="w-9 h-9 bg-rose-50/70 border border-rose-100 rounded-lg flex justify-center items-center overflow-hidden shrink-0">
                         ${item.imagen_url
                             ? `<img src="${item.imagen_url}" class="w-full h-full object-cover" alt="${item.nombre}" onerror="this.style.display='none'">`
-                            : `<span class="material-symbols-outlined text-rose-400 text-[20px]">inventory_2</span>`
+                            : `<span class="material-symbols-outlined text-rose-400 text-[16px]">inventory_2</span>`
                         }
                     </div>
 
-                    <div class="flex-1 pr-2 min-w-0">
-                        <h4 class="font-bold text-noir text-xs sm:text-sm truncate" title="${item.nombre}">${item.nombre}</h4>
-                        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <p class="text-[10px] text-muted">SKU: ${item.sku}</p>
+                    <div class="flex-1 min-w-[120px]">
+                        <h4 class="font-bold text-noir text-xs truncate leading-tight" title="${item.nombre}">${item.nombre}</h4>
+                        <div class="flex items-center gap-1 mt-0.5 flex-wrap">
+                            <span class="text-[9px] text-zinc-400 font-mono">${item.sku}</span>
                             ${badgeTipo}
                             ${badgeExceso}
                         </div>
                     </div>
 
-                    <div class="text-right shrink-0">
-                        <span class="block text-[9px] text-muted font-bold uppercase tracking-wider">Subtotal</span>
-                        <p class="font-black text-rose-700 text-xs sm:text-sm">C$ ${subtotal.toFixed(2)}</p>
-                    </div>
-                </div>
-
-                <!-- FILA INFERIOR: COSTO, CANTIDAD Y BOTÓN QUITAR -->
-                <div class="gap-3 grid grid-cols-1 sm:grid-cols-12 items-start mt-2.5 pt-2.5 border-rose-100 border-t">
-                    
                     <!-- COSTO UNITARIO -->
-                    <div class="sm:col-span-5">
-                        <label class="block mb-1 text-[10px] font-bold text-noir/80">Costo Unitario (C$)</label>
-                        <input type="number" step="0.01" min="0" value="${item.precio_costo.toFixed(2)}"
+                    <div class="w-24 shrink-0">
+                        <label class="block text-[9px] font-bold text-zinc-500 leading-none mb-0.5">Costo (C$)</label>
+                        <input type="number" step="0.01" min="0"
+                            value="${item.precio_costo > 0 ? item.precio_costo.toFixed(2) : ''}"
+                            placeholder="0.00"
+                            onfocus="this.select()"
+                            title="Costo anterior: ${precioAnteriorTexto}"
                             onchange="actualizarCostoManual('${item.cart_key}', this.value)"
-                            class="bg-rose-50/40 px-2.5 border border-rose-200 focus:border-rose-500 rounded-lg w-full h-8 font-bold text-noir text-xs outline-none transition-all">
-                        
-                        <span class="block mt-1 text-[9px] text-muted font-medium">
-                            Costo ant.: <b class="text-noir font-semibold">${precioAnteriorTexto}</b>
-                        </span>
+                            class="bg-rose-50/40 px-2 border border-rose-200 focus:border-rose-500 rounded-lg w-full h-7 font-bold text-noir placeholder:text-zinc-400 placeholder:font-normal text-xs outline-none">
                     </div>
 
-                    <!-- CANTIDAD (+ / -) -->
-                    <div class="sm:col-span-4">
-                        <label class="block mb-1 text-[10px] font-bold text-noir/80">Cantidad</label>
-                        <div class="flex items-center gap-1">
-                            <button type="button" onclick="cambiarCantidad('${item.cart_key}', -1)" class="flex justify-center items-center hover:bg-rose-50 border border-rose-200 rounded-lg w-7 h-8 font-bold text-noir transition active:scale-95">-</button>
+                    <!-- CANTIDAD -->
+                    <div class="shrink-0">
+                        <label class="block text-[9px] font-bold text-zinc-500 leading-none mb-0.5 text-center">Cant.</label>
+                        <div class="flex items-center gap-0.5">
+                            <button type="button" onclick="cambiarCantidad('${item.cart_key}', -1)" class="flex justify-center items-center hover:bg-rose-50 border border-rose-200 rounded-md w-6 h-7 font-bold text-noir text-xs transition active:scale-95 cursor-pointer">-</button>
                             <input type="number" min="1" value="${item.cantidad}"
                                 onchange="actualizarCantidadManual('${item.cart_key}', this.value)"
-                                class="bg-rose-50/40 border border-rose-200 rounded-lg w-10 h-8 font-bold text-center text-noir text-xs outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                            <button type="button" onclick="cambiarCantidad('${item.cart_key}', 1)" class="flex justify-center items-center bg-rose-600 hover:bg-rose-700 rounded-lg w-7 h-8 font-bold text-white transition active:scale-95">+</button>
+                                class="bg-rose-50/40 border border-rose-200 rounded-md w-9 h-7 font-bold text-center text-noir text-xs outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                            <button type="button" onclick="cambiarCantidad('${item.cart_key}', 1)" class="flex justify-center items-center bg-rose-600 hover:bg-rose-700 rounded-md w-6 h-7 font-bold text-white text-xs transition active:scale-95 cursor-pointer">+</button>
                         </div>
                     </div>
 
-                    <!-- BOTÓN QUITAR -->
-                    <div class="sm:col-span-3 flex sm:justify-end pt-4 sm:pt-3">
-                        <button type="button" onclick="confirmarEliminarDelCarrito('${item.cart_key}')"
-                            class="flex justify-center items-center gap-1 bg-red-50 hover:bg-red-100 border border-red-200/80 px-2.5 rounded-lg w-full sm:w-auto h-8 font-bold text-red-600 text-[11px] transition-all active:scale-95">
-                            <span class="material-symbols-outlined text-[14px]">delete</span>
-                            <span>Quitar</span>
+                    <!-- SUBTOTAL + QUITAR -->
+                    <div class="flex items-center gap-1.5 ml-auto shrink-0">
+                        <div class="text-right min-w-[70px]">
+                            <span class="block text-[9px] text-zinc-400 font-bold uppercase leading-none">Subtotal</span>
+                            <p class="font-black text-rose-700 text-xs mt-0.5">C$ ${subtotalIn.toFixed(2)}</p>
+                        </div>
+                        <button type="button" onclick="confirmarEliminarDelCarrito('${item.cart_key}')" title="Quitar del pedido"
+                            class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200/80 text-red-600 flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0">
+                            <span class="material-symbols-outlined text-[15px]">delete</span>
                         </button>
                     </div>
+                </div>
 
+                <!-- LÍNEA FINA DE COSTO REAL + MARGEN -->
+                <div id="carrito-costo-real-${item.cart_key}" class="mt-1.5 px-2 py-0.5 rounded-md bg-emerald-50/60 border border-emerald-200/60 text-[10px] text-zinc-600 truncate">
+                    ${lineaCostoRealHtml}
                 </div>
 
             </div>`;
@@ -666,7 +916,7 @@ function renderizarCarrito() {
     });
 
     if (badgeCantidadItems) badgeCantidadItems.textContent = totalUnidades;
-    if (labelTotal) labelTotal.textContent = `C$ ${totalGeneral.toFixed(2)}`;
+    recalcularTotalesCompra();
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -735,9 +985,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const inputFactura = document.getElementById("compra_numero_factura");
         const numero_factura_proveedor = inputFactura ? inputFactura.value.trim() : "";
+        const notasCompra = document.getElementById("compra_notas")?.value.trim() || "";
 
-        // Calcular total actual
-        const totalActual = carritoCompra.reduce((acc, item) => acc + (item.cantidad * item.precio_costo), 0);
+        const esInterno = esProveedorInternoSeleccionado();
+        const chkIngreso = document.getElementById("compra_ingreso_inmediato");
+        const ingresoInmediato = esInterno ? true : Boolean(chkIngreso ? chkIngreso.checked : true);
+
+        const resCostos = obtenerResumenCostosCompra();
+        const totalActual = resCostos.totalC;
+
+        const bloqueDesgloseHtml = `
+            <p><b>Productos (${resCostos.totalUnidades} uds):</b> C$ ${resCostos.subtotalC.toFixed(2)}</p>
+            ${resCostos.envioC > 0 ? `<p><b>Envío:</b> C$ ${resCostos.envioC.toFixed(2)}</p>` : ''}
+            ${resCostos.retiroC > 0 ? `<p><b>Retiro${resCostos.pesoLb > 0 ? ` (${resCostos.pesoLb} lb)` : ''}:</b> C$ ${resCostos.retiroC.toFixed(2)}</p>` : ''}
+            ${resCostos.gastosExtraC > 0 ? `<p class="text-[11px] text-amber-800"><b>Extra prorrateado por frasco:</b> +C$ ${resCostos.extraPorUnidadC.toFixed(2)}</p>` : ''}
+            <p class="text-rose-700 font-black text-base pt-2 border-t border-rose-200/60 mt-2">
+                Total Real: C$ ${totalActual.toFixed(2)}
+            </p>
+        `;
+        const notaEstadoHtml = ingresoInmediato
+            ? `<p class="text-xs text-emerald-700 font-semibold mt-3">⚡ El stock se sumará <b>automáticamente</b> al inventario y se actualizará el costo real por perfume.</p>`
+            : `<p class="text-xs text-muted mt-3">La orden se guardará como <b class="text-amber-700">PENDIENTE</b> (el stock ingresará al confirmarla).</p>`;
 
         // 4. VERIFICAR SI HAY PRODUCTOS CUYA COMPRA SUPERE EL STOCK MÁXIMO
         const itemsExcedidos = carritoCompra.filter(item => {
@@ -770,51 +1038,43 @@ document.addEventListener("DOMContentLoaded", function () {
                 title: 'Aviso: Stock Máximo Excedido',
                 html: `
                     <div class="text-left space-y-3">
-                        <p class="text-xs text-zinc-600">La orden de compra generará un inventario que <b>supera el stock máximo configurado</b> para los siguientes productos:</p>
-                        <div class="max-h-52 overflow-y-auto pr-1">
-                            ${listaHTML}
+                        <p class="text-xs text-zinc-600">La compra generará un inventario que <b>supera el stock máximo configurado</b>:</p>
+                        <div class="max-h-52 overflow-y-auto pr-1">${listaHTML}</div>
+                        <div class="p-2.5 bg-rose-50/70 rounded-xl border border-rose-200/80 text-xs space-y-1">
+                            <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span></p>
+                            ${bloqueDesgloseHtml}
                         </div>
-                        <div class="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-[11px] text-amber-950 leading-relaxed">
-                            <p class="font-bold text-amber-900 mb-0.5 flex items-center gap-1">
-                                <span class="material-symbols-outlined text-[16px] text-amber-700">warning</span> Advertencia de Stock:
-                            </p>
-                            Debes <b>aumentar el stock máximo en inventario</b> o <b>reducir la cantidad de la orden de compra</b> si no deseas sobreabastecer la tienda.
-                        </div>
-                        <div class="p-2.5 bg-rose-50/70 rounded-xl border border-rose-200/80 text-xs">
-                            <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span> · Total: <b class="text-rose-700 font-black">C$ ${totalActual.toFixed(2)}</b></p>
-                        </div>
-                        <p class="text-xs font-bold text-noir text-center pt-1">¿Deseas autorizar y generar la orden de todas formas?</p>
+                        ${notaEstadoHtml}
+                        <p class="text-xs font-bold text-noir text-center pt-1">¿Deseas autorizar y registrar esta compra?</p>
                     </div>
                 `,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#e11d48',
                 cancelButtonColor: '#181114',
-                confirmButtonText: 'Sí, generar orden de compra',
-                cancelButtonText: 'Revisar / Corregir pedido',
+                confirmButtonText: ingresoInmediato ? 'Sí, registrar e ingresar stock' : 'Sí, guardar pendiente',
+                cancelButtonText: 'Revisar pedido',
                 reverseButtons: true,
                 customClass: swalClassesMaisonRose
             });
 
             if (!avisoExceso.isConfirmed) return;
         } else {
-            // 4. CONFIRMACIÓN NORMAL CON SWEETALERT2
             const confirmacion = await Swal.fire({
-                title: '¿Confirmar Orden de Compra?',
+                title: ingresoInmediato ? '¿Registrar e Ingresar Stock?' : '¿Guardar Pedido Pendiente?',
                 html: `
-                    <div class="text-left text-sm space-y-1.5 bg-rose-50/70 p-4 rounded-2xl border border-rose-200/80 text-noir">
+                    <div class="text-left text-xs space-y-1.5 bg-rose-50/70 p-4 rounded-2xl border border-rose-200/80 text-noir">
                         <p><b>N° Orden:</b> <span class="font-mono text-rose-700 font-bold">#${numero_orden}</span></p>
                         <p><b>Proveedor:</b> ${nombreProveedor}</p>
-                        <p><b>Productos:</b> ${carritoCompra.length} ítem(s)</p>
-                        <p class="text-rose-700 font-black text-base pt-2 border-t border-rose-200/60 mt-2">Total: C$ ${totalActual.toFixed(2)}</p>
+                        ${bloqueDesgloseHtml}
                     </div>
-                    <p class="text-xs text-muted mt-3">La orden se creará en estado <b class="text-amber-700">PENDIENTE</b> (el stock se ingresará al finalizar la compra).</p>
+                    ${notaEstadoHtml}
                 `,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#e11d48',
                 cancelButtonColor: '#181114',
-                confirmButtonText: 'Sí, generar orden',
+                confirmButtonText: ingresoInmediato ? 'Sí, ingresar stock' : 'Sí, guardar pendiente',
                 cancelButtonText: 'Revisar pedido',
                 reverseButtons: true,
                 customClass: swalClassesMaisonRose
@@ -829,6 +1089,13 @@ document.addEventListener("DOMContentLoaded", function () {
         datos.append("numero_orden", numero_orden);
         datos.append("numero_factura_proveedor", numero_factura_proveedor);
         datos.append("proveedor_id", proveedor_id);
+        datos.append("moneda", resCostos.moneda);
+        datos.append("tasa_cambio", resCostos.tasa);
+        datos.append("costo_envio", resCostos.envioIn);
+        datos.append("peso_libras", resCostos.pesoLb);
+        datos.append("costo_retiro", resCostos.retiroIn);
+        datos.append("ingreso_inmediato", ingresoInmediato ? "1" : "0");
+        datos.append("notas", notasCompra);
         datos.append("carrito", JSON.stringify(carritoCompra));
 
         const botonGuardar = document.getElementById("btn-registrar-compra");
@@ -850,8 +1117,8 @@ document.addEventListener("DOMContentLoaded", function () {
             if (data.status === "success") {
                 await Swal.fire({
                     icon: "success",
-                    title: "¡Orden registrada!",
-                    text: `La orden #${data.numero_orden} quedó registrada en estado PENDIENTE.`,
+                    title: data.ingreso_directo ? "¡Stock ingresado!" : "¡Pedido registrado!",
+                    text: data.message || `Orden #${data.numero_orden} registrada correctamente.`,
                     confirmButtonColor: '#e11d48',
                     confirmButtonText: "Aceptar",
                     customClass: swalClassesMaisonRose
@@ -883,7 +1150,7 @@ document.addEventListener("DOMContentLoaded", function () {
         } finally {
             if (botonGuardar) {
                 botonGuardar.disabled = false;
-                botonGuardar.textContent = "Registrar Compra";
+                actualizarBotonRegistrarCompra();
             }
         }
     });
@@ -1218,39 +1485,145 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
 // ============================================================================
-// BUSCADOR EN TIEMPO REAL (ÚNICAMENTE POR N° FACTURA/ORDEN O PROVEEDOR)
+// ANULAR COMPRA RECIBIDA Y REVERTIR STOCK DEL INVENTARIO
+// ============================================================================
+async function anularCompraRecibida(compraId, numeroOrden, totalUnidades = 0) {
+    const udsTxt = totalUnidades > 0
+        ? `<strong>${totalUnidades} unidad(es)</strong> ingresadas`
+        : `las unidades ingresadas`;
+
+    const { value: motivo, isConfirmed } = await Swal.fire({
+        title: `¿Anular compra #${numeroOrden}?`,
+        html: `
+            <div class="text-left space-y-3 text-xs">
+                <div class="p-3 rounded-xl bg-red-50 border border-red-200/80 text-red-800 leading-relaxed">
+                    <p class="font-bold flex items-center gap-1.5 mb-1">
+                        <span class="material-symbols-outlined text-[16px]">warning</span>
+                        Se revertirá el stock del inventario
+                    </p>
+                    <p>Al anular esta compra se descontarán automáticamente ${udsTxt} del stock actual de cada perfume/variante y quedará registrado en el Kardex y Auditoría.</p>
+                </div>
+                <div>
+                    <label for="swal-motivo-anulacion" class="block text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                        Motivo de la anulación <span class="text-red-600">*</span>
+                    </label>
+                    <textarea id="swal-motivo-anulacion" rows="3"
+                        class="w-full p-2.5 rounded-xl border border-rose-200 bg-white text-xs text-noir focus:outline-none focus:ring-2 focus:ring-red-400"
+                        placeholder="Ej: Compra registrada por error / cantidad incorrecta / compra duplicada..."></textarea>
+                </div>
+            </div>
+        `,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#181114',
+        confirmButtonText: 'Sí, anular y descontar stock',
+        cancelButtonText: 'Cancelar',
+        reverseButtons: true,
+        customClass: swalClassesMaisonRose,
+        focusConfirm: false,
+        preConfirm: () => {
+            const el = document.getElementById('swal-motivo-anulacion');
+            const val = el ? el.value.trim() : '';
+            if (!val) {
+                Swal.showValidationMessage('Debes escribir el motivo de la anulación.');
+                return false;
+            }
+            return val;
+        }
+    });
+
+    if (!isConfirmed || !motivo) return;
+
+    Swal.fire({
+        title: 'Anulando compra...',
+        text: 'Verificando stock actual y revirtiendo inventario...',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => Swal.showLoading(),
+        customClass: swalClassesMaisonRose
+    });
+
+    try {
+        const datos = new FormData();
+        datos.append('accion', 'anular_compra_recibida');
+        datos.append('compra_id', compraId);
+        datos.append('motivo_nota', motivo);
+
+        const res = await fetch('/Tienda_perfumenes/controllers/crud_compras.php', {
+            method: 'POST',
+            body: datos
+        });
+
+        const data = await res.json();
+
+        if (data.status === 'success') {
+            await Swal.fire({
+                icon: 'success',
+                title: '¡Compra Anulada!',
+                text: data.message,
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: 'Aceptar',
+                customClass: swalClassesMaisonRose
+            });
+            window.location.reload();
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'No se pudo anular',
+                text: data.message || 'No fue posible revertir el stock de esta compra.',
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Entendido',
+                customClass: swalClassesMaisonRose
+            });
+        }
+    } catch (err) {
+        console.error('Error al anular compra:', err);
+        Swal.fire({
+            icon: 'error',
+            title: 'Error de conexión',
+            text: 'No fue posible comunicarse con el servidor.',
+            confirmButtonColor: '#dc2626',
+            confirmButtonText: 'Entendido',
+            customClass: swalClassesMaisonRose
+        });
+    }
+}
+
+// ============================================================================
+// BUSCADOR EN TIEMPO REAL (N° ORDEN, FACTURA, PROVEEDOR O PERFUME)
 // ============================================================================
 document.addEventListener("DOMContentLoaded", function () {
     const inputBuscador = document.getElementById("buscar-compras");
-    const tarjetasCompras = document.querySelectorAll(".tarjeta-compra-item");
+    const filasCompras = document.querySelectorAll(".fila-compra-item, .tarjeta-compra-item");
     const msgSinResultados = document.getElementById("mensaje-sin-resultados-busqueda");
 
     if (inputBuscador) {
         inputBuscador.addEventListener("input", function () {
             const criterio = this.value.toLowerCase().trim();
-            let tarjetasVisibles = 0;
+            let filasVisibles = 0;
 
-            tarjetasCompras.forEach(tarjeta => {
-                const orden = tarjeta.dataset.orden || "";
-                const factura = tarjeta.dataset.factura || "";
-                const proveedor = tarjeta.dataset.proveedor || "";
+            filasCompras.forEach(fila => {
+                const orden = fila.dataset.orden || "";
+                const factura = fila.dataset.factura || "";
+                const proveedor = fila.dataset.proveedor || "";
+                const productos = fila.dataset.productos || "";
 
-                // Busca exclusivamente en Número de Orden, Factura del Proveedor o Nombre del Proveedor
-                const coincide = orden.includes(criterio) || 
-                                 factura.includes(criterio) || 
-                                 proveedor.includes(criterio);
+                const coincide = orden.includes(criterio) ||
+                                 factura.includes(criterio) ||
+                                 proveedor.includes(criterio) ||
+                                 productos.includes(criterio);
 
                 if (coincide) {
-                    tarjeta.classList.remove("hidden");
-                    tarjetasVisibles++;
+                    fila.classList.remove("hidden");
+                    filasVisibles++;
                 } else {
-                    tarjeta.classList.add("hidden");
+                    fila.classList.add("hidden");
                 }
             });
 
-            // Control del aviso "Sin resultados"
             if (msgSinResultados) {
-                if (tarjetasVisibles === 0 && tarjetasCompras.length > 0) {
+                if (filasVisibles === 0 && filasCompras.length > 0) {
                     msgSinResultados.classList.remove("hidden");
                 } else {
                     msgSinResultados.classList.add("hidden");
@@ -1336,7 +1709,7 @@ async function verDetalleCompra(compraId) {
     const txtTotalGeneral = document.getElementById("detalle_txt_total_general");
 
     txtOrden.textContent = "#Cargando...";
-    tabla.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-on-surface-variant text-xs"><span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Cargando factura...</td></tr>`;
+    tabla.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-on-surface-variant text-xs"><span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Cargando factura...</td></tr>`;
 
     modal.classList.remove("hidden");
     modal.classList.add("flex");
@@ -1363,7 +1736,7 @@ async function verDetalleCompra(compraId) {
 
             if (st === 'RECIBIDO' && c.fecha_entrega) {
                 fechaMostrar = c.fecha_entrega;
-            } else if (st === 'CANCELADO' && c.fecha_cancelacion) {
+            } else if ((st === 'CANCELADO' || st === 'ANULADO') && c.fecha_cancelacion) {
                 fechaMostrar = c.fecha_cancelacion;
             }
 
@@ -1384,46 +1757,77 @@ async function verDetalleCompra(compraId) {
             badgeEstado.textContent = st;
             if (st === 'RECIBIDO') {
                 badgeEstado.className = "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-green-100 text-green-700";
-            } else if (st === 'CANCELADO') {
+            } else if (st === 'CANCELADO' || st === 'ANULADO') {
                 badgeEstado.className = "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-100 text-red-700";
             } else {
                 badgeEstado.className = "inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-secondary-container text-on-secondary-container";
             }
 
-            // Renderizar filas de productos
+            // Renderizar filas de productos (con Costo Base y Costo Real puesto en tienda)
             tabla.innerHTML = "";
             let sumaUnidades = 0;
-            let sumaTotal = 0;
+            let sumaSubtotalProds = 0;
 
             data.items.forEach(it => {
                 const cant = parseInt(it.cantidad) || 0;
-                const costo = parseFloat(it.precio_costo) || 0;
-                const sub = cant * costo;
+                const costoBase = parseFloat(it.precio_costo) || 0;
+                const costoReal = parseFloat(it.costo_unitario_real || it.precio_costo) || 0;
+                const sub = cant * costoBase;
                 
                 sumaUnidades += cant;
-                sumaTotal += sub;
+                sumaSubtotalProds += sub;
                 const img = it.imagen_url ? `/Tienda_perfumenes/${it.imagen_url}` : null;
 
                 tabla.innerHTML += `
-                    <tr class="hover:bg-surface-bright/50 transition">
+                    <tr class="hover:bg-rose-50/40 transition">
                         <td class="py-2.5 px-3 flex items-center gap-2.5 min-w-0">
-                            <div class="w-8 h-8 rounded-lg bg-surface-container-high flex justify-center items-center overflow-hidden shrink-0">
-                                ${img ? `<img src="${img}" class="w-full h-full object-cover" alt="${it.nombre}">` : `<span class="material-symbols-outlined text-outline text-[16px]">inventory_2</span>`}
+                            <div class="w-8 h-8 rounded-lg bg-rose-50 border border-rose-100 flex justify-center items-center overflow-hidden shrink-0">
+                                ${img ? `<img src="${img}" class="w-full h-full object-cover" alt="${it.nombre}">` : `<span class="material-symbols-outlined text-rose-400 text-[16px]">inventory_2</span>`}
                             </div>
                             <div class="truncate">
-                                <p class="font-semibold text-on-surface truncate">${it.nombre}</p>
-                                <span class="text-[9px] text-outline">SKU: ${it.sku || 'S/N'}</span>
+                                <p class="font-semibold text-noir truncate">${it.nombre}</p>
+                                <span class="text-[9px] text-zinc-400">SKU: ${it.sku || 'S/N'}</span>
                             </div>
                         </td>
-                        <td class="py-2.5 px-2 text-center font-bold text-on-surface">${cant}</td>
-                        <td class="py-2.5 px-3 text-right text-on-surface-variant font-medium">C$ ${costo.toFixed(2)}</td>
-                        <td class="py-2.5 px-3 text-right font-bold text-primary">C$ ${sub.toFixed(2)}</td>
+                        <td class="py-2.5 px-2 text-center font-bold text-noir">${cant}</td>
+                        <td class="py-2.5 px-3 text-right text-zinc-600 font-medium">C$ ${costoBase.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right text-emerald-700 font-bold">C$ ${costoReal.toFixed(2)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-rose-700">C$ ${sub.toFixed(2)}</td>
                     </tr>
                 `;
             });
 
+            const costoEnvio = parseFloat(c.costo_envio) || 0;
+            const costoRetiro = parseFloat(c.costo_retiro) || 0;
+            const pesoLb = parseFloat(c.peso_libras) || 0;
+            const totalRealDb = parseFloat(c.total) || (sumaSubtotalProds + costoEnvio + costoRetiro);
+
             txtTotalUnidades.textContent = sumaUnidades;
-            txtTotalGeneral.textContent = `C$ ${sumaTotal.toFixed(2)}`;
+            const elSubProds = document.getElementById("detalle_txt_subtotal_prods");
+            if (elSubProds) elSubProds.textContent = `C$ ${sumaSubtotalProds.toFixed(2)}`;
+
+            const rowEnv = document.getElementById("detalle_row_envio");
+            const txtEnv = document.getElementById("detalle_txt_envio");
+            if (rowEnv && txtEnv) {
+                rowEnv.classList.toggle("hidden", costoEnvio <= 0);
+                txtEnv.textContent = `C$ ${costoEnvio.toFixed(2)}`;
+            }
+
+            const rowRet = document.getElementById("detalle_row_retiro");
+            const lblRet = document.getElementById("detalle_lbl_retiro");
+            const txtRet = document.getElementById("detalle_txt_retiro");
+            if (rowRet && txtRet) {
+                rowRet.classList.toggle("hidden", costoRetiro <= 0 && pesoLb <= 0);
+                if (lblRet) lblRet.textContent = pesoLb > 0 ? `Retiro (${pesoLb} lb):` : "Retiro por Peso:";
+                txtRet.textContent = `C$ ${costoRetiro.toFixed(2)}`;
+            }
+
+            const tasaDet = parseFloat(c.tasa_cambio) || (window.TASA_CAMBIO_COMPRAS || 36.62);
+            if (c.moneda === "USD" && tasaDet > 0) {
+                txtTotalGeneral.innerHTML = `C$ ${totalRealDb.toFixed(2)} <span class="text-[10px] font-semibold text-zinc-500 block">($${(totalRealDb / tasaDet).toFixed(2)} USD · T.C. ${tasaDet.toFixed(2)})</span>`;
+            } else {
+                txtTotalGeneral.textContent = `C$ ${totalRealDb.toFixed(2)}`;
+            }
 
         } else {
             tabla.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-error text-xs">Error al cargar datos de la compra.</td></tr>`;

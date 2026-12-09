@@ -122,13 +122,44 @@ SELECT
             )
         WHEN ac.tabla_afectada = 'usuarios'
             THEN us.nombre
+        WHEN ac.tabla_afectada = 'accesos'
+            THEN COALESCE(
+                CONCAT(us_acc.nombre, ' (', IF(us_acc.rol_id = 1, 'Administrador', 'Vendedor'), ')'),
+                u.nombre,
+                'Acceso al sistema'
+            )
+        WHEN ac.tabla_afectada = 'clientes'
+            THEN COALESCE(
+                cl.nombre,
+                TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(ac.valor_nuevo, '|', 1), 'Cliente:', -1)),
+                'Cliente'
+            )
+        WHEN ac.tabla_afectada = 'abonos_credito'
+            THEN COALESCE(
+                CONCAT(COALESCE(cl_ab.nombre, 'Cliente'), IF(v_ab.numero_factura IS NOT NULL, CONCAT(' (', v_ab.numero_factura, ')'), '')),
+                'Abono de crédito'
+            )
         WHEN ac.tabla_afectada = 'promociones'
-            THEN COALESCE(pr_promo.nombre, CONCAT('Promo #', ac.registro_id))
+            THEN COALESCE(pr_promo.nombre, 'Promoción')
+        WHEN ac.tabla_afectada = 'regalias'
+            THEN COALESCE(
+                CONCAT(
+                    COALESCE(vp_reg.nombre_variante, p_reg.nombre, 'Artículo de regalía'),
+                    IF(reg.destinatario IS NOT NULL AND reg.destinatario <> '', CONCAT(' (', reg.destinatario, ')'), '')
+                ),
+                'Regalía'
+            )
+        WHEN ac.tabla_afectada = 'promociones_regalias'
+            THEN COALESCE(
+                pr_reg.nombre,
+                TRIM(SUBSTRING_INDEX(SUBSTRING_INDEX(ac.valor_nuevo, '|', 1), 'Promo:', -1)),
+                'Promoción de regalía'
+            )
         WHEN ac.tabla_afectada = 'configuracion_web'
             THEN 'Portal Web & Tienda'
         WHEN ac.tabla_afectada = 'respaldos'
             THEN COALESCE(ac.valor_anterior, 'Respaldo Base de Datos')
-        ELSE CONCAT('ID: ', ac.registro_id)
+        ELSE 'Registro del sistema'
     END AS elemento,
 
     ac.campo_modificado,
@@ -172,9 +203,41 @@ LEFT JOIN usuarios us
     ON ac.tabla_afectada = 'usuarios'
     AND ac.registro_id = us.id
 
+LEFT JOIN usuarios us_acc
+    ON ac.tabla_afectada = 'accesos'
+    AND ac.registro_id = us_acc.id
+
 LEFT JOIN promociones pr_promo
     ON ac.tabla_afectada = 'promociones'
     AND ac.registro_id = pr_promo.id
+
+LEFT JOIN regalias reg
+    ON ac.tabla_afectada = 'regalias'
+    AND ac.registro_id = reg.id
+
+LEFT JOIN productos p_reg
+    ON reg.producto_id = p_reg.id
+
+LEFT JOIN variantes_producto vp_reg
+    ON reg.variante_id = vp_reg.id
+
+LEFT JOIN promociones_regalias pr_reg
+    ON ac.tabla_afectada = 'promociones_regalias'
+    AND ac.registro_id = pr_reg.id
+
+LEFT JOIN clientes cl
+    ON ac.tabla_afectada = 'clientes'
+    AND ac.registro_id = cl.id
+
+LEFT JOIN abonos_credito ab
+    ON ac.tabla_afectada = 'abonos_credito'
+    AND ac.registro_id = ab.id
+
+LEFT JOIN clientes cl_ab
+    ON ab.cliente_id = cl_ab.id
+
+LEFT JOIN ventas v_ab
+    ON ab.venta_id = v_ab.id
 
 LEFT JOIN usuarios u
     ON ac.usuario_id = u.id
@@ -243,6 +306,11 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                 <!-- Filtro por Módulo / Tabla corregido con espacio a la derecha (pr-10) -->
                 <select name="modulo" onchange="this.form.submit()" class="w-full sm:w-auto bg-white border border-rose-200 text-sm rounded-xl px-4 pr-10 py-2.5 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-medium cursor-pointer">
                     <option value="">Todos los módulos</option>
+                    <option value="accesos" <?= $filtroModulo === 'accesos' ? 'selected' : '' ?>>Accesos al Sistema</option>
+                    <option value="ventas" <?= $filtroModulo === 'ventas' ? 'selected' : '' ?>>Ventas</option>
+                    <option value="clientes" <?= $filtroModulo === 'clientes' ? 'selected' : '' ?>>Clientes</option>
+                    <option value="abonos_credito" <?= $filtroModulo === 'abonos_credito' ? 'selected' : '' ?>>Créditos y Abonos</option>
+                    <option value="cajas" <?= $filtroModulo === 'cajas' ? 'selected' : '' ?>>Caja y Turnos</option>
                     <option value="productos" <?= $filtroModulo === 'productos' ? 'selected' : '' ?>>Productos</option>
                     <option value="marcas" <?= $filtroModulo === 'marcas' ? 'selected' : '' ?>>Marcas</option>
                     <option value="proveedores" <?= $filtroModulo === 'proveedores' ? 'selected' : '' ?>>Proveedores</option>
@@ -250,6 +318,8 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                     <option value="usuarios" <?= $filtroModulo === 'usuarios' ? 'selected' : '' ?>>Usuarios</option>
                     <option value="compras" <?= $filtroModulo === 'compras' ? 'selected' : '' ?>>Compras</option>
                     <option value="promociones" <?= $filtroModulo === 'promociones' ? 'selected' : '' ?>>Promociones</option>
+                    <option value="regalias" <?= $filtroModulo === 'regalias' ? 'selected' : '' ?>>Regalías y Cortesías</option>
+                    <option value="promociones_regalias" <?= $filtroModulo === 'promociones_regalias' ? 'selected' : '' ?>>Promos de Regalía</option>
                     <option value="configuracion_web" <?= $filtroModulo === 'configuracion_web' ? 'selected' : '' ?>>Configuración Web</option>
                     <option value="respaldos" <?= $filtroModulo === 'respaldos' ? 'selected' : '' ?>>Respaldos del Sistema</option>
                 </select>
@@ -312,11 +382,18 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                                     'categorias' => 'Categorías',
                                     'marcas' => 'Marcas',
                                     'usuarios' => 'Usuarios',
+                                    'accesos' => 'Accesos',
                                     'compras' => 'Compras',
+                                    'ventas' => 'Ventas',
+                                    'cajas' => 'Caja y Turnos',
+                                    'clientes' => 'Clientes',
+                                    'abonos_credito' => 'Créditos y Abonos',
                                     'promociones' => 'Promociones',
+                                    'regalias' => 'Regalías',
+                                    'promociones_regalias' => 'Promos de Regalía',
                                     'configuracion_web' => 'Configuración Web',
                                     'respaldos' => 'Respaldos',
-                                    default => ucfirst($cambio['tabla_afectada'])
+                                    default => ucfirst(str_replace('_', ' ', $cambio['tabla_afectada']))
                                 };
                                 $campoVista = preg_replace('/^(Recepción de compra \(#[A-Za-z0-9-]+)\s+-\s+.*$/u', '$1)', $cambio['campo_modificado'] ?? '');
                                 if ($cambio['tabla_afectada'] === 'compras' && $campoVista === 'Estado' && stripos($cambio['valor_nuevo'] ?? '', 'CANCELADO') !== false) {
@@ -324,9 +401,37 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                                 }
                                 if ($cambio['tabla_afectada'] === 'ventas') {
                                     $campoRawVenta = trim($cambio['campo_modificado'] ?? '');
-                                    $campoVista = (stripos($campoRawVenta, 'anulad') !== false) ? 'Venta anulada' : 'Venta exitosa';
+                                    if (stripos($campoRawVenta, 'anulad') !== false) {
+                                        $campoVista = 'Venta anulada';
+                                    } elseif (stripos($campoRawVenta, 'crédito') !== false || stripos($campoRawVenta, 'credito') !== false) {
+                                        $campoVista = 'Venta al crédito registrada';
+                                    } else {
+                                        $campoVista = 'Venta exitosa';
+                                    }
                                     if (preg_match('/Productos:\s*([^|]+)/i', $cambio['valor_nuevo'] ?? '', $mProdVenta)) {
                                         $cambio['elemento'] = trim($mProdVenta[1]);
+                                    }
+                                }
+                                if ($cambio['tabla_afectada'] === 'clientes') {
+                                    $campoCli = mb_strtolower(trim($cambio['campo_modificado'] ?? ''));
+                                    if (strpos($campoCli, 'nuevo') !== false) {
+                                        $campoVista = 'Cliente registrado';
+                                    } elseif (strpos($campoCli, 'edici') !== false) {
+                                        $campoVista = 'Datos del cliente actualizados';
+                                    } elseif (strpos($campoCli, 'estado') !== false) {
+                                        $campoVista = (strcasecmp(trim($cambio['valor_nuevo'] ?? ''), 'Activo') === 0) ? 'Cliente reactivado' : 'Cliente inactivado';
+                                    }
+                                }
+                                if ($cambio['tabla_afectada'] === 'abonos_credito') {
+                                    $campoAb = mb_strtolower(trim($cambio['campo_modificado'] ?? ''));
+                                    if (strpos($campoAb, 'anulaci') !== false || strpos($campoAb, 'anulad') !== false) {
+                                        $campoVista = 'Abono anulado';
+                                    } else {
+                                        $montoTxt = '';
+                                        if (preg_match('/Monto:\s*(C\$\s*[0-9,\.]+)/i', $cambio['valor_nuevo'] ?? '', $mMonto)) {
+                                            $montoTxt = ' (' . trim($mMonto[1]) . ')';
+                                        }
+                                        $campoVista = 'Abono registrado' . $montoTxt;
                                     }
                                 }
                                 if ($cambio['tabla_afectada'] === 'cajas') {
@@ -343,6 +448,9 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
                                     } elseif ($campoUpper === 'RETIRO CAJA') {
                                         $cambio['elemento'] = 'Retiro de efectivo';
                                         $campoVista = 'Retiro registrado en caja';
+                                    } elseif ($campoUpper === 'CONFIG CAJA ADMIN') {
+                                        $cambio['elemento'] = 'Política de Caja (Admins)';
+                                        $campoVista = $cambio['valor_nuevo'] ?: 'Configuración de caja actualizada';
                                     } else {
                                         $cambio['elemento'] = 'Apertura de caja';
                                         $campoVista = 'Caja aperturada correctamente';
@@ -439,7 +547,7 @@ while ($fila = $resultadoUsuarios->fetch_assoc()) {
 
                                     <!-- CAMPO / SUCESO -->
                                     <td class="py-4 px-6 text-xs text-zinc-700">
-                                        <?php if (in_array($cambio['tabla_afectada'], ['ventas', 'cajas'])): ?>
+                                        <?php if (in_array($cambio['tabla_afectada'], ['ventas', 'cajas', 'clientes', 'abonos_credito', 'accesos', 'regalias', 'promociones_regalias'])): ?>
                                             <span class="font-bold text-noir"><?= htmlspecialchars($campoVista) ?></span>
                                         <?php elseif ($esBajaOReactivacionProducto): ?>
                                             Modificación: <span class="font-bold text-noir"><?= htmlspecialchars($campoVista) ?></span>

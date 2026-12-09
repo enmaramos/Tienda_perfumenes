@@ -234,6 +234,34 @@ $resultado = $stmt->get_result();
                             $stockMaximo = intval($producto['stock_maximo'] ?? 0);
                             $esExcesoStock = ($stockMaximo > 0 && $stockActual > $stockMaximo);
                             $esBajoStock   = ($stockActual <= $stockMinimo);
+
+                            // Cálculo de barra visual de control de stock (debajo de la mitad: rojo | en la mitad: naranja | arriba de la mitad: verde)
+                            if ($stockMaximo > 0) {
+                                $stockRefMax = $stockMaximo;
+                            } elseif ($stockMinimo > 0) {
+                                $stockRefMax = $stockMinimo * 2;
+                            } else {
+                                $stockRefMax = max(10, $stockActual);
+                            }
+                            $porcStock = ($stockRefMax > 0) ? min(100, max(0, (int) round(($stockActual / $stockRefMax) * 100))) : 0;
+
+                            if ($porcStock < 45) {
+                                $barraFillClass  = 'bg-red-500';
+                                $barraTrackClass = 'bg-red-100 border-red-200/80';
+                                $numStockClass   = 'text-red-600';
+                                $stockEstadoTxt  = 'Bajo';
+                            } elseif ($porcStock <= 55) {
+                                $barraFillClass  = 'bg-orange-500';
+                                $barraTrackClass = 'bg-orange-100 border-orange-200/80';
+                                $numStockClass   = 'text-orange-600';
+                                $stockEstadoTxt  = 'Medio';
+                            } else {
+                                $barraFillClass  = 'bg-emerald-500';
+                                $barraTrackClass = 'bg-emerald-100 border-emerald-200/80';
+                                $numStockClass   = $esExcesoStock ? 'text-amber-700' : 'text-emerald-700';
+                                $stockEstadoTxt  = $esExcesoStock ? 'Sobrestock' : 'Óptimo';
+                            }
+                            $stockTooltip = "Stock {$stockEstadoTxt}: {$stockActual} / {$stockRefMax} ({$porcStock}%)";
                         ?>
                             <tr class="<?= $esExcesoStock ? 'bg-amber-50/70 hover:bg-amber-100/80 border-l-4 border-l-amber-500 shadow-2xs' : 'hover:bg-rose-50/40' ?> transition-colors cursor-pointer"
                                 onclick="abrirModalVer(this)"
@@ -307,12 +335,15 @@ $resultado = $stmt->get_result();
                                 </td>
 
                                 <!-- STOCK -->
-                                <td class="py-4 px-6 text-center">
-                                    <div class="font-black text-base <?= $esExcesoStock ? 'text-amber-700 font-black' : ($esBajoStock ? 'text-red-600 font-extrabold' : 'text-noir font-extrabold') ?>">
+                                <td class="py-4 px-6 text-center" title="<?= htmlspecialchars($stockTooltip) ?>">
+                                    <div class="font-black text-base leading-none <?= $numStockClass ?>">
                                         <?= $stockActual ?>
                                     </div>
+                                    <div class="barra-stock-visual w-20 mx-auto mt-1.5 h-2 rounded-full overflow-hidden border <?= $barraTrackClass ?>" title="<?= htmlspecialchars($stockTooltip) ?>">
+                                        <div class="h-full rounded-full transition-all duration-300 <?= $barraFillClass ?>" style="width: <?= $porcStock ?>%;"></div>
+                                    </div>
                                     <?php if ($esExcesoStock): ?>
-                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-950 bg-amber-200/90 border border-amber-300 px-1.5 py-0.2 rounded-full uppercase tracking-wider mt-0.5" title="Máximo permitido: <?= $stockMaximo ?>">
+                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-950 bg-amber-200/90 border border-amber-300 px-1.5 py-0.2 rounded-full uppercase tracking-wider mt-1" title="Máximo permitido: <?= $stockMaximo ?>">
                                             Máx: <?= $stockMaximo ?>
                                         </span>
                                     <?php endif; ?>
@@ -584,12 +615,23 @@ $resultado = $stmt->get_result();
                         <input id="add_nombre" type="text" placeholder="Ej: Dior Sauvage" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">SKU</label>
-                        <input id="add_sku" type="text" placeholder="Ej: DIOR-SAU-01" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>SKU</span>
+                            <span class="text-emerald-700 font-bold normal-case text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Automático</span>
+                        </label>
+                        <div class="relative mt-1">
+                            <input id="add_sku" type="text" placeholder="Se genera automáticamente..." class="w-full pl-3.5 pr-9 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-rose-700 uppercase focus:outline-none focus:ring-2 focus:ring-rose-400">
+                            <button type="button" onclick="generarSkuProductoAuto(true)" title="Regenerar SKU automático" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer">
+                                <i class="ph-bold ph-arrows-clockwise text-xs"></i>
+                            </button>
+                        </div>
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (C$)</label>
-                        <input id="add_precio" type="number" step="0.01" placeholder="Ej: 900.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>Precio de Venta (C$)</span>
+                            <span class="text-amber-700 font-semibold normal-case text-[9px]">0.00 para Regalías</span>
+                        </label>
+                        <input id="add_precio" type="number" step="0.01" min="0" placeholder="Ej: 900.00 (ó 0.00 si es Muestra)" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
@@ -605,7 +647,6 @@ $resultado = $stmt->get_result();
                             <option value="Hombre">Caballeros / Hombre</option>
                             <option value="Niño">Niños</option>
                             <option value="Niña">Niñas</option>
-                            <option value="Unisex">Unisex</option>
                         </select>
                     </div>
                     <div>
@@ -618,7 +659,7 @@ $resultado = $stmt->get_result();
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Categoría / Familia</label>
                         <?php if ($resultado_categorias) $resultado_categorias->data_seek(0); ?>
-                        <select id="add_categoria" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                        <select id="add_categoria" onchange="(function(sel){ const txt=(sel.options[sel.selectedIndex]?.text||'').toLowerCase(); const p=document.getElementById('add_precio'); if(p && (txt==='regalías'||txt==='regalias'||txt==='muestras'||txt==='muestra') && p.value===''){ p.value='0.00'; } })(this)" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
                             <option value="">Seleccione categoría</option>
                             <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
                                 <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
@@ -762,8 +803,16 @@ $resultado = $stmt->get_result();
             </div>
 
             <div>
-                <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">SKU de la Variante</label>
-                <input id="sub_var_sku" type="text" placeholder="Ej: DIOR-SAU-100M" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                <label class="flex items-center justify-between text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">
+                    <span>SKU de la Variante</span>
+                    <span class="text-emerald-700 font-bold normal-case text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Automático</span>
+                </label>
+                <div class="relative">
+                    <input id="sub_var_sku" type="text" placeholder="Se genera automáticamente..." class="w-full pl-3 pr-9 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 uppercase focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    <button type="button" onclick="generarSkuVarianteAuto('add', true)" title="Regenerar SKU de variante" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer">
+                        <i class="ph-bold ph-arrows-clockwise text-xs"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -875,7 +924,6 @@ $resultado = $stmt->get_result();
                             <option value="Hombre">Caballeros / Hombre</option>
                             <option value="Niño">Niños</option>
                             <option value="Niña">Niñas</option>
-                            <option value="Unisex">Unisex</option>
                         </select>
                     </div>
                     <div>
@@ -1027,8 +1075,16 @@ $resultado = $stmt->get_result();
             </div>
 
             <div>
-                <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">SKU de la Variante</label>
-                <input id="edit_sub_var_sku" type="text" placeholder="Ej: SKU-VAR-01" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                <label class="flex items-center justify-between text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">
+                    <span>SKU de la Variante</span>
+                    <span class="text-emerald-700 font-bold normal-case text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Automático</span>
+                </label>
+                <div class="relative">
+                    <input id="edit_sub_var_sku" type="text" placeholder="Se genera automáticamente..." class="w-full pl-3 pr-9 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 uppercase focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    <button type="button" onclick="generarSkuVarianteAuto('edit', true)" title="Regenerar SKU de variante" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer">
+                        <i class="ph-bold ph-arrows-clockwise text-xs"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -1247,8 +1303,8 @@ $resultado = $stmt->get_result();
         // Clonamos la tabla para filtrar sin alterar la vista principal
         let tablaClon = tabla.cloneNode(true);
 
-        // Limpiar botones desplegables de variantes y quitar la columna "Acciones" (última columna)
-        $(tablaClon).find('.btn-toggle-variantes').remove();
+        // Limpiar botones desplegables de variantes, barras visuales y quitar la columna "Acciones" (última columna)
+        $(tablaClon).find('.btn-toggle-variantes, .barra-stock-visual').remove();
         $(tablaClon).find('tr').each(function() {
             $(this).find('th:last-child, td:last-child').remove();
         });

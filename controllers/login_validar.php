@@ -65,6 +65,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $_SESSION['email'] = $usuario['email'];
             $_SESSION['rol_id'] = $usuario['rol_id'];
 
+            // REGISTRAR ACCESO EN AUDITORÍA
+            $rolTxtAud = (intval($usuario['rol_id']) === 1) ? 'Administrador' : 'Vendedor';
+            $ipAcceso  = $_SERVER['REMOTE_ADDR'] ?? 'Local';
+            $descAcc   = "Usuario: {$usuario['nombre']} | Rol: {$rolTxtAud} | Correo: {$usuario['email']} | IP: {$ipAcceso}";
+            $stmtAud   = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('accesos', ?, 'Inicio de sesión', NULL, ?, ?, NOW())");
+            if ($stmtAud) {
+                $uidLog = intval($usuario['id']);
+                $stmtAud->bind_param("isi", $uidLog, $descAcc, $uidLog);
+                $stmtAud->execute();
+                $stmtAud->close();
+            }
+
             $_SESSION['success'] = "Inicio de sesión exitoso";
 
             header("Location: ../views/admin/dashboard.php");
@@ -75,6 +87,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             // ======================================
             // CONTRASEÑA INCORRECTA
             // ======================================
+            $ipAcceso = $_SERVER['REMOTE_ADDR'] ?? 'Local';
+            $descFail = "Usuario: {$usuario['nombre']} | Motivo: Contraseña incorrecta | IP: {$ipAcceso}";
+            $stmtAudF = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('accesos', ?, 'Intento fallido de acceso', NULL, ?, ?, NOW())");
+            if ($stmtAudF) {
+                $uidLog = intval($usuario['id']);
+                $stmtAudF->bind_param("isi", $uidLog, $descFail, $uidLog);
+                $stmtAudF->execute();
+                $stmtAudF->close();
+            }
 
             $_SESSION['intentos']++;
 

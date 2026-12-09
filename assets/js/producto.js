@@ -383,7 +383,11 @@ function abrirSubModalVarianteEdit() {
     if (document.getElementById('edit_sub_var_nombre')) document.getElementById('edit_sub_var_nombre').value = '';
     if (document.getElementById('edit_sub_var_color')) document.getElementById('edit_sub_var_color').value = '';
     if (document.getElementById('edit_sub_var_medida')) document.getElementById('edit_sub_var_medida').value = '';
-    if (document.getElementById('edit_sub_var_sku')) document.getElementById('edit_sub_var_sku').value = '';
+    const inputVarSkuEdit = document.getElementById('edit_sub_var_sku');
+    if (inputVarSkuEdit) {
+        inputVarSkuEdit.value = '';
+        inputVarSkuEdit.dataset.manual = '0';
+    }
     if (document.getElementById('edit_sub_var_pventa')) document.getElementById('edit_sub_var_pventa').value = '';
     if (document.getElementById('edit_sub_var_pmayorista')) document.getElementById('edit_sub_var_pmayorista').value = '';
     if (document.getElementById('edit_sub_var_min')) document.getElementById('edit_sub_var_min').value = '5';
@@ -396,6 +400,8 @@ function abrirSubModalVarianteEdit() {
         subModal.classList.remove('hidden');
         subModal.classList.add('flex');
     }
+
+    generarSkuVarianteAuto('edit', true);
 }
 
 function cerrarSubModalVarianteEdit() {
@@ -406,16 +412,20 @@ function cerrarSubModalVarianteEdit() {
     }
 }
 
-function guardarVarianteTemporalEdit() {
+async function guardarVarianteTemporalEdit() {
     const nombre = document.getElementById('edit_sub_var_nombre')?.value.trim() || '';
     const color = document.getElementById('edit_sub_var_color')?.value.trim() || '';
     const medida = document.getElementById('edit_sub_var_medida')?.value.trim() || '';
-    const sku = document.getElementById('edit_sub_var_sku')?.value.trim() || '';
+    let sku = document.getElementById('edit_sub_var_sku')?.value.trim() || '';
     const pventa = document.getElementById('edit_sub_var_pventa')?.value || '';
     const pmayorista = document.getElementById('edit_sub_var_pmayorista')?.value || '';
     const min = document.getElementById('edit_sub_var_min')?.value || '';
     const max = document.getElementById('edit_sub_var_max')?.value || '';
     const imagenFile = document.getElementById('edit_sub_var_input_imagen')?.files[0] || null;
+
+    if (!sku && nombre) {
+        sku = await generarSkuVarianteAuto('edit', true) || '';
+    }
 
     if (!nombre || !medida || !sku || !pventa || !min || !max) {
         Swal.fire({
@@ -669,6 +679,175 @@ document
 ////////////////////////// Scripts para modal de agregar producto ////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////
 
+// ============================================================================
+// GENERACIÓN AUTOMÁTICA DE SKU (PRODUCTO PRINCIPAL Y VARIANTES)
+// ============================================================================
+let _skuReqProdSeq = 0;
+let _skuReqVarSeq = 0;
+let _skuTimerProd = null;
+let _skuTimerVarAdd = null;
+let _skuTimerVarEdit = null;
+
+async function generarSkuProductoAuto(forzar = false) {
+    const inputSku = document.getElementById('add_sku');
+    if (!inputSku) return '';
+
+    if (!forzar && inputSku.dataset.manual === '1') {
+        return inputSku.value.trim();
+    }
+    if (forzar) {
+        inputSku.dataset.manual = '0';
+    }
+
+    const nombre = document.getElementById('add_nombre')?.value.trim() || '';
+    const marcaId = document.getElementById('add_marca')?.value || '';
+    const tipo = document.getElementById('add_tipo')?.value || 'Perfume';
+
+    const reqId = ++_skuReqProdSeq;
+    const params = new URLSearchParams({
+        accion: 'generar_sku',
+        nombre: nombre,
+        marca_id: marcaId,
+        tipo: tipo
+    });
+
+    try {
+        const res = await fetch(`../../controllers/productos.php?${params.toString()}`);
+        const data = await res.json();
+        if (reqId === _skuReqProdSeq && data && data.estado === 'ok' && data.sku) {
+            if (forzar || inputSku.dataset.manual !== '1') {
+                inputSku.value = data.sku;
+            }
+            return data.sku;
+        }
+    } catch (e) {
+        console.error('Error al generar SKU automático:', e);
+    }
+    return inputSku.value.trim();
+}
+
+async function generarSkuVarianteAuto(modo = 'add', forzar = false) {
+    const esEdit = (modo === 'edit');
+    const inputSku = document.getElementById(esEdit ? 'edit_sub_var_sku' : 'sub_var_sku');
+    if (!inputSku) return '';
+
+    if (!forzar && inputSku.dataset.manual === '1') {
+        return inputSku.value.trim();
+    }
+    if (forzar) {
+        inputSku.dataset.manual = '0';
+    }
+
+    const nombreVar = document.getElementById(esEdit ? 'edit_sub_var_nombre' : 'sub_var_nombre')?.value.trim() || '';
+    const medidaVar = document.getElementById(esEdit ? 'edit_sub_var_medida' : 'sub_var_medida')?.value.trim() || '';
+    const skuPadre = document.getElementById(esEdit ? 'edit_sku' : 'add_sku')?.value.trim() || '';
+    const marcaId = document.getElementById(esEdit ? 'edit_marca' : 'add_marca')?.value || '';
+    const tipo = document.getElementById(esEdit ? 'edit_tipo' : 'add_tipo')?.value || 'Perfume';
+
+    const listaExistentes = esEdit ? variantesEditables : variantesAgregadas;
+    const excluir = [
+        skuPadre,
+        ...listaExistentes.map(v => (v.sku || '').trim())
+    ].filter(Boolean);
+
+    const reqId = ++_skuReqVarSeq;
+    const params = new URLSearchParams({
+        accion: 'generar_sku',
+        es_variante: '1',
+        nombre: nombreVar,
+        medida: medidaVar,
+        sku_padre: skuPadre,
+        marca_id: marcaId,
+        tipo: tipo,
+        excluir: excluir.join(',')
+    });
+
+    try {
+        const res = await fetch(`../../controllers/productos.php?${params.toString()}`);
+        const data = await res.json();
+        if (reqId === _skuReqVarSeq && data && data.estado === 'ok' && data.sku) {
+            if (forzar || inputSku.dataset.manual !== '1') {
+                inputSku.value = data.sku;
+            }
+            return data.sku;
+        }
+    } catch (e) {
+        console.error('Error al generar SKU de variante:', e);
+    }
+    return inputSku.value.trim();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const addNombre = document.getElementById('add_nombre');
+    const addMarca  = document.getElementById('add_marca');
+    const addTipo   = document.getElementById('add_tipo');
+    const addSku    = document.getElementById('add_sku');
+
+    if (addSku) {
+        addSku.addEventListener('input', () => {
+            addSku.dataset.manual = addSku.value.trim() !== '' ? '1' : '0';
+        });
+    }
+    if (addNombre) {
+        addNombre.addEventListener('input', () => {
+            clearTimeout(_skuTimerProd);
+            _skuTimerProd = setTimeout(() => generarSkuProductoAuto(false), 240);
+        });
+    }
+    if (addMarca) {
+        addMarca.addEventListener('change', () => generarSkuProductoAuto(false));
+    }
+    if (addTipo) {
+        addTipo.addEventListener('change', () => generarSkuProductoAuto(false));
+    }
+
+    // Sub-modal variantes (Agregar)
+    const subVarNombre = document.getElementById('sub_var_nombre');
+    const subVarMedida = document.getElementById('sub_var_medida');
+    const subVarSku    = document.getElementById('sub_var_sku');
+
+    if (subVarSku) {
+        subVarSku.addEventListener('input', () => {
+            subVarSku.dataset.manual = subVarSku.value.trim() !== '' ? '1' : '0';
+        });
+    }
+    if (subVarNombre) {
+        subVarNombre.addEventListener('input', () => {
+            clearTimeout(_skuTimerVarAdd);
+            _skuTimerVarAdd = setTimeout(() => generarSkuVarianteAuto('add', false), 240);
+        });
+    }
+    if (subVarMedida) {
+        subVarMedida.addEventListener('input', () => {
+            clearTimeout(_skuTimerVarAdd);
+            _skuTimerVarAdd = setTimeout(() => generarSkuVarianteAuto('add', false), 240);
+        });
+    }
+
+    // Sub-modal variantes (Editar)
+    const editSubVarNombre = document.getElementById('edit_sub_var_nombre');
+    const editSubVarMedida = document.getElementById('edit_sub_var_medida');
+    const editSubVarSku    = document.getElementById('edit_sub_var_sku');
+
+    if (editSubVarSku) {
+        editSubVarSku.addEventListener('input', () => {
+            editSubVarSku.dataset.manual = editSubVarSku.value.trim() !== '' ? '1' : '0';
+        });
+    }
+    if (editSubVarNombre) {
+        editSubVarNombre.addEventListener('input', () => {
+            clearTimeout(_skuTimerVarEdit);
+            _skuTimerVarEdit = setTimeout(() => generarSkuVarianteAuto('edit', false), 240);
+        });
+    }
+    if (editSubVarMedida) {
+        editSubVarMedida.addEventListener('input', () => {
+            clearTimeout(_skuTimerVarEdit);
+            _skuTimerVarEdit = setTimeout(() => generarSkuVarianteAuto('edit', false), 240);
+        });
+    }
+});
+
 // Arreglo temporal para almacenar las variantes creadas antes de guardar el producto principal
 let variantesAgregadas = [];
 
@@ -677,6 +856,11 @@ function abrirModalAgregar() {
     if (modal) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+    }
+    const inputSku = document.getElementById('add_sku');
+    if (inputSku && inputSku.value.trim() === '') {
+        inputSku.dataset.manual = '0';
+        generarSkuProductoAuto(true);
     }
 }
 
@@ -689,7 +873,11 @@ function closeModalAgregar() {
 
     /* LIMPIAR CAMPOS PRINCIPALES */
     if (document.getElementById('add_nombre')) document.getElementById('add_nombre').value = '';
-    if (document.getElementById('add_sku')) document.getElementById('add_sku').value = '';
+    const addSkuEl = document.getElementById('add_sku');
+    if (addSkuEl) {
+        addSkuEl.value = '';
+        addSkuEl.dataset.manual = '0';
+    }
     if (document.getElementById('add_precio')) document.getElementById('add_precio').value = '';
     if (document.getElementById('add_stock_minimo')) document.getElementById('add_stock_minimo').value = '';
     if (document.getElementById('add_stock_maximo')) document.getElementById('add_stock_maximo').value = '';
@@ -716,7 +904,11 @@ function abrirSubModalVariante() {
     if (document.getElementById('sub_var_nombre')) document.getElementById('sub_var_nombre').value = '';
     if (document.getElementById('sub_var_color')) document.getElementById('sub_var_color').value = '';
     if (document.getElementById('sub_var_medida')) document.getElementById('sub_var_medida').value = '';
-    if (document.getElementById('sub_var_sku')) document.getElementById('sub_var_sku').value = '';
+    const inputSubSku = document.getElementById('sub_var_sku');
+    if (inputSubSku) {
+        inputSubSku.value = '';
+        inputSubSku.dataset.manual = '0';
+    }
     if (document.getElementById('sub_var_pventa')) document.getElementById('sub_var_pventa').value = '';
     if (document.getElementById('sub_var_pmayorista')) document.getElementById('sub_var_pmayorista').value = '';
     if (document.getElementById('sub_var_min')) document.getElementById('sub_var_min').value = '5';
@@ -729,6 +921,8 @@ function abrirSubModalVariante() {
         subModal.classList.remove('hidden');
         subModal.classList.add('flex');
     }
+
+    generarSkuVarianteAuto('add', true);
 }
 
 function cerrarSubModalVariante() {
@@ -739,16 +933,20 @@ function cerrarSubModalVariante() {
     }
 }
 
-function guardarVarianteTemporal() {
+async function guardarVarianteTemporal() {
     const nombre = document.getElementById('sub_var_nombre')?.value.trim() || '';
     const color = document.getElementById('sub_var_color')?.value.trim() || '';
     const medida = document.getElementById('sub_var_medida')?.value.trim() || '';
-    const sku = document.getElementById('sub_var_sku')?.value.trim() || '';
+    let sku = document.getElementById('sub_var_sku')?.value.trim() || '';
     const pventa = document.getElementById('sub_var_pventa')?.value || '';
     const pmayorista = document.getElementById('sub_var_pmayorista')?.value || '';
     const min = document.getElementById('sub_var_min')?.value || '';
     const max = document.getElementById('sub_var_max')?.value || '';
     const imagenFile = document.getElementById('sub_var_input_imagen')?.files[0] || null;
+
+    if (!sku && nombre) {
+        sku = await generarSkuVarianteAuto('add', true) || '';
+    }
 
     // VALIDACIÓN: Todos obligatorios EXCEPTO el color, precio mayorista y la imagen.
     if (!nombre || !medida || !sku || !pventa || !min || !max) {
@@ -851,20 +1049,24 @@ GUARDAR PRODUCTO (CON LAS VARIANTES E IMÁGENES)
 
 async function saveProducto() {
     const nombre = document.getElementById('add_nombre')?.value.trim() || '';
-    const sku = document.getElementById('add_sku')?.value.trim() || '';
+    let sku = document.getElementById('add_sku')?.value.trim() || '';
     const precio = document.getElementById('add_precio')?.value || '';
     const categoria = document.getElementById('add_categoria')?.value || '';
     const proveedor = document.getElementById('add_proveedor')?.value || '1';
     const stockMin = document.getElementById('add_stock_minimo')?.value || '';
     const stockMax = document.getElementById('add_stock_maximo')?.value || '';
 
-    if (nombre === '' || sku === '' || precio === '' || categoria === '' || stockMin === '' || stockMax === '') {
+    if (nombre === '' || precio === '' || categoria === '' || stockMin === '' || stockMax === '') {
         Swal.fire({
             icon: 'warning',
             title: 'Campos principales incompletos',
-            text: 'Debe completar los campos obligatorios del producto base (Nombre, SKU, Precio, Categoría, Stock Mínimo y Máximo).'
+            text: 'Debe completar los campos obligatorios del producto base (Nombre, Precio, Categoría, Stock Mínimo y Máximo).'
         });
         return;
+    }
+
+    if (sku === '') {
+        sku = await generarSkuProductoAuto(true) || '';
     }
 
     const confirmar = await Swal.fire({

@@ -7,10 +7,9 @@ if (isset($_SESSION['id_usuario'])) {
     exit();
 }
 
-// EVITAR CACHE DEL NAVEGADOR
-header("Cache-Control: no-cache, no-store, must-revalidate");
+// EVITAR CACHE OBSOLETA
+header("Cache-Control: no-cache, must-revalidate");
 header("Pragma: no-cache");
-header("Expires: 0");
 
 $bloqueado = "false";
 
@@ -18,6 +17,15 @@ if (isset($_SESSION['bloqueado'])) {
     $bloqueado = "true";
     unset($_SESSION['bloqueado']);
 }
+
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')
+    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+    || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+$pwaOrigin = ($isHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+$pwaBase = preg_replace('#/views/admin$#', '', rtrim($scriptDir, '/'));
+if ($pwaBase === '/') $pwaBase = '';
+$pwaFullBase = $pwaOrigin . $pwaBase;
 ?>
 <!DOCTYPE html>
 <html class="light" lang="es">
@@ -26,9 +34,30 @@ if (isset($_SESSION['bloqueado'])) {
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <title>SIGOP – Perfumería Garagon | Acceso</title>
-    
-    <!-- Favicon -->
-    <link rel="icon" type="image/png" href="../../assets/img/logo_sin _fondo.png">
+
+    <!-- PWA & Favicon -->
+    <link rel="manifest" href="<?= $pwaFullBase ?>/manifest.json" crossorigin="use-credentials" data-sw="<?= $pwaFullBase ?>/sw.js">
+    <meta name="theme-color" content="#4c0519">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Garagon SIGOP">
+    <link rel="apple-touch-icon" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
+    <link rel="icon" type="image/png" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
+    <script>
+        window.PWA_BASE_PATH = <?= json_encode($pwaBase) ?>;
+        window.__pwaDeferredPrompt = null;
+        window.__pwaPromptListenerBound = true;
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__pwaDeferredPrompt = e;
+            if (typeof window.__onPwaPromptReady === 'function') window.__onPwaPromptReady();
+        });
+        if ('serviceWorker' in navigator) {
+            window.__pwaSwRegistered = true;
+            navigator.serviceWorker.register('<?= $pwaFullBase ?>/sw.js', { scope: '<?= $pwaFullBase ?>/' }).catch(function () {});
+        }
+    </script>
 
     <!-- Fonts: Inter, Playfair Display & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -93,10 +122,10 @@ if (isset($_SESSION['bloqueado'])) {
     <!-- CONTENEDOR PRINCIPAL PANTALLA COMPLETA -->
     <main class="w-full flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
         
-        <div class="w-full max-w-5xl bg-white rounded-3xl shadow-2xl shadow-rose-900/10 border border-rose-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
+        <div class="w-full max-w-md lg:max-w-5xl bg-white rounded-3xl shadow-2xl shadow-rose-900/10 border border-rose-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[600px]">
 
-            <!-- SECCIÓN IZQUIERDA: BRANDING CORPORATIVO -->
-            <div class="lg:col-span-5 bg-gradient-to-br from-rose-950 via-noir to-rose-900 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+            <!-- SECCIÓN IZQUIERDA: BRANDING CORPORATIVO (Solo Escritorio) -->
+            <div class="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-rose-950 via-noir to-rose-900 text-white p-8 sm:p-10 flex-col justify-between relative overflow-hidden">
                 
                 <div class="absolute -top-20 -left-20 w-64 h-64 bg-rose-600/30 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="absolute -bottom-20 -right-20 w-64 h-64 bg-pink-500/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -109,8 +138,8 @@ if (isset($_SESSION['bloqueado'])) {
                 <!-- Header de Marca -->
                 <div class="relative z-10 space-y-4">
                     <div class="flex items-center gap-4">
-                        <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-1.5 flex items-center justify-center shrink-0 shadow-lg shadow-rose-950/50">
-                            <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain filter drop-shadow">
+                        <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-amber-300/30 p-1.5 flex items-center justify-center shrink-0 shadow-lg shadow-rose-950/50">
+                            <img src="../../assets/img/logo_GG_transparente.png" alt="Perfumería Garagon" class="w-full h-full object-contain filter drop-shadow">
                         </div>
                         <div>
                             <span class="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight block leading-none text-white">
@@ -160,16 +189,19 @@ if (isset($_SESSION['bloqueado'])) {
             </div>
 
             <!-- SECCIÓN DERECHA: FORMULARIO -->
-            <div class="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center bg-white">
+            <div class="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-center bg-white">
                 
                 <div class="max-w-md w-full mx-auto space-y-6">
                     
-                    <div>
-                        <div class="flex items-center gap-2 mb-1 lg:hidden">
-                            <div class="w-8 h-8 rounded-lg bg-rose-100 p-1 flex items-center justify-center">
-                                <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain">
+                    <div class="text-center lg:text-left">
+                        <!-- Logo compacto centrado solo para móvil -->
+                        <div class="flex flex-col items-center justify-center mb-4 lg:hidden">
+                            <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-rose-950 via-noir to-rose-900 border border-amber-300/40 p-2 flex items-center justify-center shadow-lg shadow-rose-950/20 mb-2.5">
+                                <img src="../../assets/img/logo_GG_transparente.png" alt="Perfumería Garagon" class="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(251,191,36,0.35)]">
                             </div>
-                            <span class="font-serif text-lg font-bold text-noir">Perfumería Garagon</span>
+                            <span class="font-serif text-lg font-bold tracking-tight text-noir leading-none">
+                                Perfumería <span class="text-rose-600">Garagon</span>
+                            </span>
                         </div>
                         <h2 class="font-serif text-2xl sm:text-3xl font-bold text-noir">Iniciar Sesión</h2>
                         <p class="text-xs sm:text-sm text-rose-700 font-medium mt-1">
@@ -219,8 +251,18 @@ if (isset($_SESSION['bloqueado'])) {
                         </button>
                     </form>
 
+                    <!-- Botón Instalar / Descargar App (PWA) -->
+                    <div>
+                        <button type="button" data-pwa-install-btn onclick="instalarAppPWA()"
+                            class="w-full h-11 bg-rose-50/70 hover:bg-rose-100/80 active:scale-[0.99] text-rose-800 border border-rose-200/90 text-xs font-bold tracking-wider uppercase rounded-xl transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-2xs">
+                            <i class="ph-bold ph-download-simple text-base text-rose-600"></i>
+                            <span>Descargar App</span>
+                        </button>
+                        <p id="pwa-inline-msg" class="hidden"></p>
+                    </div>
+
                     <!-- Pie Informativo -->
-                    <div class="pt-4 border-t border-rose-100 flex items-center justify-between text-xs text-noir/50">
+                    <div class="pt-4 border-t border-rose-100 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-noir/50 text-center sm:text-left">
                         <span class="font-medium">Perfumería Garagon © <?= date('Y'); ?></span>
                         <span class="font-medium">Todos los derechos reservados.</span>
                     </div>
@@ -247,6 +289,7 @@ if (isset($_SESSION['bloqueado'])) {
         });
     </script>
 
+    <script src="<?= $pwaFullBase ?>/assets/js/pwa.js?v=5"></script>
     <script src="../../assets/js/login.js?123454"></script>
 </body>
 
