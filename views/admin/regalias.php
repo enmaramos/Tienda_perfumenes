@@ -14,12 +14,71 @@ $es_admin   = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre =
 $tabActiva     = isset($_GET['tab']) && $_GET['tab'] === 'promos' ? 'promos' : 'historial';
 $filtroOrigen  = isset($_GET['origen']) ? trim($_GET['origen']) : 'todos';
 
-// KPIs del mes actual
+// Auto-migración segura de columnas de reposición / deudor en regalias (local y hosting)
+$chkColRep = @$conn->query("SHOW COLUMNS FROM regalias LIKE 'costo_repuesto'");
+if ($chkColRep && $chkColRep->num_rows === 0) {
+    @$conn->query("
+        ALTER TABLE regalias
+            ADD COLUMN costo_repuesto TINYINT(1) NOT NULL DEFAULT 0 AFTER status,
+            ADD COLUMN deudor_usuario_id INT(11) NULL DEFAULT NULL AFTER costo_repuesto,
+            ADD COLUMN fecha_reposicion DATETIME NULL DEFAULT NULL AFTER deudor_usuario_id
+    ");
+}
+
+// Administradores activos (para asignar deudor)
+$adminsDeudores = [];
+$resAdmins = @$conn->query("SELECT id, nombre FROM usuarios WHERE rol_id = 1 AND activo = 1 ORDER BY nombre ASC");
+if ($resAdmins) {
+    while ($adm = $resAdmins->fetch_assoc()) {
+        $adminsDeudores[] = ['id' => intval($adm['id']), 'nombre' => $adm['nombre']];
+    }
+}
+
+// Verificar si existe una caja abierta (para ofrecer ingreso opcional al marcar reposición)
+$uidSesion = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
+$hayCajaAbiertaAdmin = false;
+$resCajaAb = @$conn->query("
+    SELECT c.id
+    FROM cajas c
+    INNER JOIN usuarios u ON c.usuario_id = u.id
+    WHERE c.status = 'ABIERTA' AND (c.usuario_id = {$uidSesion} OR u.rol_id = 1)
+    LIMIT 1
+");
+if ($resCajaAb && $resCajaAb->num_rows > 0) {
+    $hayCajaAbiertaAdmin = true;
+}
+
+// Resumen de administradores con reposición pendiente (Deudores)
+$resumenDeudores = [];
+$totalDeudaPendiente = 0.0;
+$resDeud = @$conn->query("
+    SELECT r.deudor_usuario_id AS id,
+           COALESCE(u.nombre, 'Administrador') AS nombre,
+           COUNT(r.id) AS total_regalias,
+           COALESCE(SUM(r.cantidad), 0) AS total_uds,
+           COALESCE(SUM(r.costo_total), 0) AS total_deuda
+    FROM regalias r
+    INNER JOIN usuarios u ON r.deudor_usuario_id = u.id
+    WHERE r.status = 'ACTIVO'
+      AND r.deudor_usuario_id IS NOT NULL
+      AND COALESCE(r.costo_repuesto, 0) = 0
+    GROUP BY r.deudor_usuario_id, u.nombre
+    ORDER BY total_deuda DESC, u.nombre ASC
+");
+if ($resDeud) {
+    while ($dRow = $resDeud->fetch_assoc()) {
+        $dRow['total_deuda'] = round(floatval($dRow['total_deuda']), 2);
+        $totalDeudaPendiente += $dRow['total_deuda'];
+        $resumenDeudores[] = $dRow;
+    }
+}
+
+// KPIs del mes actual (Costo en mercadería excluye regalías cuyo costo ya fue repuesto)
 $kpiReg = $conn->query("
     SELECT
         COALESCE(SUM(CASE WHEN status = 'ACTIVO' AND MONTH(fecha) = MONTH('$hoy') AND YEAR(fecha) = YEAR('$hoy') THEN cantidad ELSE 0 END), 0) AS uds_mes,
         COALESCE(SUM(CASE WHEN status = 'ACTIVO' AND origen = 'SIN_VENTA' AND MONTH(fecha) = MONTH('$hoy') AND YEAR(fecha) = YEAR('$hoy') THEN cantidad ELSE 0 END), 0) AS uds_sin_venta_mes,
-        COALESCE(SUM(CASE WHEN status = 'ACTIVO' AND MONTH(fecha) = MONTH('$hoy') AND YEAR(fecha) = YEAR('$hoy') THEN costo_total ELSE 0 END), 0) AS costo_mes
+        COALESCE(SUM(CASE WHEN status = 'ACTIVO' AND COALESCE(costo_repuesto, 0) = 0 AND MONTH(fecha) = MONTH('$hoy') AND YEAR(fecha) = YEAR('$hoy') THEN costo_total ELSE 0 END), 0) AS costo_mes
     FROM regalias
 ")->fetch_assoc() ?: ['uds_mes' => 0, 'uds_sin_venta_mes' => 0, 'costo_mes' => 0];
 
@@ -36,7 +95,7 @@ $descuentosActivosBadge = intval($conn->query("
 // Catálogo de artículos (productos base + variantes) con imagen y stock para selectores de regalía
 $articulosRegalia = [];
 $resProdAll = $conn->query("
-    SELECT p.id, p.nombre, p.sku, p.stock_actual, p.precio_venta, p.imagen_url,
+    SELECT p.id, p.nombre, p.sku, p.stock_actual, p.precio_compra, p.precio_venta, p.imagen_url,
            COALESCE(c.nombre, 'General') AS categoria
     FROM productos p
     LEFT JOIN categorias c ON p.categoria_id = c.id
@@ -48,8 +107,9 @@ if ($resProdAll) {
     while ($p = $resProdAll->fetch_assoc()) {
         $catNorm    = mb_strtolower(trim($p['categoria']), 'UTF-8');
         $esCatReg   = in_array($catNorm, ['regalías', 'regalias', 'muestras', 'muestra'], true) || floatval($p['precio_venta']) <= 0;
-        $imgBase    = !empty($p['imagen_url']) ? '/Tienda_perfumenes/' . ltrim($p['imagen_url'], '/') : '';
+        $imgBase    = !empty($p['imagen_url']) ? BASE_PATH . '/' . ltrim($p['imagen_url'], '/') : '';
         $stockBase  = intval($p['stock_actual']);
+        $costoBase  = round(floatval($p['precio_compra'] ?? 0), 2);
 
         $articulosRegalia[] = [
             'key'         => 'prod_' . $p['id'],
@@ -58,6 +118,7 @@ if ($resProdAll) {
             'categoria'   => $p['categoria'],
             'label'       => ($esCatReg ? '🎁 [Muestra/Regalía] ' : '') . $p['nombre'] . ' (Stock: ' . $stockBase . ')',
             'stock'       => $stockBase,
+            'costo'       => $costoBase,
             'es_muestra'  => $esCatReg,
             'es_variante' => false,
             'imagen'      => $imgBase
@@ -75,11 +136,12 @@ if ($resProdAll) {
             'imagen'      => $imgBase
         ];
 
-        $resV = $conn->query("SELECT id, nombre_variante, medida, color, sku_variante, precio_venta, stock_actual, imagen_url FROM variantes_producto WHERE producto_id = " . intval($p['id']) . " AND activo = 1 ORDER BY id ASC");
+        $resV = $conn->query("SELECT id, nombre_variante, medida, color, sku_variante, precio_compra, precio_venta, stock_actual, imagen_url FROM variantes_producto WHERE producto_id = " . intval($p['id']) . " AND activo = 1 ORDER BY id ASC");
         if ($resV) {
             while ($v = $resV->fetch_assoc()) {
                 $stVar   = intval($v['stock_actual']);
-                $imgVar  = !empty($v['imagen_url']) ? '/Tienda_perfumenes/' . ltrim($v['imagen_url'], '/') : $imgBase;
+                $costoVar = round(floatval($v['precio_compra'] ?: $costoBase), 2);
+                $imgVar  = !empty($v['imagen_url']) ? BASE_PATH . '/' . ltrim($v['imagen_url'], '/') : $imgBase;
                 $etqVar  = $v['nombre_variante']
                     . (!empty($v['medida']) ? ' (' . $v['medida'] . ')' : '')
                     . (!empty($v['color']) ? ' - ' . $v['color'] : '');
@@ -90,6 +152,7 @@ if ($resProdAll) {
                     'categoria'   => $p['categoria'],
                     'label'       => ($esCatReg ? '🎁 ' : '   ↳ ') . $p['nombre'] . ' — Variante: ' . $v['nombre_variante'] . ' (Stock: ' . $stVar . ')',
                     'stock'       => $stVar,
+                    'costo'       => $costoVar,
                     'es_muestra'  => $esCatReg,
                     'es_variante' => true,
                     'imagen'      => $imgVar
@@ -121,6 +184,10 @@ if ($resCli) {
 $whereHist = ["1=1"];
 if (in_array($filtroOrigen, ['PROMOCION', 'CORTESIA_VENTA', 'SIN_VENTA'])) {
     $whereHist[] = "r.origen = '" . $conn->real_escape_string($filtroOrigen) . "'";
+} elseif ($filtroOrigen === 'DEUDORES') {
+    $whereHist[] = "r.status = 'ACTIVO' AND r.deudor_usuario_id IS NOT NULL AND COALESCE(r.costo_repuesto, 0) = 0";
+} elseif ($filtroOrigen === 'REPUESTO') {
+    $whereHist[] = "r.status = 'ACTIVO' AND COALESCE(r.costo_repuesto, 0) = 1";
 }
 $resHistorial = $conn->query("
     SELECT r.*,
@@ -131,6 +198,7 @@ $resHistorial = $conn->query("
            pr.nombre AS promo_nombre,
            COALESCE(c.nombre, r.destinatario, 'General') AS destinatario_real,
            COALESCE(u.nombre, 'Usuario') AS usuario_nombre,
+           ud.nombre AS deudor_nombre,
            (
                SELECT GROUP_CONCAT(
                    CONCAT(dv.cantidad, 'x ', COALESCE(vp_dv.nombre_variante, p_dv.nombre))
@@ -149,6 +217,7 @@ $resHistorial = $conn->query("
     LEFT JOIN promociones_regalias pr ON r.promocion_regalia_id = pr.id
     LEFT JOIN clientes c ON r.cliente_id = c.id
     LEFT JOIN usuarios u ON r.usuario_id = u.id
+    LEFT JOIN usuarios ud ON r.deudor_usuario_id = ud.id
     WHERE " . implode(" AND ", $whereHist) . "
     ORDER BY r.id DESC
     LIMIT 150
@@ -277,6 +346,8 @@ $resPromosReg = $conn->query("
                             <option value="PROMOCION" <?= $filtroOrigen === 'PROMOCION' ? 'selected' : '' ?>>Por Promoción</option>
                             <option value="CORTESIA_VENTA" <?= $filtroOrigen === 'CORTESIA_VENTA' ? 'selected' : '' ?>>Cortesía en Venta</option>
                             <option value="SIN_VENTA" <?= $filtroOrigen === 'SIN_VENTA' ? 'selected' : '' ?>>Regalía Sin Venta</option>
+                            <option value="DEUDORES" <?= $filtroOrigen === 'DEUDORES' ? 'selected' : '' ?>>Deudores Pendientes</option>
+                            <option value="REPUESTO" <?= $filtroOrigen === 'REPUESTO' ? 'selected' : '' ?>>Costo Repuesto</option>
                         </select>
                     </form>
                 </div>
@@ -285,6 +356,36 @@ $resPromosReg = $conn->query("
                     <span>Exportar Excel</span>
                 </button>
             </div>
+
+            <?php if (!empty($resumenDeudores)): ?>
+                <div class="rounded-2xl border border-amber-300/80 bg-gradient-to-r from-amber-50/90 via-rose-50/70 to-amber-50/80 p-4 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 border border-amber-200 flex items-center justify-center shrink-0">
+                                <i class="ph-duotone ph-user-circle-minus text-lg"></i>
+                            </span>
+                            <div>
+                                <h4 class="text-xs font-extrabold text-amber-950 leading-tight">Administradores Deudores (Pendientes de Reponer Costo)</h4>
+                                <p class="text-[11px] text-amber-800/90">Total pendiente por recuperar: <strong class="text-rose-700">C$ <?= number_format($totalDeudaPendiente, 2) ?></strong> · Haz clic en un nombre para filtrar sus entregas</p>
+                            </div>
+                        </div>
+                        <a href="regalias.php?tab=historial&origen=DEUDORES" class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 hover:text-rose-700 underline underline-offset-2 self-start sm:self-center">
+                            Ver solo deudores
+                        </a>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <?php foreach ($resumenDeudores as $deud): ?>
+                            <button type="button" onclick="filtrarPorDeudorRegalia('<?= htmlspecialchars(addslashes($deud['nombre'])) ?>')"
+                                class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-amber-300 hover:border-rose-400 hover:bg-rose-50/40 text-xs transition-all shadow-2xs cursor-pointer">
+                                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                                <span class="font-bold text-noir"><?= htmlspecialchars($deud['nombre']) ?></span>
+                                <span class="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-800 font-extrabold text-[11px]">C$ <?= number_format($deud['total_deuda'], 2) ?></span>
+                                <span class="text-[10px] text-zinc-500 font-semibold">(<?= intval($deud['total_uds']) ?> <?= intval($deud['total_uds']) === 1 ? 'perfume' : 'perfumes' ?>)</span>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
 
             <div class="frosted-card rounded-2xl overflow-hidden shadow-sm">
                 <div class="overflow-x-auto">
@@ -303,13 +404,17 @@ $resPromosReg = $conn->query("
                         <tbody id="cuerpo-historial-regalias" class="divide-y divide-rose-100 text-noir">
                             <?php if ($resHistorial && $resHistorial->num_rows > 0): ?>
                                 <?php while ($r = $resHistorial->fetch_assoc()):
-                                    $rId     = intval($r['id']);
-                                    $anulada = ($r['status'] === 'ANULADO');
+                                    $rId           = intval($r['id']);
+                                    $anulada       = ($r['status'] === 'ANULADO');
+                                    $costoRepuesto = intval($r['costo_repuesto'] ?? 0) === 1;
+                                    $deudorId      = !empty($r['deudor_usuario_id']) ? intval($r['deudor_usuario_id']) : 0;
+                                    $deudorNombre  = trim((string)($r['deudor_nombre'] ?? ''));
+                                    $fechaRepFmt   = !empty($r['fecha_reposicion']) ? date('d/m/Y h:i A', strtotime($r['fecha_reposicion'])) : '';
                                     $nomArt  = !empty($r['nombre_variante']) ? ($r['prod_nombre'] . ' (' . $r['nombre_variante'] . ')') : $r['prod_nombre'];
                                     $skuArt  = $r['sku_variante'] ?: ($r['prod_sku'] ?: 'S/N');
                                     $imgArt  = !empty($r['var_img'])
-                                        ? '/Tienda_perfumenes/' . ltrim($r['var_img'], '/')
-                                        : (!empty($r['prod_img']) ? '/Tienda_perfumenes/' . ltrim($r['prod_img'], '/') : '');
+                                        ? BASE_PATH . '/' . ltrim($r['var_img'], '/')
+                                        : (!empty($r['prod_img']) ? BASE_PATH . '/' . ltrim($r['prod_img'], '/') : '');
 
                                     $historialRegaliasMap[$rId] = [
                                         'id'                  => $rId,
@@ -317,6 +422,10 @@ $resPromosReg = $conn->query("
                                         'origen'              => $r['origen'],
                                         'status'              => $r['status'],
                                         'anulada'             => $anulada,
+                                        'costo_repuesto'      => $costoRepuesto,
+                                        'deudor_usuario_id'   => $deudorId,
+                                        'deudor_nombre'       => $deudorNombre,
+                                        'fecha_reposicion'    => $fechaRepFmt,
                                         'prod_nombre'         => $r['prod_nombre'],
                                         'nombre_variante'     => $r['nombre_variante'] ?? '',
                                         'nombre_completo'     => $nomArt,
@@ -353,16 +462,29 @@ $resPromosReg = $conn->query("
                                             <span class="block text-[10px] text-zinc-400">SKU: <?= htmlspecialchars($skuArt) ?></span>
                                         </td>
                                         <td class="py-3.5 px-4">
-                                            <?= $badgeOrigen ?>
-                                            <?php if ($anulada): ?>
-                                                <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Anulada</span>
-                                            <?php endif; ?>
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                <?= $badgeOrigen ?>
+                                                <?php if ($anulada): ?>
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700">Anulada</span>
+                                                <?php elseif ($costoRepuesto): ?>
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200" title="<?= $fechaRepFmt ? 'Repuesto el ' . htmlspecialchars($fechaRepFmt) : 'Costo repuesto a la tienda' ?>">
+                                                        <i class="ph-bold ph-check-circle"></i> Costo Repuesto
+                                                    </span>
+                                                <?php elseif ($deudorId > 0): ?>
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">
+                                                        <i class="ph-bold ph-warning-circle"></i> Deudor: <?= htmlspecialchars($deudorNombre ?: 'Admin') ?>
+                                                    </span>
+                                                <?php endif; ?>
+                                            </div>
                                             <div class="text-[10px] text-zinc-500 mt-1">
                                                 <?php if (!empty($r['numero_factura'])): ?>
                                                     Fac: <b class="text-rose-700">#<?= htmlspecialchars($r['numero_factura']) ?></b>
                                                 <?php endif; ?>
                                                 <?php if (!empty($r['promo_nombre'])): ?>
                                                     · <?= htmlspecialchars($r['promo_nombre']) ?>
+                                                <?php endif; ?>
+                                                <?php if (!$anulada && $costoRepuesto && $deudorNombre !== ''): ?>
+                                                    <span class="text-emerald-700 font-semibold">Repuesto por: <?= htmlspecialchars($deudorNombre) ?></span>
                                                 <?php endif; ?>
                                             </div>
                                         </td>
@@ -374,7 +496,12 @@ $resPromosReg = $conn->query("
                                             <?= intval($r['cantidad']) ?>
                                         </td>
                                         <td class="py-3.5 px-4 text-right font-bold whitespace-nowrap">
-                                            C$ <?= number_format(floatval($r['costo_total']), 2) ?>
+                                            <?php if (!$anulada && $costoRepuesto): ?>
+                                                <span class="text-emerald-700 line-through opacity-75">C$ <?= number_format(floatval($r['costo_total']), 2) ?></span>
+                                                <span class="block text-[9px] font-extrabold text-emerald-700 uppercase">No resta ganancia</span>
+                                            <?php else: ?>
+                                                C$ <?= number_format(floatval($r['costo_total']), 2) ?>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="py-3.5 px-4 text-center whitespace-nowrap">
                                             <div class="flex items-center justify-center gap-1.5">
@@ -383,6 +510,13 @@ $resPromosReg = $conn->query("
                                                     title="Ver qué y cómo se regaló">
                                                     <i class="ph-bold ph-eye text-sm"></i>
                                                 </button>
+                                                <?php if ($es_admin && !$anulada && !$costoRepuesto && ($deudorId > 0 || $r['origen'] === 'SIN_VENTA')): ?>
+                                                    <button type="button" onclick="marcarRegaliaRepuesta(<?= $rId ?>)"
+                                                        class="w-8 h-8 rounded-xl bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
+                                                        title="<?= $deudorId > 0 ? 'Saldar deuda de ' . htmlspecialchars($deudorNombre) . ' (Marcar Costo Repuesto)' : 'Marcar como Costo Repuesto' ?>">
+                                                        <i class="ph-bold ph-hand-coins text-sm"></i>
+                                                    </button>
+                                                <?php endif; ?>
                                                 <?php if ($es_admin && !$anulada && $r['origen'] === 'SIN_VENTA'): ?>
                                                     <button type="button" onclick="confirmarAnularRegalia(<?= $rId ?>, '<?= htmlspecialchars(addslashes($nomArt)) ?>')"
                                                         class="w-8 h-8 rounded-xl bg-white border border-rose-200 text-red-600 hover:bg-red-50 hover:border-red-300 flex items-center justify-center transition-all shadow-2xs cursor-pointer"
@@ -436,10 +570,10 @@ $resPromosReg = $conn->query("
                                         ? intval($pr['regalo_var_stock'])
                                         : intval($pr['regalo_prod_stock']);
                                     $imgRegalo = !empty($pr['regalo_var_img'])
-                                        ? '/Tienda_perfumenes/' . ltrim($pr['regalo_var_img'], '/')
-                                        : (!empty($pr['regalo_prod_img']) ? '/Tienda_perfumenes/' . ltrim($pr['regalo_prod_img'], '/') : '');
+                                        ? BASE_PATH . '/' . ltrim($pr['regalo_var_img'], '/')
+                                        : (!empty($pr['regalo_prod_img']) ? BASE_PATH . '/' . ltrim($pr['regalo_prod_img'], '/') : '');
                                     $imgPromoAdmin = !empty($pr['imagen_url'])
-                                        ? '/Tienda_perfumenes/' . ltrim($pr['imagen_url'], '/')
+                                        ? BASE_PATH . '/' . ltrim($pr['imagen_url'], '/')
                                         : $imgRegalo;
 
                                     if ($pr['tipo_condicion'] === 'CANTIDAD') {
@@ -664,19 +798,105 @@ $resPromosReg = $conn->query("
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block font-bold text-rose-900 mb-1">Cliente Registrado <span class="text-zinc-400 font-normal">(Opcional)</span></label>
-                    <select name="cliente_id" id="reg_cliente_id" class="w-full px-3 py-2.5 bg-white border border-rose-200 rounded-xl text-noir cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-400">
-                        <option value="">— Sin cliente específico —</option>
+            <div class="p-3.5 rounded-2xl bg-rose-50/40 border border-rose-200/80 space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <label class="font-bold text-rose-900">¿A quién se entrega la regalía? <span class="text-zinc-400 font-normal">(Opcional)</span></label>
+                    <div class="inline-flex p-0.5 rounded-xl bg-white border border-rose-200 self-start sm:self-auto">
+                        <button type="button" id="btn-dest-externo" onclick="cambiarTipoDestinatarioRegalia('externo')"
+                            class="px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer bg-rose-600 text-white shadow-2xs">
+                            Cualquier persona
+                        </button>
+                        <button type="button" id="btn-dest-cliente" onclick="cambiarTipoDestinatarioRegalia('cliente')"
+                            class="px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-rose-800 hover:bg-rose-50">
+                            Cliente registrado
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Opción 1 (por defecto): Persona externa / no registrada -->
+                <div id="wrap-reg-destinatario">
+                    <input type="text" name="destinatario" id="reg_destinatario"
+                        placeholder="Escribe cualquier nombre (Ej: Familiar, Amigo, Influencer, Juan Pérez...) o déjalo vacío"
+                        class="w-full px-3.5 py-2.5 bg-white border border-rose-200 rounded-xl text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                </div>
+
+                <!-- Opción 2: Cliente registrado en el sistema -->
+                <div id="wrap-reg-cliente" class="hidden">
+                    <select name="cliente_id" id="reg_cliente_id" class="w-full px-3.5 py-2.5 bg-white border border-rose-200 rounded-xl text-noir cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <option value="">— Selecciona un cliente del sistema —</option>
                         <?php foreach ($clientesLista as $cl): ?>
                             <option value="<?= $cl['id'] ?>"><?= htmlspecialchars($cl['nombre']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div>
-                    <label class="block font-bold text-rose-900 mb-1">Destinatario / Nombre <span class="text-zinc-400 font-normal">(Si no está registrado)</span></label>
-                    <input type="text" name="destinatario" id="reg_destinatario" placeholder="Ej: Influencer TikTok, Amigo..." class="w-full px-3 py-2.5 bg-rose-50/40 border border-rose-200 rounded-xl text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+            </div>
+
+            <!-- BLOQUE REPOSICIÓN DE COSTO / DEUDOR ADMIN -->
+            <div class="p-3.5 rounded-2xl border border-emerald-200/90 bg-emerald-50/40 space-y-3">
+                <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" id="reg_tiene_reposicion" name="tiene_reposicion" value="1"
+                        onchange="toggleBloqueReposicionRegalia()"
+                        class="mt-0.5 w-4 h-4 rounded accent-emerald-600 cursor-pointer shrink-0">
+                    <span class="min-w-0">
+                        <span class="block font-extrabold text-emerald-950 text-xs leading-snug">
+                            El costo de este perfume será / fue repuesto a la tienda (asignar administrador deudor)
+                        </span>
+                        <span class="block text-[11px] text-zinc-600 mt-0.5">
+                            Si no la marcas, la tienda asume el costo y se resta en <b>Inicio → Ganancias Reales</b>.
+                        </span>
+                    </span>
+                </label>
+
+                <div id="bloque-reposicion-regalia" class="hidden pt-2.5 border-t border-emerald-200/80 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-2">
+                        <span class="text-[11px] font-bold text-zinc-600">Costo estimado a reponer:</span>
+                        <span id="reg-costo-reponer-preview" class="text-xs font-black text-emerald-700">Selecciona un perfume</span>
+                    </div>
+
+                    <div>
+                        <label for="reg_deudor_usuario_id" class="block font-bold text-rose-900 mb-1">
+                            ¿A qué administrador se le cobrará / quién repone el costo? <span class="text-rose-600">*</span>
+                        </label>
+                        <select name="deudor_usuario_id" id="reg_deudor_usuario_id" class="w-full px-3 py-2.5 bg-white border border-emerald-300 rounded-xl font-semibold text-noir cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                            <option value="">— Selecciona un administrador —</option>
+                            <?php foreach ($adminsDeudores as $adm): ?>
+                                <option value="<?= $adm['id'] ?>"><?= htmlspecialchars($adm['nombre']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-amber-300 cursor-pointer has-[:checked]:bg-amber-50 has-[:checked]:ring-2 has-[:checked]:ring-amber-300">
+                            <input type="radio" name="estado_reposicion" value="PENDIENTE" checked onchange="toggleCajaReposicionRegalia()" class="accent-amber-600">
+                            <div>
+                                <span class="block font-bold text-amber-950 text-[11px]">Queda como Deudor</span>
+                                <span class="block text-[10px] text-zinc-500">Lo pagará después</span>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-emerald-300 cursor-pointer has-[:checked]:bg-emerald-50 has-[:checked]:ring-2 has-[:checked]:ring-emerald-300">
+                            <input type="radio" name="estado_reposicion" value="REPUESTO" onchange="toggleCajaReposicionRegalia()" class="accent-emerald-600">
+                            <div>
+                                <span class="block font-bold text-emerald-950 text-[11px]">Ya fue repuesto hoy</span>
+                                <span class="block text-[10px] text-zinc-500">No cuenta como pérdida</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div id="bloque-caja-reposicion-regalia" class="hidden p-2.5 rounded-xl bg-white border border-emerald-200">
+                        <?php if ($hayCajaAbiertaAdmin): ?>
+                            <label class="flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" id="reg_registrar_en_caja" name="registrar_en_caja" value="1" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer">
+                                <span class="text-[11px] font-semibold text-noir">
+                                    Registrar este monto como <b class="text-emerald-700">Ingreso en la Caja abierta actual</b>
+                                </span>
+                            </label>
+                        <?php else: ?>
+                            <p class="text-[11px] text-zinc-500 flex items-center gap-1.5">
+                                <i class="ph-bold ph-info text-amber-600"></i>
+                                No hay una caja abierta ahorita (se marcará como Costo Repuesto sin mover caja).
+                            </p>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
 
@@ -1092,6 +1312,10 @@ $resPromosReg = $conn->query("
                     <span class="text-zinc-500 font-medium shrink-0">Motivo:</span>
                     <span id="ver-hist-motivo" class="font-bold text-noir text-right">—</span>
                 </div>
+                <div id="ver-hist-reposicion-row" class="hidden flex justify-between items-center py-1 border-b border-rose-100/70 gap-3">
+                    <span class="text-zinc-500 font-medium shrink-0">Reposición / Deudor:</span>
+                    <span id="ver-hist-reposicion" class="font-bold text-right">—</span>
+                </div>
                 <div id="ver-hist-notas-row" class="hidden flex justify-between items-start py-1 border-b border-rose-100/70 gap-3">
                     <span class="text-zinc-500 font-medium shrink-0">Notas:</span>
                     <span id="ver-hist-notas" class="font-medium text-zinc-700 text-right">—</span>
@@ -1121,8 +1345,10 @@ $resPromosReg = $conn->query("
     window.articulosRegaliaAdmin = <?= json_encode($articulosRegalia, JSON_UNESCAPED_UNICODE) ?>;
     window.historialRegaliasMap  = <?= json_encode($historialRegaliasMap, JSON_UNESCAPED_UNICODE) ?>;
     window.promosRegaliasMap     = <?= json_encode($promosRegaliasMap, JSON_UNESCAPED_UNICODE) ?>;
+    window.adminsDeudoresReg     = <?= json_encode($adminsDeudores, JSON_UNESCAPED_UNICODE) ?>;
+    window.HAY_CAJA_ABIERTA_REG  = <?= $hayCajaAbiertaAdmin ? 'true' : 'false' ?>;
     window.ES_ADMIN_REG          = <?= $es_admin ? 'true' : 'false' ?>;
     window.TASA_CAMBIO_REG       = <?= json_encode($tasaCambio) ?>;
 </script>
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/regalias.js?v=<?= time() ?>"></script>
+<script src="<?= BASE_PATH ?>/assets/js/regalias.js?v=<?= time() ?>"></script>

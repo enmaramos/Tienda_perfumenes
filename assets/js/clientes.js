@@ -25,7 +25,7 @@ function abrirModalNuevoCliente() {
 
 async function abrirModalEditarCliente(id) {
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_clientes.php?accion=obtener&id=${id}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_clientes.php?accion=obtener&id=${id}`);
         const data = await res.json();
 
         if (data.status !== "success" || !data.cliente) {
@@ -127,7 +127,7 @@ document.getElementById("form-cliente")?.addEventListener("submit", async functi
             formData.set("permite_credito", "0");
         }
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_clientes.php", {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_clientes.php`, {
             method: "POST",
             body: formData
         });
@@ -176,7 +176,7 @@ function cambiarEstadoCliente(id, nuevoEstado, nombre) {
         fd.append("activo", nuevoEstado);
 
         try {
-            const res = await fetch("/Tienda_perfumenes/controllers/crud_clientes.php", { method: "POST", body: fd });
+            const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_clientes.php`, { method: "POST", body: fd });
             const data = await res.json();
             if (data.status === "success") {
                 await Swal.fire({ icon: "success", title: "Actualizado", text: data.message, confirmButtonColor: "#e11d48" });
@@ -205,7 +205,7 @@ async function verEstadoCuentaCliente(id) {
     if (btnCred) btnCred.classList.add("hidden");
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_clientes.php?accion=estado_cuenta&id=${id}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_clientes.php?accion=estado_cuenta&id=${id}`);
         const data = await res.json();
 
         if (data.status !== "success") {
@@ -326,7 +326,7 @@ function exportarClientesExcel() {
         cancelButtonColor: "#181114"
     }).then((res) => {
         if (res.isConfirmed) {
-            window.location.href = `/Tienda_perfumenes/controllers/crud_clientes.php?accion=exportar_clientes&filtro=${encodeURIComponent(res.value || 'todos')}`;
+            window.location.href = `${window.APP_BASE || ''}/controllers/crud_clientes.php?accion=exportar_clientes&filtro=${encodeURIComponent(res.value || 'todos')}`;
         }
     });
 }

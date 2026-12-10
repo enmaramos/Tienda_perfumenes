@@ -634,4 +634,4 @@ if (!empty($params)) {
 </script>
 
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/clientes.js?v=<?= time() ?>"></script>
+<script src="<?= BASE_PATH ?>/assets/js/clientes.js?v=<?= time() ?>"></script>

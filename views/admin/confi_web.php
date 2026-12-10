@@ -115,7 +115,7 @@ $productosList = ($resTodosProd) ? $resTodosProd->fetch_all(MYSQLI_ASSOC) : [];
             </div>
 
             <!-- Botón Visitar Tienda Pública -->
-            <a href="/Tienda_perfumenes/" target="_blank" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold shadow-xs transition active:scale-95">
+            <a href="<?= BASE_PATH ?>/" target="_blank" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold shadow-xs transition active:scale-95">
                 <i class="ph-bold ph-arrow-square-out text-base"></i>
                 <span>Abrir Tienda en Línea</span>
             </a>
@@ -187,7 +187,7 @@ $productosList = ($resTodosProd) ? $resTodosProd->fetch_all(MYSQLI_ASSOC) : [];
                             
                             <div class="p-5 rounded-2xl bg-rose-50/50 border border-rose-200/80 flex flex-col sm:flex-row items-center gap-5">
                                 <div class="w-24 h-24 rounded-2xl bg-noir/90 border border-rose-200 flex items-center justify-center p-2 shrink-0 overflow-hidden shadow-inner relative group">
-                                    <img id="preview-logo-img" src="/Tienda_perfumenes/<?= ltrim($logo_url, '/') ?>" alt="Logo actual" class="max-w-full max-h-full object-contain">
+                                    <img id="preview-logo-img" src="<?= BASE_PATH ?>/<?= ltrim($logo_url, '/') ?>" alt="Logo actual" class="max-w-full max-h-full object-contain">
                                 </div>
 
                                 <div class="space-y-2 text-center sm:text-left flex-1 min-w-0">
@@ -551,7 +551,7 @@ $productosList = ($resTodosProd) ? $resTodosProd->fetch_all(MYSQLI_ASSOC) : [];
                             <?php if (!empty($productosList)): ?>
                                 <?php foreach ($productosList as $p): ?>
                                     <?php 
-                                    $pImg = !empty($p['imagen_url']) ? '/Tienda_perfumenes/' . ltrim($p['imagen_url'], '/') : 'https://via.placeholder.com/150';
+                                    $pImg = !empty($p['imagen_url']) ? BASE_PATH . '/' . ltrim($p['imagen_url'], '/') : 'https://via.placeholder.com/150';
                                     $estaProdOculto = in_array((int)$p['id'], $productos_ocultos);
                                     ?>
                                     <tr class="hover:bg-rose-50/30 transition-colors fila-prod-ocultar" data-nombre="<?= strtolower(htmlspecialchars($p['nombre'] . ' ' . $p['sku'])) ?>">

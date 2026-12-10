@@ -1,6 +1,6 @@
 /**
  * PWA Manager – SIGOP Perfumería Garagon
- * Instalación nativa directa sin popups molestos.
+ * Instalación nativa directa en Android/PC y guía discreta inline para iPhone/iPad (iOS).
  */
 (function () {
     const base = typeof window.PWA_BASE_PATH === 'string'
@@ -18,18 +18,28 @@
         );
     }
 
-    function mostrarNotaInline(texto, esExito = false) {
+    function esDispositivoIOS() {
+        const ua = navigator.userAgent || '';
+        return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function esSafariIOS() {
+        const ua = navigator.userAgent || '';
+        return esDispositivoIOS() && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|FBAN|FBAV|Instagram|WhatsApp/i.test(ua);
+    }
+
+    function mostrarNotaInline(htmlTexto, esExito = false) {
         const nota = document.getElementById('pwa-inline-msg');
         if (!nota) return;
-        if (!texto) {
-            nota.textContent = '';
+        if (!htmlTexto) {
+            nota.innerHTML = '';
             nota.classList.add('hidden');
             return;
         }
-        nota.textContent = texto;
+        nota.innerHTML = htmlTexto;
         nota.className = esExito
-            ? 'text-[11px] font-semibold text-emerald-700 text-center mt-1.5'
-            : 'text-[11px] font-medium text-rose-700/80 text-center mt-1.5';
+            ? 'text-[11px] font-semibold text-emerald-700 text-center mt-2 leading-relaxed'
+            : 'text-[11px] font-medium text-rose-800 bg-rose-50/90 border border-rose-200 rounded-xl px-3 py-2 text-center mt-2 leading-relaxed';
         nota.classList.remove('hidden');
     }
 
@@ -94,11 +104,25 @@
         mostrarNotaInline('¡App descargada e instalada correctamente!', true);
     });
 
-    // Acción directa al pulsar "Descargar App" (sin alertas/modales invasivos)
+    // Acción al pulsar "Descargar App"
     window.instalarAppPWA = async function () {
         if (estaInstaladaPWA()) {
             actualizarBotonesPWA(true);
             mostrarNotaInline('La app ya está instalada en este dispositivo.', true);
+            return;
+        }
+
+        // En iPhone / iPad (iOS), Apple exige agregar desde el botón Compartir de Safari
+        if (esDispositivoIOS()) {
+            if (esSafariIOS()) {
+                mostrarNotaInline(
+                    'En <b>iPhone / iPad</b>: toca el botón <b>Compartir</b> (<i class="ph-bold ph-export inline align-middle"></i>) en la barra inferior de Safari y elige <b>«Agregar a inicio»</b>.'
+                );
+            } else {
+                mostrarNotaInline(
+                    'En <b>iPhone / iPad</b>: abre este enlace en <b>Safari</b>, toca <b>Compartir</b> (<i class="ph-bold ph-export inline align-middle"></i>) abajo y elige <b>«Agregar a inicio»</b>.'
+                );
+            }
             return;
         }
 
@@ -124,7 +148,6 @@
             return;
         }
 
-        // Sin alerta modal: solo una línea discreta debajo del botón
         mostrarNotaInline('Ábrelo en Google Chrome o Edge (ventana normal) para instalar con un toque.');
     };
 

@@ -1,9 +1,9 @@
 <?php
 /**
- * Controlador de Ganancias Reales (Diario / Mensual / Anual) para Inicio
- * - Calcula Ingresos por Ventas, Costo Real de Mercadería, Ganancia Neta y % Margen
+ * Controlador de Ganancias Reales, Regalías y Pérdidas/Mermas (Diario / Mensual / Anual)
+ * - Fórmula contable clara:
+ *   Ganancia Real Neta = Ventas Facturadas - Costo de lo Vendido - Regalías y Muestras - Mermas y Daños
  * - Soporta consulta JSON (AJAX) y exportación a Excel (CSV UTF-8)
- * - También provee helper reutilizable desde views/admin/dashboard.php
  */
 
 date_default_timezone_set('America/Managua');
@@ -24,6 +24,117 @@ if (!function_exists('obtenerExprCostoDetalleVenta')) {
             : "COALESCE(NULLIF(vp.precio_compra, 0), NULLIF(p.precio_compra, 0), 0)";
 
         return $cacheExpr;
+    }
+}
+
+if (!function_exists('extraerCostoUnitarioNotaMerma')) {
+    /**
+     * Extrae el costo unitario congelado guardado en notas de movimientos_productos (si existe),
+     * o usa el precio_compra actual del producto como respaldo.
+     */
+    function extraerCostoUnitarioNotaMerma($notas, $precioCompraFallback = 0.0) {
+        if (!empty($notas) && preg_match('/Costo\s+unit:\s*C\$\s*([0-9]+(?:\.[0-9]+)?)/i', (string)$notas, $m)) {
+            return round(floatval($m[1]), 2);
+        }
+        return round(floatval($precioCompraFallback), 2);
+    }
+}
+
+if (!function_exists('obtenerResumenMermasRango')) {
+    /**
+     * Calcula total de unidades, costo total y desglose por clave de tiempo (día o mes)
+     * para mermas (DAÑO, CONSUMO_PROPIO, VENCIMIENTO) en un rango de fechas.
+     */
+    function obtenerResumenMermasRango($conn, $fechaIni, $fechaFin, $agruparPor = 'none') {
+        $totalCosto = 0.0;
+        $totalUds   = 0;
+        $porGrupo   = [];
+        $porTipo    = ['DAÑO' => 0, 'CONSUMO_PROPIO' => 0, 'VENCIMIENTO' => 0];
+        $detalle    = [];
+
+        $st = @$conn->prepare("
+            SELECT mp.id, mp.tipo_movimiento, ABS(mp.cantidad_cambio) AS uds, mp.notas, mp.fecha,
+                   COALESCE(p.nombre, 'Perfume') AS producto_nombre,
+                   COALESCE(p.sku, 'S/N') AS producto_sku,
+                   COALESCE(NULLIF(p.precio_compra, 0), 0) AS precio_compra_prod,
+                   COALESCE(u.nombre, 'Sistema') AS usuario_nombre
+            FROM movimientos_productos mp
+            LEFT JOIN productos p ON mp.producto_id = p.id
+            LEFT JOIN usuarios u ON mp.usuario_id = u.id
+            WHERE (mp.tipo_movimiento IN ('DAÑO', 'CONSUMO_PROPIO', 'VENCIMIENTO') OR mp.tipo_movimiento LIKE 'DA%O' OR mp.notas LIKE 'Merma (%')
+              AND DATE(mp.fecha) BETWEEN ? AND ?
+            ORDER BY mp.fecha DESC, mp.id DESC
+        ");
+        if (!$st) {
+            return ['costo' => 0.0, 'unidades' => 0, 'por_grupo' => [], 'por_tipo' => $porTipo, 'detalle' => []];
+        }
+        $st->bind_param("ss", $fechaIni, $fechaFin);
+        $st->execute();
+        $res = $st->get_result();
+
+        while ($row = $res->fetch_assoc()) {
+            $uds = intval($row['uds'] ?? 0);
+            if ($uds <= 0) continue;
+            $notas = (string)($row['notas'] ?? '');
+            $cUnit = extraerCostoUnitarioNotaMerma($notas, floatval($row['precio_compra_prod'] ?? 0));
+            $cTot  = round($cUnit * $uds, 2);
+
+            $totalUds   += $uds;
+            $totalCosto += $cTot;
+
+            $tpRaw = strtoupper(trim((string)($row['tipo_movimiento'] ?? '')));
+            if ($tpRaw === 'CONSUMO_PROPIO' || stripos($notas, 'Probador') !== false) {
+                $tpClave = 'CONSUMO_PROPIO';
+                $tpLabel = 'Probador / Uso';
+            } elseif ($tpRaw === 'VENCIMIENTO' || stripos($notas, 'Vencimiento') !== false) {
+                $tpClave = 'VENCIMIENTO';
+                $tpLabel = 'Vencimiento';
+            } else {
+                $tpClave = 'DAÑO';
+                $tpLabel = 'Daño / Quiebre';
+            }
+            if (isset($porTipo[$tpClave])) $porTipo[$tpClave] += $uds;
+
+            if ($agruparPor === 'dia') {
+                $k = substr((string)$row['fecha'], 0, 10);
+                $porGrupo[$k] = round(($porGrupo[$k] ?? 0.0) + $cTot, 2);
+            } elseif ($agruparPor === 'mes') {
+                $k = intval(date('n', strtotime((string)$row['fecha'])));
+                $porGrupo[$k] = round(($porGrupo[$k] ?? 0.0) + $cTot, 2);
+            } else {
+                $motivoLimpio = $notas;
+                if (preg_match('/^Merma\s*\([^)]*\):\s*([^|]+)/u', $notas, $mM)) {
+                    $motivoLimpio = trim($mM[1]);
+                }
+                $nombreItem = $row['producto_nombre'];
+                $partesNota = array_map('trim', explode('|', $notas));
+                if (count($partesNota) >= 2 && stripos($partesNota[1], 'Costo unit:') === false && stripos($partesNota[1], 'Pérdida:') === false) {
+                    $nombreItem = $partesNota[1];
+                }
+                $detalle[] = [
+                    'id'             => intval($row['id']),
+                    'nombre'         => $nombreItem,
+                    'sku'            => $row['producto_sku'],
+                    'tipo_clave'     => $tpClave,
+                    'tipo_label'     => $tpLabel,
+                    'unidades'       => $uds,
+                    'costo_unitario' => $cUnit,
+                    'costo_total'    => $cTot,
+                    'motivo'         => $motivoLimpio !== '' ? $motivoLimpio : 'Sin detalle',
+                    'usuario'        => $row['usuario_nombre'],
+                    'fecha'          => !empty($row['fecha']) ? date('d/m/Y h:i A', strtotime($row['fecha'])) : ''
+                ];
+            }
+        }
+        $st->close();
+
+        return [
+            'costo'     => round($totalCosto, 2),
+            'unidades'  => $totalUds,
+            'por_grupo' => $porGrupo,
+            'por_tipo'  => $porTipo,
+            'detalle'   => $detalle
+        ];
     }
 }
 
@@ -49,7 +160,6 @@ if (!function_exists('calcularReporteGanancias')) {
         $mesesCortos = [1 => 'Ene', 2 => 'Feb', 3 => 'Mar', 4 => 'Abr', 5 => 'May', 6 => 'Jun', 7 => 'Jul', 8 => 'Ago', 9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dic'];
         $mesesLargos = [1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'];
 
-        // Definir rango de fechas exacto según período
         if ($periodo === 'diario') {
             $fechaInicio = $fecha;
             $fechaFin    = $fecha;
@@ -91,16 +201,17 @@ if (!function_exists('calcularReporteGanancias')) {
         $descuentos = round(floatval($resV['descuentos'] ?? 0), 2);
         $tickets    = intval($resV['tickets'] ?? 0);
 
-        // 2) Costo real de mercadería vendida (incluye costo de regalías entregadas en factura) y conteo sin costo
+        // 2) Costo real de mercadería VENDIDA (excluye REGALIA porque se mide por separado abajo sin doble conteo)
         $stmtC = $conn->prepare("
-            SELECT COALESCE(SUM(dv.cantidad * ($exprCosto)), 0) AS costo_total,
-                   COALESCE(SUM(dv.cantidad), 0) AS unidades_totales,
+            SELECT COALESCE(SUM(dv.cantidad * ($exprCosto)), 0) AS costo_vendido,
+                   COALESCE(SUM(dv.cantidad), 0) AS unidades_vendidas,
                    COUNT(DISTINCT CASE WHEN ($exprCosto) <= 0 THEN CONCAT(dv.producto_id, '-', COALESCE(dv.variante_id, 0)) END) AS items_sin_costo
             FROM detalle_ventas dv
             INNER JOIN ventas v ON dv.venta_id = v.id
             INNER JOIN productos p ON dv.producto_id = p.id
             LEFT JOIN variantes_producto vp ON dv.variante_id = vp.id
             WHERE v.status = 'COMPLETADO'
+              AND dv.tipo_precio <> 'REGALIA'
               AND DATE(v.fecha) BETWEEN ? AND ?
         ");
         $stmtC->bind_param("ss", $fechaInicio, $fechaFin);
@@ -108,11 +219,55 @@ if (!function_exists('calcularReporteGanancias')) {
         $resC = $stmtC->get_result()->fetch_assoc();
         $stmtC->close();
 
-        $costoMercaderia = round(floatval($resC['costo_total'] ?? 0), 2);
-        $unidadesTotales = intval($resC['unidades_totales'] ?? 0);
+        $costoVendido    = round(floatval($resC['costo_vendido'] ?? 0), 2);
+        $unidadesTotales = intval($resC['unidades_vendidas'] ?? 0);
         $itemsSinCosto   = intval($resC['items_sin_costo'] ?? 0);
 
-        // 3) Compras recibidas en el período (referencia informativa de inversión)
+        // 3) Regalías y Muestras (PROMOCION + CORTESIA_VENTA + SIN_VENTA) al costo real
+        //    Excluye regalías marcadas como Costo Repuesto (costo_repuesto = 1) porque no representan pérdida para la tienda
+        $costoRegalias    = 0.0;
+        $regaliasUnidades = 0;
+        $regaliasEnVenta  = 0;
+        $regaliasSinVenta = 0;
+        $exprCostoReg = "COALESCE(NULLIF(r.costo_total, 0), r.cantidad * COALESCE(NULLIF(vp.precio_compra, 0), NULLIF(p.precio_compra, 0), 0))";
+
+        $filtroNoRepuestoReg = "";
+        $chkColRepGan = @$conn->query("SHOW COLUMNS FROM regalias LIKE 'costo_repuesto'");
+        if ($chkColRepGan && $chkColRepGan->num_rows > 0) {
+            $filtroNoRepuestoReg = " AND COALESCE(r.costo_repuesto, 0) = 0 ";
+        }
+
+        $stmtReg = @$conn->prepare("
+            SELECT COALESCE(SUM($exprCostoReg), 0) AS costo_reg,
+                   COALESCE(SUM(r.cantidad), 0) AS uds_reg,
+                   COALESCE(SUM(CASE WHEN r.origen IN ('PROMOCION', 'CORTESIA_VENTA') THEN r.cantidad ELSE 0 END), 0) AS uds_en_venta,
+                   COALESCE(SUM(CASE WHEN r.origen = 'SIN_VENTA' THEN r.cantidad ELSE 0 END), 0) AS uds_sin_venta
+            FROM regalias r
+            LEFT JOIN productos p ON r.producto_id = p.id
+            LEFT JOIN variantes_producto vp ON r.variante_id = vp.id
+            WHERE r.status = 'ACTIVO'
+              {$filtroNoRepuestoReg}
+              AND DATE(r.fecha) BETWEEN ? AND ?
+        ");
+        if ($stmtReg) {
+            $stmtReg->bind_param("ss", $fechaInicio, $fechaFin);
+            $stmtReg->execute();
+            $resReg = $stmtReg->get_result()->fetch_assoc();
+            $stmtReg->close();
+            $costoRegalias    = round(floatval($resReg['costo_reg'] ?? 0), 2);
+            $regaliasUnidades = intval($resReg['uds_reg'] ?? 0);
+            $regaliasEnVenta  = intval($resReg['uds_en_venta'] ?? 0);
+            $regaliasSinVenta = intval($resReg['uds_sin_venta'] ?? 0);
+        }
+
+        // 4) Mermas y Pérdidas de Inventario (DAÑO, CONSUMO_PROPIO, VENCIMIENTO) al costo real
+        $mermasPeriodo  = obtenerResumenMermasRango($conn, $fechaInicio, $fechaFin, 'none');
+        $costoMermas    = $mermasPeriodo['costo'];
+        $mermasUnidades = $mermasPeriodo['unidades'];
+        $mermasPorTipo  = $mermasPeriodo['por_tipo'];
+        $detalleMermas  = $mermasPeriodo['detalle'];
+
+        // 5) Compras recibidas en el período (referencia informativa)
         $stmtComp = $conn->prepare("
             SELECT COALESCE(SUM(total), 0) AS total_compras
             FROM compras
@@ -125,10 +280,11 @@ if (!function_exists('calcularReporteGanancias')) {
         $stmtComp->close();
         $inversionCompras = round(floatval($resComp['total_compras'] ?? 0), 2);
 
-        $gananciaNeta = round($ingresos - $costoMercaderia, 2);
+        $totalPerdidasYRegalias = round($costoRegalias + $costoMermas, 2);
+        $gananciaNeta = round($ingresos - $costoVendido - $costoRegalias - $costoMermas, 2);
         $margenPct    = ($ingresos > 0) ? round(($gananciaNeta / $ingresos) * 100, 1) : 0.0;
 
-        // 4) Serie para la gráfica comparativa (Ventas vs Ganancia)
+        // 6) Serie para la gráfica comparativa (Ventas vs Ganancia Real Neta)
         $serie = [];
         $maxBarra = 1.0;
 
@@ -139,6 +295,7 @@ if (!function_exists('calcularReporteGanancias')) {
 
             $mapaIng = [];
             $mapaCos = [];
+            $mapaReg = [];
 
             $st7v = $conn->prepare("SELECT DATE(fecha) AS d, COALESCE(SUM(total), 0) AS ing FROM ventas WHERE status = 'COMPLETADO' AND DATE(fecha) BETWEEN ? AND ? GROUP BY DATE(fecha)");
             $st7v->bind_param("ss", $fIni7, $fFin7);
@@ -153,7 +310,7 @@ if (!function_exists('calcularReporteGanancias')) {
                 INNER JOIN ventas v ON dv.venta_id = v.id
                 INNER JOIN productos p ON dv.producto_id = p.id
                 LEFT JOIN variantes_producto vp ON dv.variante_id = vp.id
-                WHERE v.status = 'COMPLETADO' AND DATE(v.fecha) BETWEEN ? AND ?
+                WHERE v.status = 'COMPLETADO' AND dv.tipo_precio <> 'REGALIA' AND DATE(v.fecha) BETWEEN ? AND ?
                 GROUP BY DATE(v.fecha)
             ");
             $st7c->bind_param("ss", $fIni7, $fFin7);
@@ -162,11 +319,31 @@ if (!function_exists('calcularReporteGanancias')) {
             while ($row = $r7c->fetch_assoc()) $mapaCos[$row['d']] = floatval($row['cos']);
             $st7c->close();
 
+            $st7r = @$conn->prepare("
+                SELECT DATE(r.fecha) AS d, COALESCE(SUM($exprCostoReg), 0) AS creg
+                FROM regalias r
+                LEFT JOIN productos p ON r.producto_id = p.id
+                LEFT JOIN variantes_producto vp ON r.variante_id = vp.id
+                WHERE r.status = 'ACTIVO' {$filtroNoRepuestoReg} AND DATE(r.fecha) BETWEEN ? AND ?
+                GROUP BY DATE(r.fecha)
+            ");
+            if ($st7r) {
+                $st7r->bind_param("ss", $fIni7, $fFin7);
+                $st7r->execute();
+                $r7r = $st7r->get_result();
+                while ($row = $r7r->fetch_assoc()) $mapaReg[$row['d']] = floatval($row['creg']);
+                $st7r->close();
+            }
+
+            $mer7 = obtenerResumenMermasRango($conn, $fIni7, $fFin7, 'dia')['por_grupo'];
+
             for ($i = 6; $i >= 0; $i--) {
                 $dCur = date('Y-m-d', strtotime($fecha . " -$i days"));
                 $ingD = round($mapaIng[$dCur] ?? 0, 2);
                 $cosD = round($mapaCos[$dCur] ?? 0, 2);
-                $ganD = round($ingD - $cosD, 2);
+                $regD = round($mapaReg[$dCur] ?? 0, 2);
+                $merD = round($mer7[$dCur] ?? 0, 2);
+                $ganD = round($ingD - $cosD - $regD - $merD, 2);
                 $lbl  = ($diasEsp[date('D', strtotime($dCur))] ?? '') . ' ' . date('d', strtotime($dCur));
                 if ($ingD > $maxBarra) $maxBarra = $ingD;
                 if ($ganD > $maxBarra) $maxBarra = $ganD;
@@ -175,18 +352,19 @@ if (!function_exists('calcularReporteGanancias')) {
                     'clave'      => $dCur,
                     'ventas'     => $ingD,
                     'costo'      => $cosD,
+                    'perdidas'   => round($regD + $merD, 2),
                     'ganancia'   => $ganD,
                     'destacado'  => ($dCur === $fecha)
                 ];
             }
         } else {
-            // Mensual o Anual -> 12 meses del año $anioInt
             $mesDestacado = ($periodo === 'mensual') ? intval(explode('-', $mes)[1]) : intval(date('n'));
             $fIniY = sprintf('%04d-01-01', $anioInt);
             $fFinY = sprintf('%04d-12-31', $anioInt);
 
             $mapaIngM = [];
             $mapaCosM = [];
+            $mapaRegM = [];
 
             $stYv = $conn->prepare("SELECT MONTH(fecha) AS m, COALESCE(SUM(total), 0) AS ing FROM ventas WHERE status = 'COMPLETADO' AND DATE(fecha) BETWEEN ? AND ? GROUP BY MONTH(fecha)");
             $stYv->bind_param("ss", $fIniY, $fFinY);
@@ -201,7 +379,7 @@ if (!function_exists('calcularReporteGanancias')) {
                 INNER JOIN ventas v ON dv.venta_id = v.id
                 INNER JOIN productos p ON dv.producto_id = p.id
                 LEFT JOIN variantes_producto vp ON dv.variante_id = vp.id
-                WHERE v.status = 'COMPLETADO' AND DATE(v.fecha) BETWEEN ? AND ?
+                WHERE v.status = 'COMPLETADO' AND dv.tipo_precio <> 'REGALIA' AND DATE(v.fecha) BETWEEN ? AND ?
                 GROUP BY MONTH(v.fecha)
             ");
             $stYc->bind_param("ss", $fIniY, $fFinY);
@@ -210,10 +388,30 @@ if (!function_exists('calcularReporteGanancias')) {
             while ($row = $rYc->fetch_assoc()) $mapaCosM[intval($row['m'])] = floatval($row['cos']);
             $stYc->close();
 
+            $stYr = @$conn->prepare("
+                SELECT MONTH(r.fecha) AS m, COALESCE(SUM($exprCostoReg), 0) AS creg
+                FROM regalias r
+                LEFT JOIN productos p ON r.producto_id = p.id
+                LEFT JOIN variantes_producto vp ON r.variante_id = vp.id
+                WHERE r.status = 'ACTIVO' {$filtroNoRepuestoReg} AND DATE(r.fecha) BETWEEN ? AND ?
+                GROUP BY MONTH(r.fecha)
+            ");
+            if ($stYr) {
+                $stYr->bind_param("ss", $fIniY, $fFinY);
+                $stYr->execute();
+                $rYr = $stYr->get_result();
+                while ($row = $rYr->fetch_assoc()) $mapaRegM[intval($row['m'])] = floatval($row['creg']);
+                $stYr->close();
+            }
+
+            $merY = obtenerResumenMermasRango($conn, $fIniY, $fFinY, 'mes')['por_grupo'];
+
             for ($m = 1; $m <= 12; $m++) {
                 $ingM = round($mapaIngM[$m] ?? 0, 2);
                 $cosM = round($mapaCosM[$m] ?? 0, 2);
-                $ganM = round($ingM - $cosM, 2);
+                $regM = round($mapaRegM[$m] ?? 0, 2);
+                $merM = round($merY[$m] ?? 0, 2);
+                $ganM = round($ingM - $cosM - $regM - $merM, 2);
                 if ($ingM > $maxBarra) $maxBarra = $ingM;
                 if ($ganM > $maxBarra) $maxBarra = $ganM;
                 $serie[] = [
@@ -221,13 +419,14 @@ if (!function_exists('calcularReporteGanancias')) {
                     'clave'     => sprintf('%04d-%02d', $anioInt, $m),
                     'ventas'    => $ingM,
                     'costo'     => $cosM,
+                    'perdidas'  => round($regM + $merM, 2),
                     'ganancia'  => $ganM,
                     'destacado' => ($periodo === 'mensual' ? ($m === $mesDestacado) : ($anioInt === intval(date('Y')) && $m === intval(date('n'))))
                 ];
             }
         }
 
-        // 5) Desglose de ganancia por perfume en el período seleccionado (Top 10)
+        // 7) Desglose de ganancia por perfume vendido en el período (solo artículos pagados)
         $stmtDet = $conn->prepare("
             SELECT
                 CASE
@@ -244,6 +443,7 @@ if (!function_exists('calcularReporteGanancias')) {
             INNER JOIN productos p ON dv.producto_id = p.id
             LEFT JOIN variantes_producto vp ON dv.variante_id = vp.id
             WHERE v.status = 'COMPLETADO'
+              AND dv.tipo_precio <> 'REGALIA'
               AND DATE(v.fecha) BETWEEN ? AND ?
             GROUP BY dv.producto_id, dv.variante_id
             ORDER BY (SUM(dv.precio_venta_final * dv.cantidad) - SUM(dv.cantidad * ($exprCosto))) DESC, SUM(dv.cantidad) DESC
@@ -272,7 +472,7 @@ if (!function_exists('calcularReporteGanancias')) {
         }
         $stmtDet->close();
 
-        // Años disponibles en ventas para el selector anual
+        // Años disponibles
         $aniosDisponibles = [intval(date('Y'))];
         $rAnios = @$conn->query("SELECT DISTINCT YEAR(fecha) AS y FROM ventas WHERE status = 'COMPLETADO' ORDER BY y DESC");
         if ($rAnios) {
@@ -286,27 +486,36 @@ if (!function_exists('calcularReporteGanancias')) {
         rsort($aniosDisponibles);
 
         return [
-            'periodo'           => $periodo,
-            'etiqueta_periodo'  => $etiquetaPeriodo,
-            'subtitulo_grafica' => $subtituloGrafica,
-            'fecha_inicio'      => $fechaInicio,
-            'fecha_fin'         => $fechaFin,
-            'fecha'             => $fecha,
-            'mes'               => $mes,
-            'anio'              => $anioInt,
-            'ingresos'          => $ingresos,
-            'descuentos'        => $descuentos,
-            'costo_mercaderia'  => $costoMercaderia,
-            'ganancia_neta'     => $gananciaNeta,
-            'margen_pct'        => $margenPct,
-            'tickets'           => $tickets,
-            'unidades_totales'  => $unidadesTotales,
-            'items_sin_costo'   => $itemsSinCosto,
-            'inversion_compras' => $inversionCompras,
-            'max_barra'         => $maxBarra,
-            'serie'             => $serie,
-            'detalle_productos' => $detalleProductos,
-            'anios_disponibles' => $aniosDisponibles
+            'periodo'                  => $periodo,
+            'etiqueta_periodo'         => $etiquetaPeriodo,
+            'subtitulo_grafica'        => $subtituloGrafica,
+            'fecha_inicio'             => $fechaInicio,
+            'fecha_fin'                => $fechaFin,
+            'fecha'                    => $fecha,
+            'mes'                      => $mes,
+            'anio'                     => $anioInt,
+            'ingresos'                 => $ingresos,
+            'descuentos'               => $descuentos,
+            'costo_mercaderia'         => $costoVendido,
+            'costo_regalias'           => $costoRegalias,
+            'regalias_unidades'        => $regaliasUnidades,
+            'regalias_en_venta'        => $regaliasEnVenta,
+            'regalias_sin_venta'       => $regaliasSinVenta,
+            'costo_mermas'             => $costoMermas,
+            'mermas_unidades'          => $mermasUnidades,
+            'mermas_por_tipo'          => $mermasPorTipo,
+            'detalle_mermas'           => $detalleMermas,
+            'total_perdidas_regalias'  => $totalPerdidasYRegalias,
+            'ganancia_neta'            => $gananciaNeta,
+            'margen_pct'               => $margenPct,
+            'tickets'                  => $tickets,
+            'unidades_totales'         => $unidadesTotales,
+            'items_sin_costo'          => $itemsSinCosto,
+            'inversion_compras'        => $inversionCompras,
+            'max_barra'                => $maxBarra,
+            'serie'                    => $serie,
+            'detalle_productos'        => $detalleProductos,
+            'anios_disponibles'        => $aniosDisponibles
         ];
     }
 }
@@ -350,24 +559,25 @@ if (
     if ($accion === 'exportar') {
         if (ob_get_length()) ob_clean();
         $sufijoArchivo = ($datos['periodo'] === 'diario') ? $datos['fecha'] : (($datos['periodo'] === 'mensual') ? $datos['mes'] : $datos['anio']);
-        $nombreArchivo = "ganancias_{$datos['periodo']}_{$sufijoArchivo}.csv";
+        $nombreArchivo = "ganancias_perdidas_{$datos['periodo']}_{$sufijoArchivo}.csv";
 
         header('Content-Type: text/csv; charset=UTF-8');
         header("Content-Disposition: attachment; filename=\"$nombreArchivo\"");
         echo "\xEF\xBB\xBF";
 
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['REPORTE DE GANANCIAS - PERFUMERIA GARAGON'], ';');
+        fputcsv($out, ['REPORTE DE GANANCIAS, REGALIAS Y PERDIDAS - PERFUMERIA GARAGON'], ';');
         fputcsv($out, ['Período', $datos['etiqueta_periodo'], 'Rango', $datos['fecha_inicio'] . ' a ' . $datos['fecha_fin']], ';');
         fputcsv($out, [], ';');
-        fputcsv($out, ['RESUMEN GENERAL', 'MONTO (C$)'], ';');
-        fputcsv($out, ['Ventas Facturadas (' . $datos['tickets'] . ' facturas)', number_format($datos['ingresos'], 2, '.', '')], ';');
-        fputcsv($out, ['Costo Real de Mercadería', number_format($datos['costo_mercaderia'], 2, '.', '')], ';');
-        fputcsv($out, ['Ganancia Neta', number_format($datos['ganancia_neta'], 2, '.', '')], ';');
-        fputcsv($out, ['Margen de Ganancia (%)', $datos['margen_pct'] . '%'], ';');
-        fputcsv($out, ['Inversión en Compras Recibidas', number_format($datos['inversion_compras'], 2, '.', '')], ';');
+        fputcsv($out, ['CONCEPTO', 'MONTO (C$)', 'DETALLE'], ';');
+        fputcsv($out, ['(+) Ventas Facturadas', number_format($datos['ingresos'], 2, '.', ''), $datos['tickets'] . ' facturas / ' . $datos['unidades_totales'] . ' uds'], ';');
+        fputcsv($out, ['(-) Costo Real de lo Vendido', number_format($datos['costo_mercaderia'], 2, '.', ''), 'Solo productos pagados'], ';');
+        fputcsv($out, ['(-) Regalías y Muestras (Costo)', number_format($datos['costo_regalias'], 2, '.', ''), $datos['regalias_unidades'] . ' uds (' . $datos['regalias_en_venta'] . ' en venta / ' . $datos['regalias_sin_venta'] . ' sin venta)'], ';');
+        fputcsv($out, ['(-) Mermas y Daños (Costo)', number_format($datos['costo_mermas'], 2, '.', ''), $datos['mermas_unidades'] . ' uds (daños, probadores, vencimientos)'], ';');
+        fputcsv($out, ['(=) Ganancia Real Neta', number_format($datos['ganancia_neta'], 2, '.', ''), 'Margen neto: ' . $datos['margen_pct'] . '%'], ';');
+        fputcsv($out, ['(Ref) Inversión en Compras Recibidas', number_format($datos['inversion_compras'], 2, '.', ''), 'Compras ingresadas al inventario'], ';');
         fputcsv($out, [], ';');
-        fputcsv($out, ['DESGLOSE POR PERFUME / VARIANTE'], ';');
+        fputcsv($out, ['DESGLOSE POR PERFUME VENDIDO'], ';');
         fputcsv($out, ['SKU', 'Perfume / Variante', 'Unidades', 'Ventas (C$)', 'Costo Real (C$)', 'Ganancia (C$)', 'Margen (%)'], ';');
 
         foreach ($datos['detalle_productos'] as $it) {
@@ -380,6 +590,25 @@ if (
                 number_format($it['ganancia'], 2, '.', ''),
                 $it['margen'] . '%'
             ], ';');
+        }
+
+        if (!empty($datos['detalle_mermas'])) {
+            fputcsv($out, [], ';');
+            fputcsv($out, ['DETALLE DE MERMAS, DAÑOS Y PROBADORES'], ';');
+            fputcsv($out, ['Fecha', 'SKU', 'Perfume / Variante', 'Tipo', 'Unidades', 'Costo Unit. (C$)', 'Pérdida Total (C$)', 'Motivo', 'Usuario'], ';');
+            foreach ($datos['detalle_mermas'] as $m) {
+                fputcsv($out, [
+                    $m['fecha'],
+                    $m['sku'],
+                    $m['nombre'],
+                    $m['tipo_label'],
+                    $m['unidades'],
+                    number_format($m['costo_unitario'], 2, '.', ''),
+                    number_format($m['costo_total'], 2, '.', ''),
+                    $m['motivo'],
+                    $m['usuario']
+                ], ';');
+            }
         }
 
         fclose($out);

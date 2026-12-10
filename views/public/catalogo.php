@@ -22,7 +22,7 @@ if (isset($conn) && !$conn->connect_error) {
 
 $nombre_tienda_web = !empty($config_web['nombre_tienda']) ? $config_web['nombre_tienda'] : 'Perfumería Garagon';
 $slogan_web = !empty($config_web['slogan']) ? $config_web['slogan'] : '';
-$logo_url_web = !empty($config_web['logo_url']) ? '/Tienda_perfumenes/' . ltrim($config_web['logo_url'], '/') : '/Tienda_perfumenes/assets/img/logo_GG_transparente.png';
+$logo_url_web = !empty($config_web['logo_url']) ? BASE_PATH . '/' . ltrim($config_web['logo_url'], '/') : BASE_PATH . '/assets/img/logo_GG_transparente.png';
 $whatsapp_tienda = !empty($config_web['whatsapp']) ? preg_replace('/[^0-9]/', '', $config_web['whatsapp']) : $whatsapp_tienda;
 $telefono_tienda = !empty($config_web['telefono']) ? $config_web['telefono'] : '+505 8938-5359';
 $direccion_tienda = !empty($config_web['direccion']) ? $config_web['direccion'] : '11 Western Haven Gicot 011 · Managua, Nicaragua';
@@ -52,7 +52,7 @@ function resolverUrlImagen($url) {
     }
     $partes = explode('/', $limpio);
     $partesEncoded = array_map('rawurlencode', $partes);
-    return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
+    return BASE_PATH . '/' . implode('/', $partesEncoded);
 }
 
 // 1. Promociones activas vigentes
@@ -439,7 +439,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       <!-- Lado Izquierdo: Logo con Perfumería Garagon (visible en móvil y desktop) + Enlaces Desktop -->
       <div class="flex items-center gap-3.5 sm:gap-5 z-10">
         <!-- LOGO CON PERFUMERÍA GARAGON A LA IZQUIERDA -->
-        <a href="/Tienda_perfumenes/" class="flex items-center gap-2 sm:gap-2.5 py-1 group shrink-0" aria-label="Ir al inicio">
+        <a href="<?= BASE_PATH ?>/" class="flex items-center gap-2 sm:gap-2.5 py-1 group shrink-0" aria-label="Ir al inicio">
           <img
             src="<?= htmlspecialchars($logo_url_web) ?>"
             alt="Logo <?= htmlspecialchars($nombre_tienda_web) ?>"
@@ -452,20 +452,20 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
 
         <!-- Navegación para pantallas Medianas y Escritorio -->
         <nav class="hidden lg:flex items-center gap-4 xl:gap-5 text-[11px] font-medium tracking-editorial uppercase text-brand-muted ml-2">
-          <a href="/Tienda_perfumenes/" class="hover:text-brand transition">Inicio</a>
-          <a href="/Tienda_perfumenes/catalogo?categoria=todo" class="hover:text-brand transition <?= $categoria_activa === 'todo' ? 'text-brand font-semibold' : '' ?>">Todas</a>
-          <a href="/Tienda_perfumenes/catalogo?categoria=damas" class="hover:text-brand-rose transition <?= $categoria_activa === 'damas' ? 'text-brand-rose font-bold' : '' ?>">Damas</a>
-          <a href="/Tienda_perfumenes/catalogo?categoria=caballeros" class="hover:text-brand-rose transition <?= $categoria_activa === 'caballeros' ? 'text-brand-rose font-bold' : '' ?>">Caballeros</a>
+          <a href="<?= BASE_PATH ?>/" class="hover:text-brand transition">Inicio</a>
+          <a href="<?= BASE_PATH ?>/catalogo?categoria=todo" class="hover:text-brand transition <?= $categoria_activa === 'todo' ? 'text-brand font-semibold' : '' ?>">Todas</a>
+          <a href="<?= BASE_PATH ?>/catalogo?categoria=damas" class="hover:text-brand-rose transition <?= $categoria_activa === 'damas' ? 'text-brand-rose font-bold' : '' ?>">Damas</a>
+          <a href="<?= BASE_PATH ?>/catalogo?categoria=caballeros" class="hover:text-brand-rose transition <?= $categoria_activa === 'caballeros' ? 'text-brand-rose font-bold' : '' ?>">Caballeros</a>
           <?php if ($hay_ninas): ?>
-            <a href="/Tienda_perfumenes/catalogo?categoria=ninas" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninas' ? 'text-brand-rose font-bold' : '' ?>">Niñas</a>
+            <a href="<?= BASE_PATH ?>/catalogo?categoria=ninas" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninas' ? 'text-brand-rose font-bold' : '' ?>">Niñas</a>
           <?php endif; ?>
           <?php if ($hay_ninos): ?>
-            <a href="/Tienda_perfumenes/catalogo?categoria=ninos" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninos' ? 'text-brand-rose font-bold' : '' ?>">Niños</a>
+            <a href="<?= BASE_PATH ?>/catalogo?categoria=ninos" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninos' ? 'text-brand-rose font-bold' : '' ?>">Niños</a>
           <?php endif; ?>
           <?php if ($hay_descuentos): ?>
-            <a href="/Tienda_perfumenes/catalogo?categoria=descuentos" class="hover:text-brand-rose transition text-rose-600 font-bold <?= $categoria_activa === 'descuentos' ? 'underline' : '' ?>">Descuentos</a>
+            <a href="<?= BASE_PATH ?>/catalogo?categoria=descuentos" class="hover:text-brand-rose transition text-rose-600 font-bold <?= $categoria_activa === 'descuentos' ? 'underline' : '' ?>">Descuentos</a>
           <?php endif; ?>
-          <a href="/Tienda_perfumenes/#contacto-footer" class="hover:text-brand transition">Contacto</a>
+          <a href="<?= BASE_PATH ?>/#contacto-footer" class="hover:text-brand transition">Contacto</a>
         </nav>
       </div>
 
@@ -539,7 +539,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       <!-- Pestañas de Categoría con Inicio para volver a la página inicial en móvil y escritorio -->
       <nav class="flex items-center gap-5 sm:gap-8 text-[11px] sm:text-xs tracking-editorial uppercase font-medium overflow-x-auto hide-scrollbar" aria-label="Categorías">
         <a
-          href="/Tienda_perfumenes/"
+          href="<?= BASE_PATH ?>/"
           class="pb-1 transition whitespace-nowrap text-brand-muted hover:text-brand flex items-center gap-1.5 font-semibold"
         >
           <svg class="w-3.5 h-3.5 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -547,21 +547,21 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
         </a>
 
         <a
-          href="/Tienda_perfumenes/catalogo?categoria=todo"
+          href="<?= BASE_PATH ?>/catalogo?categoria=todo"
           class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'todo' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
         >
           Todo
         </a>
 
         <a
-          href="/Tienda_perfumenes/catalogo?categoria=damas"
+          href="<?= BASE_PATH ?>/catalogo?categoria=damas"
           class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'damas' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
         >
           Damas
         </a>
 
         <a
-          href="/Tienda_perfumenes/catalogo?categoria=caballeros"
+          href="<?= BASE_PATH ?>/catalogo?categoria=caballeros"
           class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'caballeros' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
         >
           Caballeros
@@ -569,7 +569,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
 
         <?php if ($hay_ninas): ?>
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=ninas"
+            href="<?= BASE_PATH ?>/catalogo?categoria=ninas"
             class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'ninas' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
           >
             Niñas
@@ -578,7 +578,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
 
         <?php if ($hay_ninos): ?>
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=ninos"
+            href="<?= BASE_PATH ?>/catalogo?categoria=ninos"
             class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'ninos' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
           >
             Niños
@@ -587,7 +587,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
 
         <?php if ($hay_descuentos): ?>
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=descuentos"
+            href="<?= BASE_PATH ?>/catalogo?categoria=descuentos"
             class="pb-1 transition whitespace-nowrap text-rose-600 font-bold <?= $categoria_activa === 'descuentos' ? 'border-b-2 border-rose-600' : 'hover:text-rose-700' ?>"
           >
             Descuentos
@@ -596,7 +596,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
 
         <?php if ($hay_promos_regalia): ?>
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=regalias"
+            href="<?= BASE_PATH ?>/catalogo?categoria=regalias"
             class="pb-1 transition whitespace-nowrap text-emerald-700 font-bold <?= $categoria_activa === 'regalias' ? 'border-b-2 border-emerald-700' : 'hover:text-emerald-800' ?>"
           >
             🎁 Promosiones
@@ -829,7 +829,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           src="<?= htmlspecialchars($prod['imagen_url']); ?>"
           alt="<?= htmlspecialchars($prod['nombre']); ?>"
           loading="lazy"
-          onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+          onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
         />
       </div>
       <h3 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1">
@@ -916,7 +916,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           src="<?= htmlspecialchars($imgUrl); ?>"
           alt="<?= htmlspecialchars($nombreVar); ?>"
           loading="lazy"
-          onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+          onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
         />
       </div>
       <h3 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1" title="<?= htmlspecialchars($nombreVar); ?>">
@@ -974,7 +974,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       
       <!-- Logo Oficial GG Transparente en el Footer -->
       <div class="flex items-center justify-center">
-        <a href="/Tienda_perfumenes/" class="inline-block group" aria-label="Inicio">
+        <a href="<?= BASE_PATH ?>/" class="inline-block group" aria-label="Inicio">
           <img
             src="<?= htmlspecialchars($logo_url_web) ?>"
             alt="<?= htmlspecialchars($nombre_tienda_web) ?>"
@@ -1029,7 +1029,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     aria-label="Menú de Navegación"
   >
     <div class="p-5 border-b border-brand-border flex items-center justify-between">
-      <a href="/Tienda_perfumenes/" class="flex items-center gap-2.5">
+      <a href="<?= BASE_PATH ?>/" class="flex items-center gap-2.5">
         <img src="<?= htmlspecialchars($logo_url_web) ?>" alt="Logo <?= htmlspecialchars($nombre_tienda_web) ?>" class="h-10 w-auto max-w-[120px] object-contain" />
         <span class="font-serif text-xs font-semibold tracking-editorial uppercase text-brand">
           <?= htmlspecialchars($nombre_tienda_web) ?>
@@ -1039,20 +1039,20 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     </div>
 
     <nav class="p-5 space-y-4 flex-1 overflow-y-auto text-xs font-medium tracking-editorial uppercase text-brand">
-      <a href="/Tienda_perfumenes/" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Inicio</a>
-      <a href="/Tienda_perfumenes/catalogo?categoria=todo" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Todas las Fragancias</a>
-      <a href="/Tienda_perfumenes/catalogo?categoria=damas" class="block py-2 border-b border-brand-border/60 <?= $categoria_activa === 'damas' ? 'text-brand-rose font-bold' : 'hover:text-brand-rose' ?> transition">Perfumes & Sets Damas</a>
-      <a href="/Tienda_perfumenes/catalogo?categoria=caballeros" class="block py-2 border-b border-brand-border/60 <?= $categoria_activa === 'caballeros' ? 'text-brand-rose font-bold' : 'hover:text-brand-rose' ?> transition">Perfumes & Sets Caballeros</a>
+      <a href="<?= BASE_PATH ?>/" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Inicio</a>
+      <a href="<?= BASE_PATH ?>/catalogo?categoria=todo" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Todas las Fragancias</a>
+      <a href="<?= BASE_PATH ?>/catalogo?categoria=damas" class="block py-2 border-b border-brand-border/60 <?= $categoria_activa === 'damas' ? 'text-brand-rose font-bold' : 'hover:text-brand-rose' ?> transition">Perfumes & Sets Damas</a>
+      <a href="<?= BASE_PATH ?>/catalogo?categoria=caballeros" class="block py-2 border-b border-brand-border/60 <?= $categoria_activa === 'caballeros' ? 'text-brand-rose font-bold' : 'hover:text-brand-rose' ?> transition">Perfumes & Sets Caballeros</a>
       <?php if ($hay_descuentos): ?>
-        <a href="/Tienda_perfumenes/catalogo?categoria=descuentos" class="block py-2 border-b border-brand-border/60 text-rose-600 font-bold hover:text-brand-rose transition">Descuentos & Promociones</a>
+        <a href="<?= BASE_PATH ?>/catalogo?categoria=descuentos" class="block py-2 border-b border-brand-border/60 text-rose-600 font-bold hover:text-brand-rose transition">Descuentos & Promociones</a>
       <?php endif; ?>
       <?php if ($hay_ninos): ?>
-        <a href="/Tienda_perfumenes/catalogo?categoria=ninos" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niños</a>
+        <a href="<?= BASE_PATH ?>/catalogo?categoria=ninos" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niños</a>
       <?php endif; ?>
       <?php if ($hay_ninas): ?>
-        <a href="/Tienda_perfumenes/catalogo?categoria=ninas" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niñas</a>
+        <a href="<?= BASE_PATH ?>/catalogo?categoria=ninas" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niñas</a>
       <?php endif; ?>
-      <a href="/Tienda_perfumenes/#contacto-footer" onclick="cerrarMenuDrawer();" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Contacto & Horarios</a>
+      <a href="<?= BASE_PATH ?>/#contacto-footer" onclick="cerrarMenuDrawer();" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Contacto & Horarios</a>
       
       <div class="pt-4">
         <a
@@ -1646,7 +1646,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
             btn.setAttribute('data-var-id', item.id);
             btn.title = item.nombre;
             btn.className = 'w-12 h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
-            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';">`;
+            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
             btn.onclick = () => aplicarSeleccion(item.obj);
             thumbRow.appendChild(btn);
           });
@@ -1798,7 +1798,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
         html += `
           <div class="flex items-center gap-3 p-2.5 rounded bg-brand-soft border border-brand-border/60">
             <div class="w-14 h-14 rounded bg-white overflow-hidden flex items-center justify-center shrink-0 p-1">
-              <img src="${item.imagen}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';">
+              <img src="${item.imagen}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
             </div>
 
             <div class="flex-1 min-w-0">

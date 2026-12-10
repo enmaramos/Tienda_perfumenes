@@ -163,6 +163,305 @@ if (isset($_GET['accion']) && $_GET['accion'] === 'generar_sku') {
     exit;
 }
 
+/*
+|--------------------------------------------------------------------------
+| ENDPOINT: LISTAR PRODUCTOS Y VARIANTES CON STOCK PARA REGISTRAR MERMA / DAÑO
+|--------------------------------------------------------------------------
+*/
+if (isset($_GET['accion']) && $_GET['accion'] === 'obtener_items_merma') {
+    header('Content-Type: application/json; charset=UTF-8');
+    $items = [];
+
+    $sqlBase = "
+        SELECT p.id AS producto_id, NULL AS variante_id, p.nombre, p.sku, p.stock_actual,
+               COALESCE(
+                   NULLIF(p.precio_compra, 0),
+                   (SELECT COALESCE(dc.costo_unitario_real, dc.precio_costo) FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.producto_id = p.id AND dc.variante_id IS NULL AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                   0
+               ) AS costo_unitario,
+               p.imagen_url
+        FROM productos p
+        WHERE p.activo = 1 AND p.stock_actual > 0
+        ORDER BY p.nombre ASC
+    ";
+    $r1 = $conn->query($sqlBase);
+    if ($r1) {
+        while ($row = $r1->fetch_assoc()) {
+            $items[] = [
+                'key'            => 'p_' . intval($row['producto_id']),
+                'producto_id'    => intval($row['producto_id']),
+                'variante_id'    => null,
+                'nombre'         => $row['nombre'],
+                'sku'            => $row['sku'] ?: 'S/N',
+                'stock'          => intval($row['stock_actual']),
+                'costo_unitario' => round(floatval($row['costo_unitario']), 2),
+                'imagen'         => !empty($row['imagen_url']) ? (BASE_PATH . '/' . ltrim($row['imagen_url'], '/')) : '',
+                'es_variante'    => false
+            ];
+        }
+    }
+
+    $sqlVar = "
+        SELECT vp.producto_id, vp.id AS variante_id,
+               CONCAT(p.nombre, ' · ', vp.nombre_variante) AS nombre,
+               COALESCE(NULLIF(vp.sku_variante, ''), p.sku, 'S/N') AS sku,
+               vp.stock_actual,
+               COALESCE(
+                   NULLIF(vp.precio_compra, 0),
+                   (SELECT COALESCE(dc.costo_unitario_real, dc.precio_costo) FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.variante_id = vp.id AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                   NULLIF(p.precio_compra, 0),
+                   0
+               ) AS costo_unitario,
+               COALESCE(NULLIF(vp.imagen_url, ''), p.imagen_url) AS imagen_url
+        FROM variantes_producto vp
+        INNER JOIN productos p ON vp.producto_id = p.id
+        WHERE vp.activo = 1 AND p.activo = 1 AND vp.stock_actual > 0
+        ORDER BY p.nombre ASC, vp.nombre_variante ASC
+    ";
+    $r2 = $conn->query($sqlVar);
+    if ($r2) {
+        while ($row = $r2->fetch_assoc()) {
+            $items[] = [
+                'key'            => 'v_' . intval($row['variante_id']),
+                'producto_id'    => intval($row['producto_id']),
+                'variante_id'    => intval($row['variante_id']),
+                'nombre'         => $row['nombre'],
+                'sku'            => $row['sku'] ?: 'S/N',
+                'stock'          => intval($row['stock_actual']),
+                'costo_unitario' => round(floatval($row['costo_unitario']), 2),
+                'imagen'         => !empty($row['imagen_url']) ? (BASE_PATH . '/' . ltrim($row['imagen_url'], '/')) : '',
+                'es_variante'    => true
+            ];
+        }
+    }
+
+    echo json_encode(['estado' => 'ok', 'items' => $items]);
+    exit;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ENDPOINT: OBTENER HISTORIAL DE MERMAS / DAÑOS / PROBADORES (GET)
+|--------------------------------------------------------------------------
+*/
+if (isset($_GET['accion']) && $_GET['accion'] === 'obtener_historial_mermas') {
+    header('Content-Type: application/json; charset=UTF-8');
+    $historial = [];
+
+    $sqlHist = "
+        SELECT mp.id, mp.producto_id, mp.tipo_movimiento, ABS(mp.cantidad_cambio) AS cantidad,
+               mp.notas, mp.fecha,
+               p.nombre AS producto_nombre, p.sku AS producto_sku, p.imagen_url,
+               COALESCE(NULLIF(p.precio_compra, 0), 0) AS precio_compra_prod,
+               COALESCE(u.nombre, 'Sistema') AS usuario_nombre
+        FROM movimientos_productos mp
+        INNER JOIN productos p ON mp.producto_id = p.id
+        LEFT JOIN usuarios u ON mp.usuario_id = u.id
+        WHERE (mp.tipo_movimiento IN ('DAÑO', 'CONSUMO_PROPIO', 'VENCIMIENTO')
+               OR mp.tipo_movimiento LIKE 'DA%O'
+               OR mp.notas LIKE 'Merma (%')
+        ORDER BY mp.fecha DESC, mp.id DESC
+        LIMIT 80
+    ";
+    $resH = @$conn->query($sqlHist);
+    if ($resH) {
+        while ($row = $resH->fetch_assoc()) {
+            $notas = (string)($row['notas'] ?? '');
+            $tipoRaw = strtoupper(trim((string)($row['tipo_movimiento'] ?? '')));
+            if ($tipoRaw === 'CONSUMO_PROPIO' || stripos($notas, 'Probador') !== false) {
+                $tipoClave = 'CONSUMO_PROPIO';
+                $tipoLabel = 'Probador / Uso';
+            } elseif ($tipoRaw === 'VENCIMIENTO' || stripos($notas, 'Vencimiento') !== false) {
+                $tipoClave = 'VENCIMIENTO';
+                $tipoLabel = 'Vencimiento';
+            } else {
+                $tipoClave = 'DAÑO';
+                $tipoLabel = 'Daño / Quiebre';
+            }
+
+            $cant = intval($row['cantidad'] ?? 0);
+            $costoUnit = round(floatval($row['precio_compra_prod'] ?? 0), 2);
+            if (preg_match('/Costo\s+unit:\s*C\$\s*([0-9]+(?:\.[0-9]+)?)/i', $notas, $mC)) {
+                $costoUnit = round(floatval($mC[1]), 2);
+            }
+            $costoTotal = round($costoUnit * $cant, 2);
+
+            // Extraer detalle/motivo legible y nombre de variante si venía en la nota
+            $motivoLimpio = $notas;
+            if (preg_match('/^Merma\s*\([^)]*\):\s*([^|]+)/u', $notas, $mM)) {
+                $motivoLimpio = trim($mM[1]);
+            }
+            $nombreMostrar = $row['producto_nombre'];
+            $partesNota = array_map('trim', explode('|', $notas));
+            if (count($partesNota) >= 2 && stripos($partesNota[1], 'Costo unit:') === false && stripos($partesNota[1], 'Pérdida:') === false) {
+                $nombreMostrar = $partesNota[1];
+            }
+
+            $historial[] = [
+                'id'             => intval($row['id']),
+                'nombre'         => $nombreMostrar,
+                'sku'            => $row['producto_sku'] ?: 'S/N',
+                'imagen'         => !empty($row['imagen_url']) ? (BASE_PATH . '/' . ltrim($row['imagen_url'], '/')) : '',
+                'tipo_clave'     => $tipoClave,
+                'tipo_label'     => $tipoLabel,
+                'cantidad'       => $cant,
+                'costo_unitario' => $costoUnit,
+                'costo_total'    => $costoTotal,
+                'motivo'         => $motivoLimpio !== '' ? $motivoLimpio : 'Sin detalle',
+                'usuario'        => $row['usuario_nombre'],
+                'fecha'          => !empty($row['fecha']) ? date('d/m/Y h:i A', strtotime($row['fecha'])) : ''
+            ];
+        }
+    }
+
+    echo json_encode(['estado' => 'ok', 'historial' => $historial]);
+    exit;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ACCIÓN: REGISTRAR MERMA / PÉRDIDA (DAÑO, CONSUMO PROPIO O VENCIMIENTO)
+|--------------------------------------------------------------------------
+*/
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion']) && $_POST['accion'] === 'registrar_merma') {
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    header('Content-Type: application/json; charset=UTF-8');
+
+    try {
+        if (empty($_SESSION['id_usuario'])) {
+            throw new Exception('Sesión expirada. Inicia sesión nuevamente.');
+        }
+        $rolId  = intval($_SESSION['rol_id'] ?? 0);
+        $rolTxt = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
+        if ($rolId !== 1 && $rolTxt !== 'administrador') {
+            throw new Exception('Solo un administrador puede registrar mermas o bajas por daño.');
+        }
+
+        $usuarioId   = intval($_SESSION['id_usuario']);
+        $productoId  = intval($_POST['producto_id'] ?? 0);
+        $varianteId  = !empty($_POST['variante_id']) ? intval($_POST['variante_id']) : 0;
+        $cantidad    = intval($_POST['cantidad'] ?? 0);
+        $tipoMerma   = strtoupper(trim($_POST['tipo_merma'] ?? 'DAÑO'));
+        $motivoNota  = trim($_POST['motivo'] ?? '');
+
+        if ($productoId <= 0) throw new Exception('Debes seleccionar un perfume o variante.');
+        if ($cantidad <= 0) throw new Exception('La cantidad debe ser mayor a cero.');
+        if (!in_array($tipoMerma, ['DAÑO', 'CONSUMO_PROPIO', 'VENCIMIENTO'], true)) {
+            throw new Exception('Tipo de merma no válido.');
+        }
+
+        $etiquetasTipo = [
+            'DAÑO'           => 'Daño / Quiebre',
+            'CONSUMO_PROPIO' => 'Probador / Consumo Propio',
+            'VENCIMIENTO'    => 'Vencimiento'
+        ];
+        $etqTipo = $etiquetasTipo[$tipoMerma];
+
+        $conn->begin_transaction();
+
+        if ($varianteId > 0) {
+            $stInfo = $conn->prepare("
+                SELECT vp.stock_actual, CONCAT(p.nombre, ' · ', vp.nombre_variante) AS nombre,
+                       COALESCE(
+                           NULLIF(vp.precio_compra, 0),
+                           (SELECT COALESCE(dc.costo_unitario_real, dc.precio_costo) FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.variante_id = vp.id AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                           NULLIF(p.precio_compra, 0),
+                           0
+                       ) AS costo
+                FROM variantes_producto vp
+                INNER JOIN productos p ON vp.producto_id = p.id
+                WHERE vp.id = ? AND vp.producto_id = ? LIMIT 1
+            ");
+            $stInfo->bind_param("ii", $varianteId, $productoId);
+        } else {
+            $stInfo = $conn->prepare("
+                SELECT p.stock_actual, p.nombre,
+                       COALESCE(
+                           NULLIF(p.precio_compra, 0),
+                           (SELECT COALESCE(dc.costo_unitario_real, dc.precio_costo) FROM detalle_compras dc INNER JOIN compras c ON dc.compra_id = c.id WHERE dc.producto_id = p.id AND dc.variante_id IS NULL AND c.status = 'RECIBIDO' ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                           0
+                       ) AS costo
+                FROM productos p
+                WHERE p.id = ? LIMIT 1
+            ");
+            $stInfo->bind_param("i", $productoId);
+        }
+        $stInfo->execute();
+        $infoItem = $stInfo->get_result()->fetch_assoc();
+        $stInfo->close();
+
+        if (!$infoItem) throw new Exception('No se encontró el perfume o variante seleccionado.');
+
+        $stockActual = intval($infoItem['stock_actual'] ?? 0);
+        if ($stockActual < $cantidad) {
+            throw new Exception("Stock insuficiente: solo hay $stockActual unidad(es) disponibles de '{$infoItem['nombre']}'.");
+        }
+
+        $costoUnit  = round(floatval($infoItem['costo'] ?? 0), 2);
+        $costoTotal = round($costoUnit * $cantidad, 2);
+        $stockNuevo = $stockActual - $cantidad;
+        $cantNeg    = -$cantidad;
+
+        if ($varianteId > 0) {
+            $stUp = $conn->prepare("UPDATE variantes_producto SET stock_actual = stock_actual - ? WHERE id = ?");
+            $stUp->bind_param("ii", $cantidad, $varianteId);
+            $stUp->execute();
+            $stUp->close();
+        } else {
+            $stUp = $conn->prepare("UPDATE productos SET stock_actual = stock_actual - ? WHERE id = ?");
+            $stUp->bind_param("ii", $cantidad, $productoId);
+            $stUp->execute();
+            $stUp->close();
+        }
+
+        $notaKardex = "Merma ({$etqTipo}): " . ($motivoNota !== '' ? $motivoNota : 'Sin detalle adicional')
+            . ($varianteId > 0 ? " | {$infoItem['nombre']}" : '')
+            . " | Costo unit: C$ " . number_format($costoUnit, 2, '.', '')
+            . " | Pérdida: C$ " . number_format($costoTotal, 2, '.', '');
+        $fechaAhora = date('Y-m-d H:i:s');
+
+        // Compatibilidad segura si en algún hosting el ENUM 'DAÑO' tiene codificación heredada
+        $tipoMovDb = $tipoMerma;
+        if ($tipoMerma === 'DAÑO') {
+            $colInfo = @$conn->query("SHOW COLUMNS FROM movimientos_productos LIKE 'tipo_movimiento'");
+            if ($colInfo && $ci = $colInfo->fetch_assoc()) {
+                if (preg_match("/'(DA[^']+O)'/u", $ci['Type'], $mEnum)) {
+                    $tipoMovDb = $mEnum[1];
+                }
+            }
+        }
+
+        $stMov = $conn->prepare("INSERT INTO movimientos_productos (producto_id, usuario_id, tipo_movimiento, cantidad_cambio, notas, fecha) VALUES (?, ?, ?, ?, ?, ?)");
+        $stMov->bind_param("iisiss", $productoId, $usuarioId, $tipoMovDb, $cantNeg, $notaKardex, $fechaAhora);
+        $stMov->execute();
+        $stMov->close();
+
+        $tablaAud = $varianteId > 0 ? 'variantes_producto' : 'productos';
+        $regIdAud = $varianteId > 0 ? $varianteId : $productoId;
+        $campoAud = "Merma / {$etqTipo}";
+        $valAnt   = "Stock: {$stockActual}";
+        $valNvo   = "Stock: {$stockNuevo} (-{$cantidad} ud) | Pérdida: C$ " . number_format($costoTotal, 2) . ($motivoNota !== '' ? " | {$motivoNota}" : '');
+
+        $stAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stAud->bind_param("sisssis", $tablaAud, $regIdAud, $campoAud, $valAnt, $valNvo, $usuarioId, $fechaAhora);
+        $stAud->execute();
+        $stAud->close();
+
+        $conn->commit();
+
+        echo json_encode([
+            'estado'      => 'ok',
+            'mensaje'     => "Merma registrada: -{$cantidad} ud(s) de {$infoItem['nombre']} (Pérdida a costo: C$ " . number_format($costoTotal, 2) . ").",
+            'costo_total' => $costoTotal
+        ]);
+        exit;
+    } catch (Exception $e) {
+        if ($conn) @$conn->rollback();
+        echo json_encode(['estado' => 'error', 'mensaje' => $e->getMessage()]);
+        exit;
+    }
+}
+
 
 
 
@@ -397,7 +696,7 @@ if (
         |------------------------------------------------------------------
         */
 
-        $directorio = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
+        $directorio = ROOT_PATH . '/uploads/productos/';
 
         if (
             isset($_FILES['imagen'])
@@ -724,7 +1023,7 @@ if (
             &&
             $_FILES['imagen']['error'] === UPLOAD_ERR_OK
         ) {
-            $directorio = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
+            $directorio = ROOT_PATH . '/uploads/productos/';
 
             if (!is_dir($directorio)) {
                 mkdir($directorio, 0777, true);
@@ -810,7 +1109,7 @@ if (
 
         $ids_existentes_db = array_keys($variantes_db);
         $ids_enviados = [];
-        $directorioVar = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/productos/';
+        $directorioVar = ROOT_PATH . '/uploads/productos/';
 
         if (!empty($variantes)) {
             $skusUsadosEdit = [$sku];

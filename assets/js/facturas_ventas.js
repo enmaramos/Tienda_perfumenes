@@ -103,7 +103,7 @@ async function verDetalleVenta(ventaId) {
     if (contenido) contenido.classList.add("hidden");
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_pos.php?accion=obtener_factura&id=${ventaId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_pos.php?accion=obtener_factura&id=${ventaId}`);
         const data = await res.json();
 
         if (data.status === "success") {
@@ -214,7 +214,7 @@ function cerrarModalDetalleFactura() {
 // ============================================================================
 async function imprimirTicketVenta(ventaId) {
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_pos.php?accion=obtener_factura&id=${ventaId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_pos.php?accion=obtener_factura&id=${ventaId}`);
         const data = await res.json();
 
         if (data.status !== "success" || !data.factura) {
@@ -229,7 +229,7 @@ async function imprimirTicketVenta(ventaId) {
 
         const fac = data.factura;
         const items = data.items || [];
-        const rutaLogo = "/Tienda_perfumenes/assets/img/garagon_logo_formal_corners.png";
+        const rutaLogo = `${window.APP_BASE || ''}/assets/img/garagon_logo_formal_corners.png`;
 
         let filasProductos = "";
         items.forEach(i => {
@@ -408,7 +408,7 @@ function confirmarAnularFactura(ventaId, numFactura) {
                 datos.append("accion", "anular_venta");
                 datos.append("id", ventaId);
 
-                const res = await fetch("/Tienda_perfumenes/controllers/crud_pos.php", {
+                const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_pos.php`, {
                     method: "POST",
                     body: datos
                 });
@@ -618,7 +618,7 @@ function modalExportarFacturas() {
         if (result.isConfirmed) {
             const filtros = result.value;
             
-            let url = "/Tienda_perfumenes/controllers/crud_pos.php?accion=exportar_facturas";
+            let url = `${window.APP_BASE || ''}/controllers/crud_pos.php?accion=exportar_facturas`;
             url += "&tipo_exportacion=" + encodeURIComponent(filtros.seleccion || 'todos');
             url += "&caja_id=" + encodeURIComponent(filtros.cajaId || '');
             url += "&usuario_id=" + encodeURIComponent(filtros.usuarioId || '');

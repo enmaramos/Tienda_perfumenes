@@ -599,4 +599,4 @@ if ($es_admin) {
 </script>
 
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/facturas_ventas.js"></script>
+<script src="<?= BASE_PATH ?>/assets/js/facturas_ventas.js"></script>

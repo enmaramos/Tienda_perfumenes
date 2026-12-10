@@ -17,7 +17,7 @@ function abrirModalAbono(ventaId, numFactura, clienteNombre, totalFactura, yaPag
             confirmButtonText: "Ir a Caja y Turnos",
             cancelButtonText: "Cerrar"
         }).then((r) => {
-            if (r.isConfirmed) window.location.href = "/Tienda_perfumenes/views/admin/caja_arqueo.php";
+            if (r.isConfirmed) window.location.href = `${window.APP_BASE || ''}/views/admin/caja_arqueo.php`;
         });
         return;
     }
@@ -121,7 +121,7 @@ document.getElementById("form-registrar-abono")?.addEventListener("submit", asyn
         fd.append("moneda", monedaAbonoActual);
         fd.append("metodo_pago", "EFECTIVO");
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_creditos.php", { method: "POST", body: fd });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_creditos.php`, { method: "POST", body: fd });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -150,7 +150,7 @@ document.getElementById("form-registrar-abono")?.addEventListener("submit", asyn
 });
 
 function imprimirReciboAbono(r) {
-    const rutaLogo = "/Tienda_perfumenes/assets/img/garagon_logo_formal_corners.png";
+    const rutaLogo = `${window.APP_BASE || ''}/assets/img/garagon_logo_formal_corners.png`;
     const ventana = window.open("", "_blank");
     if (!ventana) return;
 
@@ -228,7 +228,7 @@ async function verHistorialAbonos(ventaId) {
     }
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_creditos.php?accion=obtener_abonos_venta&venta_id=${ventaId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_creditos.php?accion=obtener_abonos_venta&venta_id=${ventaId}`);
         const data = await res.json();
         if (data.status !== "success") {
             body.innerHTML = `<p class="text-center text-red-600 py-6">${data.message}</p>`;
@@ -330,7 +330,7 @@ function confirmarAnularAbono(abonoId) {
         fd.append("accion", "anular_abono");
         fd.append("abono_id", abonoId);
 
-        const r = await fetch("/Tienda_perfumenes/controllers/crud_creditos.php", { method: "POST", body: fd });
+        const r = await fetch(`${window.APP_BASE || ''}/controllers/crud_creditos.php`, { method: "POST", body: fd });
         const data = await r.json();
         if (data.status === "success") {
             await Swal.fire({ icon: "success", title: "Abono Anulado", text: data.message, confirmButtonColor: "#e11d48" });
@@ -351,7 +351,7 @@ function recordarCreditoWhatsApp(nombre, telefono, numFactura, saldo) {
 }
 
 function exportarCreditosExcel(estadoActual) {
-    window.location.href = `/Tienda_perfumenes/controllers/crud_creditos.php?accion=exportar_creditos&estado=${encodeURIComponent(estadoActual || 'pendientes')}`;
+    window.location.href = `${window.APP_BASE || ''}/controllers/crud_creditos.php?accion=exportar_creditos&estado=${encodeURIComponent(estadoActual || 'pendientes')}`;
 }
 
 function filtrarTablaCreditos(texto) {

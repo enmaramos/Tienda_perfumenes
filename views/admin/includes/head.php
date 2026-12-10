@@ -6,6 +6,7 @@ $pwaOriginHead = ($isHttpsHead ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'
 $scriptDirHead = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
 $pwaBaseHead = preg_replace('#/views/admin$#', '', rtrim($scriptDirHead, '/'));
 if ($pwaBaseHead === '/') $pwaBaseHead = '';
+if (!defined('BASE_PATH')) define('BASE_PATH', $pwaBaseHead);
 $pwaFullBaseHead = $pwaOriginHead . $pwaBaseHead;
 ?>
 <!DOCTYPE html>
@@ -13,20 +14,21 @@ $pwaFullBaseHead = $pwaOriginHead . $pwaBaseHead;
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>SIGOP – Perfumería Garagon</title>
 
-    <!-- PWA & Favicon -->
-    <link rel="manifest" href="<?= $pwaFullBaseHead ?>/manifest.json" crossorigin="use-credentials" data-sw="<?= $pwaFullBaseHead ?>/sw.js" />
+    <!-- PWA & Favicon (Android, Escritorio e iOS/iPhone) -->
+    <link rel="manifest" href="<?= $pwaFullBaseHead ?>/manifest.json" data-sw="<?= $pwaFullBaseHead ?>/sw.js" />
     <meta name="theme-color" content="#4c0519" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Garagon SIGOP" />
-    <link rel="apple-touch-icon" href="<?= $pwaFullBaseHead ?>/assets/img/pwa-icon-192.png" />
-    <link rel="icon" type="image/png" href="<?= $pwaFullBaseHead ?>/assets/img/pwa-icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= $pwaFullBaseHead ?>/assets/img/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= $pwaFullBaseHead ?>/assets/img/pwa-icon-192.png" />
     <script>
-        window.PWA_BASE_PATH = <?= json_encode($pwaBaseHead) ?>;
+        window.APP_BASE = <?= json_encode($pwaBaseHead) ?>;
+        window.PWA_BASE_PATH = window.APP_BASE;
         window.__pwaDeferredPrompt = null;
         window.__pwaPromptListenerBound = true;
         window.addEventListener('beforeinstallprompt', function (e) {
@@ -39,7 +41,7 @@ $pwaFullBaseHead = $pwaOriginHead . $pwaBaseHead;
             navigator.serviceWorker.register('<?= $pwaFullBaseHead ?>/sw.js', { scope: '<?= $pwaFullBaseHead ?>/' }).catch(function () {});
         }
     </script>
-    <script defer src="<?= $pwaFullBaseHead ?>/assets/js/pwa.js?v=5"></script>
+    <script defer src="<?= $pwaFullBaseHead ?>/assets/js/pwa.js?v=6"></script>
 
     <!-- Google Fonts: Inter, Playfair Display & Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

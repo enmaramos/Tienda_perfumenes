@@ -1,8 +1,27 @@
 <?php
 session_start();
 require_once __DIR__ . '/../config/conexion.php';
+require_once __DIR__ . '/mayorista_helper.php';
 
 $tasaCambioSistema = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
+
+// Consulta rápida del historial mayorista (3+ perfumes en últimos 2 meses) para un cliente registrado
+if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET['accion']) && $_GET['accion'] === 'historial_mayorista_cliente') {
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json');
+    if (!isset($_SESSION['id_usuario'])) {
+        echo json_encode(["status" => "error", "message" => "Sesión no válida."]);
+        exit;
+    }
+    $cid = intval($_GET['cliente_id'] ?? 0);
+    if ($cid <= 1) {
+        echo json_encode(["status" => "success", "historial" => null]);
+        exit;
+    }
+    $mapa = obtenerHistorialMayoristaClientesPOS($conn, $cid);
+    echo json_encode(["status" => "success", "historial" => $mapa[$cid] ?? null]);
+    exit;
+}
 
 function obtenerCostoUnitarioRegaliaPOS($conn, $prodId, $varId = null) {
     $prodId = intval($prodId);

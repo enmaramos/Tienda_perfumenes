@@ -40,6 +40,11 @@ if ($conn->connect_error) {
 // 3. Configurar la codificación de caracteres en utf8mb4
 $conn->set_charset("utf8mb4");
 
+// 3.5. Sincronizar zona horaria de Nicaragua (UTC-6 permanente, sin horario de verano)
+// Aplica tanto a PHP (date()) como a MySQL (NOW() / CURRENT_TIMESTAMP) en local y hosting
+date_default_timezone_set('America/Managua');
+@$conn->query("SET time_zone = '-06:00'");
+
 // 4. Tasa de cambio oficial del sistema (Córdobas por $1 USD)
 if (!defined('TASA_CAMBIO')) {
     define('TASA_CAMBIO', 36.62);

@@ -230,7 +230,7 @@ $idUsuarioSesion = $_SESSION['id_usuario'] ?? $_SESSION['usuario_id'] ?? 0;
                                 if (!empty($u['foto_url'])) {
                                     $fotoSrc = (strpos($u['foto_url'], 'http') === 0) 
                                         ? $u['foto_url'] 
-                                        : '/Tienda_perfumenes/' . ltrim($u['foto_url'], '/');
+                                        : BASE_PATH . '/' . ltrim($u['foto_url'], '/');
                                 }
                                 $esSesionActual = ($u['id'] == $idUsuarioSesion);
                                 $rolLower = strtolower($u['rol_nombre']);

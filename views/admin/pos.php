@@ -3,6 +3,9 @@ include 'includes/auth.php';
 include 'includes/head.php';
 include 'includes/menu.php';
 require_once __DIR__ . '/../../config/conexion.php';
+require_once __DIR__ . '/../../controllers/mayorista_helper.php';
+
+$historialMayoristaPOS = obtenerHistorialMayoristaClientesPOS($conn);
 
 $usuarioIdPOS = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1));
 $tasaCambioPOS = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
@@ -198,7 +201,7 @@ $resProd = $conn->query($sqlProductos);
 if ($resProd) {
     while ($p = $resProd->fetch_assoc()) {
         $prodId = intval($p['id']);
-        $imgBase = !empty($p['imagen_url']) ? '/Tienda_perfumenes/' . $p['imagen_url'] : '';
+        $imgBase = !empty($p['imagen_url']) ? BASE_PATH . '/' . $p['imagen_url'] : '';
         $precioBaseProd = floatval($p['precio_venta']);
         $precioMayoristaProd = !empty($p['precio_mayorista']) ? floatval($p['precio_mayorista']) : null;
         $catNombreNorm = mb_strtolower(trim($p['categoria']), 'UTF-8');
@@ -239,7 +242,7 @@ if ($resProd) {
                 $precioPromoV = $promoV ? calcularPrecioPromoPOS($precioBaseVar, $promoV) : $precioBaseVar;
                 $tienePromoV = ($promoV !== null && $precioPromoV < $precioBaseVar);
                 $stockVar = intval($v['stock_actual']);
-                $imgVar = !empty($v['imagen_url']) ? '/Tienda_perfumenes/' . $v['imagen_url'] : $imgBase;
+                $imgVar = !empty($v['imagen_url']) ? BASE_PATH . '/' . $v['imagen_url'] : $imgBase;
 
                 if ($stockVar > 0) {
                     $etqVar = $v['nombre_variante']
@@ -355,8 +358,8 @@ if ($resPromosReg) {
         }
 
         $imgReg = !empty($pr['regalo_var_img'])
-            ? '/Tienda_perfumenes/' . $pr['regalo_var_img']
-            : (!empty($pr['regalo_prod_img']) ? '/Tienda_perfumenes/' . $pr['regalo_prod_img'] : '');
+            ? BASE_PATH . '/' . $pr['regalo_var_img']
+            : (!empty($pr['regalo_prod_img']) ? BASE_PATH . '/' . $pr['regalo_prod_img'] : '');
         $varEtq = $regVarId
             ? ($pr['regalo_var_nombre'] . (!empty($pr['regalo_var_medida']) ? ' (' . $pr['regalo_var_medida'] . ')' : '') . (!empty($pr['regalo_var_color']) ? ' - ' . $pr['regalo_var_color'] : ''))
             : null;
@@ -399,7 +402,7 @@ if ($resPromosReg) {
                 <p class="text-[11px] text-amber-800">Para poder agregar productos al ticket y realizar ventas, primero debes abrir un turno en Caja y Arqueo.</p>
               </div>
             </div>
-            <a href="/Tienda_perfumenes/views/admin/caja_arqueo.php" class="shrink-0 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5">
+            <a href="<?= BASE_PATH ?>/views/admin/caja_arqueo.php" class="shrink-0 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5">
               <i class="ph-bold ph-vault text-sm"></i>
               <span>Ir a Caja y Arqueo</span>
             </a>
@@ -468,9 +471,11 @@ if ($resPromosReg) {
                 <div class="relative flex-1 min-w-0">
                   <i class="ph-bold ph-user absolute left-2.5 top-1/2 -translate-y-1/2 text-rose-500 text-xs pointer-events-none"></i>
                   <select id="pos-cliente-select" onchange="seleccionarClientePOS(this.value)" class="w-full bg-white border border-rose-200 rounded-xl pl-7 pr-2.5 py-1.5 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer truncate">
-                    <?php foreach ($clientesPOS as $cliP): ?>
+                    <?php foreach ($clientesPOS as $cliP):
+                      $tieneMayVig = !empty($historialMayoristaPOS[$cliP['id']]['vigente']);
+                    ?>
                       <option value="<?= $cliP['id'] ?>">
-                        <?= htmlspecialchars($cliP['nombre']) ?><?= $cliP['permite_credito'] ? ' ★ Crédito' : '' ?>
+                        <?= htmlspecialchars($cliP['nombre']) ?><?= $tieneMayVig ? ' · Mayorista 2m' : '' ?><?= $cliP['permite_credito'] ? ' ★ Crédito' : '' ?>
                       </option>
                     <?php endforeach; ?>
                   </select>
@@ -480,6 +485,8 @@ if ($resPromosReg) {
                 </button>
               </div>
               <div id="pos-cliente-info-pill" class="hidden text-[10px] px-2.5 py-1 rounded-lg bg-rose-50/80 border border-rose-200/80 text-rose-900 flex items-center justify-between gap-2"></div>
+              <div id="pos-cliente-mayorista-pill" class="hidden text-[10px] px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2"></div>
+              <div id="pos-barra-mayorista-ticket" class="hidden text-[10px] px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2"></div>
             </div>
 
             <!-- Lista de Items en Ticket (ÚNICA ZONA CON SCROLL EN EL TICKET) -->
@@ -889,7 +896,7 @@ if ($resPromosReg) {
 
       <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-950 flex items-start gap-2">
         <i class="ph-bold ph-info text-amber-700 text-sm shrink-0 mt-0.5"></i>
-        <span>Esta cortesía quedará ligada a la venta actual (Contado o Crédito). Si deseas regalar algo <b>sin realizar una venta</b>, usa el módulo <a href="/Tienda_perfumenes/views/admin/regalias.php" class="underline font-bold text-rose-700">Promociones y Regalías → Regalar Sin Venta</a>.</span>
+        <span>Esta cortesía quedará ligada a la venta actual (Contado o Crédito). Si deseas regalar algo <b>sin realizar una venta</b>, usa el módulo <a href="<?= BASE_PATH ?>/views/admin/regalias.php" class="underline font-bold text-rose-700">Promociones y Regalías → Regalar Sin Venta</a>.</span>
       </div>
     </div>
 
@@ -913,7 +920,10 @@ if ($resPromosReg) {
     window.esAdminPOS = <?= json_encode($esAdminPOS) ?>;
     window.hayCajaAbiertaPOS = <?= json_encode($hayCajaAbiertaPOS) ?>;
     window.clientesPOS = <?= json_encode($clientesPOS, JSON_UNESCAPED_UNICODE) ?>;
+    window.historialMayoristaClientesPOS = <?= json_encode($historialMayoristaPOS, JSON_UNESCAPED_UNICODE) ?>;
+    window.MIN_UNIDADES_MAYORISTA = <?= json_encode(MIN_UNIDADES_MAYORISTA) ?>;
+    window.MESES_VIGENCIA_MAYORISTA = <?= json_encode(MESES_VIGENCIA_MAYORISTA) ?>;
     window.tasaCambioPOS = <?= json_encode($tasaCambioPOS) ?>;
 </script>
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/pos.js?v=<?= time() ?>"></script>
+<script src="<?= BASE_PATH ?>/assets/js/pos.js?v=<?= time() ?>"></script>

@@ -277,7 +277,7 @@ if ($resHistorialCajas) {
                 <span class="text-[10px] font-bold text-rose-600 uppercase tracking-widest">Turno en Curso (#<?= $cajaIdActual ?>)</span>
                 <h2 class="font-serif text-xl font-bold text-noir mt-0.5">Control de Caja Registradora</h2>
               </div>
-              <a href="/Tienda_perfumenes/views/admin/pos.php" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition-colors flex items-center gap-1">
+              <a href="<?= BASE_PATH ?>/views/admin/pos.php" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition-colors flex items-center gap-1">
                 <i class="ph-bold ph-shopping-bag"></i>
                 <span>Ir al POS</span>
               </a>
@@ -1155,4 +1155,4 @@ if ($resHistorialCajas) {
     window.cajaIdActiva = <?= json_encode($cajaIdActual) ?>;
 </script>
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/caja_arqueo.js?v=<?= time() ?>"></script>
+<script src="<?= BASE_PATH ?>/assets/js/caja_arqueo.js?v=<?= time() ?>"></script>

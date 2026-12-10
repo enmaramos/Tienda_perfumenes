@@ -1,10 +1,10 @@
-const CACHE_NAME = 'garagon-sigop-pwa-v3';
+const CACHE_NAME = 'garagon-sigop-pwa-v4';
 const OFFLINE_URL = './offline.html';
 const ASSETS_TO_CACHE = [
-    './views/admin/login.php',
     './offline.html',
     './manifest.json',
     './assets/js/pwa.js',
+    './assets/img/apple-touch-icon.png',
     './assets/img/pwa-icon-192.png',
     './assets/img/pwa-icon-192-maskable.png',
     './assets/img/pwa-icon-512.png',
@@ -12,14 +12,14 @@ const ASSETS_TO_CACHE = [
     './assets/img/logo_GG_transparente.png'
 ];
 
-// Install: precaching resiliente archivo por archivo (igual que RapiOrden)
+// Install: precaching resiliente archivo por archivo
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(async (cache) => {
             for (const url of ASSETS_TO_CACHE) {
                 try {
                     const response = await fetch(url, { cache: 'no-cache' });
-                    if (response && response.ok) {
+                    if (response && response.ok && !response.redirected) {
                         await cache.put(url, response);
                     }
                 } catch (err) {
@@ -43,7 +43,7 @@ self.addEventListener('activate', (event) => {
     );
 });
 
-// Fetch: Network First para GET del mismo origen (excluyendo /controllers/)
+// Fetch: manejo compatible con iOS Safari (sin romper redirecciones PHP 302) y offline fallback
 self.addEventListener('fetch', (event) => {
     const req = event.request;
     if (req.method !== 'GET') return;
@@ -54,13 +54,38 @@ self.addEventListener('fetch', (event) => {
     // Nunca interceptar APIs / controladores PHP (ventas, caja, login, logout, exports)
     if (url.pathname.includes('/controllers/')) return;
 
+    // Navegaciones PHP: siempre red primero y sin devolver respuestas "redirected" que rompen iOS Safari
+    if (req.mode === 'navigate') {
+        event.respondWith(
+            fetch(req)
+                .then((networkResponse) => {
+                    if (networkResponse && networkResponse.redirected && networkResponse.url) {
+                        return Response.redirect(networkResponse.url, 302);
+                    }
+                    return networkResponse;
+                })
+                .catch(async () => {
+                    return (
+                        (await caches.match(OFFLINE_URL)) ||
+                        new Response('Sin conexión a Internet', {
+                            status: 503,
+                            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                        })
+                    );
+                })
+        );
+        return;
+    }
+
+    // Recursos estáticos (JS, CSS, imágenes, manifest): Network First con caché de respaldo
     event.respondWith(
         fetch(req)
             .then((networkResponse) => {
                 if (
                     networkResponse &&
                     networkResponse.status === 200 &&
-                    networkResponse.type === 'basic'
+                    networkResponse.type === 'basic' &&
+                    !networkResponse.redirected
                 ) {
                     const copia = networkResponse.clone();
                     caches.open(CACHE_NAME).then((cache) => cache.put(req, copia)).catch(() => {});
@@ -70,19 +95,7 @@ self.addEventListener('fetch', (event) => {
             .catch(async () => {
                 const cached = await caches.match(req);
                 if (cached) return cached;
-
-                if (req.mode === 'navigate') {
-                    return (
-                        (await caches.match(OFFLINE_URL)) ||
-                        (await caches.match('./views/admin/login.php')) ||
-                        new Response('Sin conexión a Internet', {
-                            status: 503,
-                            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-                        })
-                    );
-                }
-
-                return new Response('Sin conexión a Internet', {
+                return new Response('Recurso no disponible sin conexión', {
                     status: 503,
                     headers: { 'Content-Type': 'text/plain; charset=utf-8' }
                 });

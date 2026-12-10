@@ -201,7 +201,7 @@ $resProveedores = $stmtProv->get_result();
                                 if (!empty($pr['imagen_url'])) {
                                     $imgSrc = (strpos($pr['imagen_url'], 'http') === 0) 
                                         ? $pr['imagen_url'] 
-                                        : '/Tienda_perfumenes/' . ltrim($pr['imagen_url'], '/');
+                                        : BASE_PATH . '/' . ltrim($pr['imagen_url'], '/');
                                 }
                                 ?>
                                 <tr 

@@ -17,6 +17,73 @@ $es_admin   = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre =
 
 $accion = $_REQUEST['accion'] ?? '';
 
+if (!function_exists('asegurarColumnasReposicionRegalias')) {
+    function asegurarColumnasReposicionRegalias($conn) {
+        static $verificado = false;
+        if ($verificado) return;
+        $verificado = true;
+
+        $chk = @$conn->query("SHOW COLUMNS FROM regalias LIKE 'costo_repuesto'");
+        if ($chk && $chk->num_rows === 0) {
+            @$conn->query("
+                ALTER TABLE regalias
+                    ADD COLUMN costo_repuesto TINYINT(1) NOT NULL DEFAULT 0 AFTER status,
+                    ADD COLUMN deudor_usuario_id INT(11) NULL DEFAULT NULL AFTER costo_repuesto,
+                    ADD COLUMN fecha_reposicion DATETIME NULL DEFAULT NULL AFTER deudor_usuario_id
+            ");
+        }
+    }
+}
+asegurarColumnasReposicionRegalias($conn);
+
+function registrarIngresoReposicionCaja($conn, $usuarioId, $monto, $concepto) {
+    $monto = round(floatval($monto), 2);
+    if ($monto <= 0) {
+        return ['registrado' => false, 'caja_id' => 0];
+    }
+
+    // Buscar caja abierta (priorizar la del usuario actual; si no, cualquier caja abierta de un admin)
+    $cajaId = 0;
+    $stPropia = $conn->prepare("SELECT id FROM cajas WHERE status = 'ABIERTA' AND usuario_id = ? ORDER BY id DESC LIMIT 1");
+    if ($stPropia) {
+        $stPropia->bind_param("i", $usuarioId);
+        $stPropia->execute();
+        $rowC = $stPropia->get_result()->fetch_assoc();
+        $stPropia->close();
+        if ($rowC) $cajaId = intval($rowC['id']);
+    }
+
+    if ($cajaId <= 0) {
+        $resC = @$conn->query("
+            SELECT c.id
+            FROM cajas c
+            INNER JOIN usuarios u ON c.usuario_id = u.id
+            WHERE c.status = 'ABIERTA' AND u.rol_id = 1
+            ORDER BY c.id DESC
+            LIMIT 1
+        ");
+        if ($resC && $rowC = $resC->fetch_assoc()) {
+            $cajaId = intval($rowC['id']);
+        }
+    }
+
+    if ($cajaId <= 0) {
+        return ['registrado' => false, 'caja_id' => 0];
+    }
+
+    $conceptoLimpio = mb_substr(trim($concepto), 0, 250, 'UTF-8');
+    $fechaAhora     = date('Y-m-d H:i:s');
+    $stMov = $conn->prepare("INSERT INTO movimientos_caja (caja_id, usuario_id, tipo, monto, concepto, fecha) VALUES (?, ?, 'INGRESO', ?, ?, ?)");
+    if (!$stMov) {
+        return ['registrado' => false, 'caja_id' => 0];
+    }
+    $stMov->bind_param("iidss", $cajaId, $usuarioId, $monto, $conceptoLimpio, $fechaAhora);
+    $ok = $stMov->execute();
+    $stMov->close();
+
+    return ['registrado' => $ok, 'caja_id' => $cajaId];
+}
+
 function obtenerCostoUnitarioRegalia($conn, $prodId, $varId = null) {
     $prodId = intval($prodId);
     $varId  = intval($varId);
@@ -68,12 +135,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'registrar_regalia_suel
     }
 
     try {
-        $itemKey      = trim($_POST['item_key'] ?? ''); // formato: "prod_12" o "var_5"
-        $cantidad     = intval($_POST['cantidad'] ?? 1);
-        $cliente_id   = !empty($_POST['cliente_id']) ? intval($_POST['cliente_id']) : null;
-        $destinatario = trim($_POST['destinatario'] ?? '');
-        $motivo       = trim($_POST['motivo'] ?? 'Cortesía');
-        $notas        = trim($_POST['notas'] ?? '');
+        $itemKey          = trim($_POST['item_key'] ?? ''); // formato: "prod_12" o "var_5"
+        $cantidad         = intval($_POST['cantidad'] ?? 1);
+        $cliente_id       = !empty($_POST['cliente_id']) ? intval($_POST['cliente_id']) : null;
+        $destinatario     = trim($_POST['destinatario'] ?? '');
+        $motivo           = trim($_POST['motivo'] ?? 'Cortesía');
+        $notas            = trim($_POST['notas'] ?? '');
+        $tieneReposicion  = intval($_POST['tiene_reposicion'] ?? 0) === 1;
+        $deudorUsuarioId  = !empty($_POST['deudor_usuario_id']) ? intval($_POST['deudor_usuario_id']) : null;
+        $estadoReposicion = strtoupper(trim($_POST['estado_reposicion'] ?? 'PENDIENTE'));
+        $registrarEnCaja  = intval($_POST['registrar_en_caja'] ?? 0) === 1;
+
+        $costoRepuesto   = 0;
+        $fechaReposicion = null;
+        $deudorNombre    = '';
+
+        if ($tieneReposicion) {
+            if (!$deudorUsuarioId || $deudorUsuarioId <= 0) {
+                throw new Exception("Selecciona al administrador que repondrá el costo de este perfume.");
+            }
+            $stAdm = $conn->prepare("SELECT id, nombre FROM usuarios WHERE id = ? AND rol_id = 1 AND activo = 1 LIMIT 1");
+            $stAdm->bind_param("i", $deudorUsuarioId);
+            $stAdm->execute();
+            $admRow = $stAdm->get_result()->fetch_assoc();
+            $stAdm->close();
+            if (!$admRow) {
+                throw new Exception("El administrador seleccionado no es válido o está inactivo.");
+            }
+            $deudorNombre = $admRow['nombre'];
+
+            if ($estadoReposicion === 'REPUESTO') {
+                $costoRepuesto   = 1;
+                $fechaReposicion = date('Y-m-d H:i:s');
+            } else {
+                $costoRepuesto   = 0;
+                $fechaReposicion = null;
+            }
+        } else {
+            $deudorUsuarioId = null;
+            $costoRepuesto   = 0;
+            $fechaReposicion = null;
+            $registrarEnCaja = false;
+        }
 
         if ($cantidad <= 0) throw new Exception("La cantidad debe ser mayor a cero.");
         if ($itemKey === '') throw new Exception("Selecciona el perfume, variante o muestra a entregar.");
@@ -154,16 +257,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'registrar_regalia_suel
 
         $costoUnit  = obtenerCostoUnitarioRegalia($conn, $producto_id, $variante_id);
         $costoTotal = round($costoUnit * $cantidad, 2);
+        $fechaReg   = date('Y-m-d H:i:s');
 
         $stmtIns = $conn->prepare("
             INSERT INTO regalias (
                 origen, venta_id, promocion_regalia_id, producto_id, variante_id,
                 cantidad, costo_unitario, costo_total, cliente_id, destinatario,
-                motivo, notas, usuario_id, status, fecha
-            ) VALUES ('SIN_VENTA', NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVO', NOW())
+                motivo, notas, usuario_id, status, costo_repuesto, deudor_usuario_id, fecha_reposicion, fecha
+            ) VALUES ('SIN_VENTA', NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVO', ?, ?, ?, ?)
         ");
         $stmtIns->bind_param(
-            "iiiddisssi",
+            "iiiddisssiiiss",
             $producto_id,
             $variante_id,
             $cantidad,
@@ -173,7 +277,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'registrar_regalia_suel
             $destinatario,
             $motivo,
             $notas,
-            $usuario_id
+            $usuario_id,
+            $costoRepuesto,
+            $deudorUsuarioId,
+            $fechaReposicion,
+            $fechaReg
         );
         $stmtIns->execute();
         $regaliaId = $conn->insert_id;
@@ -181,24 +289,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'registrar_regalia_suel
 
         // Kardex
         $cantNeg = -$cantidad;
-        $notaKardex = "Salida por Regalía sin venta (#{$regaliaId}) - {$motivo} para {$destinatario}" . ($variante_id ? " (Variante #{$variante_id})" : "");
-        $stmtK = $conn->prepare("INSERT INTO movimientos_productos (producto_id, usuario_id, tipo_movimiento, cantidad_cambio, notas, fecha) VALUES (?, ?, 'REGALIA', ?, ?, NOW())");
-        $stmtK->bind_param("iiis", $producto_id, $usuario_id, $cantNeg, $notaKardex);
+        $notaKardex = "Salida por Regalía sin venta (#{$regaliaId}) - {$motivo} para {$destinatario}"
+            . ($variante_id ? " (Variante #{$variante_id})" : "")
+            . ($tieneReposicion ? ($costoRepuesto === 1 ? " [Costo Repuesto por {$deudorNombre}]" : " [Deudor: {$deudorNombre}]") : "");
+        $stmtK = $conn->prepare("INSERT INTO movimientos_productos (producto_id, usuario_id, tipo_movimiento, cantidad_cambio, notas, fecha) VALUES (?, ?, 'REGALIA', ?, ?, ?)");
+        $stmtK->bind_param("iiiss", $producto_id, $usuario_id, $cantNeg, $notaKardex, $fechaReg);
         $stmtK->execute();
         $stmtK->close();
 
+        // Ingreso opcional en Caja si ya fue repuesto hoy
+        $ingresoCajaInfo = ['registrado' => false, 'caja_id' => 0];
+        if ($costoRepuesto === 1 && $registrarEnCaja && $costoTotal > 0) {
+            $conceptoCaja = "Reposición costo regalía #RG-" . str_pad((string)$regaliaId, 3, '0', STR_PAD_LEFT) . " ({$nombreItem} x{$cantidad}) - {$deudorNombre}";
+            $ingresoCajaInfo = registrarIngresoReposicionCaja($conn, $usuario_id, $costoTotal, $conceptoCaja);
+        }
+
         // Auditoría
-        $descAud = "Artículo: {$nombreItem} x{$cantidad} | Para: {$destinatario} | Motivo: {$motivo} | Costo est.: C$ " . number_format($costoTotal, 2);
-        $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('regalias', ?, 'Regalía entregada sin venta', NULL, ?, ?, NOW())");
-        $stmtAud->bind_param("isi", $regaliaId, $descAud, $usuario_id);
+        $extraAud = '';
+        if ($tieneReposicion) {
+            $extraAud = ($costoRepuesto === 1)
+                ? " | Costo Repuesto por: {$deudorNombre}" . ($ingresoCajaInfo['registrado'] ? " (Ingreso en Caja #{$ingresoCajaInfo['caja_id']})" : "")
+                : " | Pendiente de reposición (Deudor: {$deudorNombre})";
+        }
+        $descAud = "Artículo: {$nombreItem} x{$cantidad} | Para: {$destinatario} | Motivo: {$motivo} | Costo est.: C$ " . number_format($costoTotal, 2) . $extraAud;
+        $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('regalias', ?, 'Regalía entregada sin venta', NULL, ?, ?, ?)");
+        $stmtAud->bind_param("isis", $regaliaId, $descAud, $usuario_id, $fechaReg);
         $stmtAud->execute();
         $stmtAud->close();
 
         $conn->commit();
 
+        $msgResp = "Regalía registrada correctamente ({$nombreItem} x{$cantidad}) y descontada del inventario.";
+        if ($tieneReposicion) {
+            if ($costoRepuesto === 1) {
+                $msgResp .= " Marcada como Costo Repuesto por {$deudorNombre} (no cuenta como pérdida).";
+                if ($registrarEnCaja && $costoTotal > 0) {
+                    $msgResp .= $ingresoCajaInfo['registrado']
+                        ? " Se registró el ingreso de C$ " . number_format($costoTotal, 2) . " en Caja."
+                        : " No se encontró una caja abierta para registrar el ingreso.";
+                }
+            } else {
+                $msgResp .= " Quedó asignada como Deudor a {$deudorNombre} (C$ " . number_format($costoTotal, 2) . ").";
+            }
+        }
+
         echo json_encode([
             "status"  => "success",
-            "message" => "Regalía registrada correctamente ({$nombreItem} x{$cantidad}) y descontada del inventario."
+            "message" => $msgResp
         ]);
         exit;
     } catch (Exception $e) {
@@ -274,6 +411,123 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'anular_regalia') {
         $conn->commit();
 
         echo json_encode(["status" => "success", "message" => "Regalía anulada y stock restaurado al inventario."]);
+        exit;
+    } catch (Exception $e) {
+        if ($conn) $conn->rollback();
+        echo json_encode(["status" => "error", "message" => $e->getMessage()]);
+        exit;
+    }
+}
+
+// ============================================================================
+// 2B. MARCAR REGALÍA COMO COSTO REPUESTO (SALDAR DEUDOR ADMIN)
+// ============================================================================
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'marcar_regalia_repuesta') {
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json');
+
+    if (!$es_admin) {
+        echo json_encode(["status" => "error", "message" => "Solo un administrador puede marcar reposiciones de costo."]);
+        exit;
+    }
+
+    try {
+        $id              = intval($_POST['id'] ?? 0);
+        $deudorPostId    = !empty($_POST['deudor_usuario_id']) ? intval($_POST['deudor_usuario_id']) : 0;
+        $registrarEnCaja = intval($_POST['registrar_en_caja'] ?? 0) === 1;
+        $notaReposicion  = trim($_POST['nota_reposicion'] ?? '');
+
+        if ($id <= 0) throw new Exception("ID de regalía inválido.");
+
+        $conn->begin_transaction();
+
+        $stmt = $conn->prepare("
+            SELECT r.*, p.nombre AS prod_nombre, vp.nombre_variante,
+                   ud.nombre AS deudor_nombre_actual
+            FROM regalias r
+            INNER JOIN productos p ON r.producto_id = p.id
+            LEFT JOIN variantes_producto vp ON r.variante_id = vp.id
+            LEFT JOIN usuarios ud ON r.deudor_usuario_id = ud.id
+            WHERE r.id = ?
+            FOR UPDATE
+        ");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $reg = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$reg) throw new Exception("Regalía no encontrada.");
+        if ($reg['status'] !== 'ACTIVO') throw new Exception("No se puede marcar como repuesta una regalía anulada.");
+        if (intval($reg['costo_repuesto'] ?? 0) === 1) {
+            throw new Exception("Esta regalía ya estaba marcada como Costo Repuesto.");
+        }
+
+        $deudorFinalId = intval($reg['deudor_usuario_id'] ?? 0);
+        $deudorNombre  = trim((string)($reg['deudor_nombre_actual'] ?? ''));
+
+        if ($deudorPostId > 0) {
+            $stAdm = $conn->prepare("SELECT id, nombre FROM usuarios WHERE id = ? AND rol_id = 1 AND activo = 1 LIMIT 1");
+            $stAdm->bind_param("i", $deudorPostId);
+            $stAdm->execute();
+            $admRow = $stAdm->get_result()->fetch_assoc();
+            $stAdm->close();
+            if (!$admRow) throw new Exception("El administrador seleccionado no es válido o está inactivo.");
+            $deudorFinalId = intval($admRow['id']);
+            $deudorNombre  = $admRow['nombre'];
+        }
+
+        if ($deudorFinalId <= 0) {
+            throw new Exception("Selecciona qué administrador repuso el costo de este perfume.");
+        }
+
+        $fechaAhora = date('Y-m-d H:i:s');
+        $notasNuevas = trim((string)($reg['notas'] ?? ''));
+        if ($notaReposicion !== '') {
+            $notasNuevas = ($notasNuevas !== '' ? $notasNuevas . ' | ' : '') . "Reposición: " . $notaReposicion;
+        }
+
+        $stmtUpd = $conn->prepare("
+            UPDATE regalias
+            SET costo_repuesto = 1,
+                deudor_usuario_id = ?,
+                fecha_reposicion = ?,
+                notas = ?
+            WHERE id = ?
+        ");
+        $stmtUpd->bind_param("issi", $deudorFinalId, $fechaAhora, $notasNuevas, $id);
+        $stmtUpd->execute();
+        $stmtUpd->close();
+
+        $nomArt     = !empty($reg['nombre_variante']) ? ($reg['prod_nombre'] . ' (' . $reg['nombre_variante'] . ')') : $reg['prod_nombre'];
+        $costoTotal = round(floatval($reg['costo_total'] ?? 0), 2);
+        $cant       = intval($reg['cantidad'] ?? 1);
+
+        $ingresoCajaInfo = ['registrado' => false, 'caja_id' => 0];
+        if ($registrarEnCaja && $costoTotal > 0) {
+            $conceptoCaja = "Reposición costo regalía #RG-" . str_pad((string)$id, 3, '0', STR_PAD_LEFT) . " ({$nomArt} x{$cant}) - {$deudorNombre}";
+            $ingresoCajaInfo = registrarIngresoReposicionCaja($conn, $usuario_id, $costoTotal, $conceptoCaja);
+        }
+
+        $valAnt  = !empty($reg['deudor_nombre_actual']) ? "Deudor pendiente: {$reg['deudor_nombre_actual']}" : "Asumido por tienda";
+        $descAud = "Costo Repuesto por {$deudorNombre} | {$nomArt} x{$cant} | Monto: C$ " . number_format($costoTotal, 2)
+            . ($ingresoCajaInfo['registrado'] ? " | Ingreso en Caja #{$ingresoCajaInfo['caja_id']}" : "")
+            . ($notaReposicion !== '' ? " | Nota: {$notaReposicion}" : "");
+
+        $stmtAud = $conn->prepare("INSERT INTO auditoria_cambios (tabla_afectada, registro_id, campo_modificado, valor_anterior, valor_nuevo, usuario_id, fecha) VALUES ('regalias', ?, 'Costo repuesto', ?, ?, ?, ?)");
+        $stmtAud->bind_param("issis", $id, $valAnt, $descAud, $usuario_id, $fechaAhora);
+        $stmtAud->execute();
+        $stmtAud->close();
+
+        $conn->commit();
+
+        $msg = "Regalía marcada como Costo Repuesto por {$deudorNombre} (C$ " . number_format($costoTotal, 2) . "). Ya no se descontará como pérdida en Ganancias Reales.";
+        if ($registrarEnCaja && $costoTotal > 0) {
+            $msg .= $ingresoCajaInfo['registrado']
+                ? " Se registró el ingreso en la Caja abierta."
+                : " No había una caja abierta, así que solo se marcó la reposición.";
+        }
+
+        echo json_encode(["status" => "success", "message" => $msg]);
         exit;
     } catch (Exception $e) {
         if ($conn) $conn->rollback();
@@ -631,6 +885,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'exportar_regalias') {
     $where  = ["1=1"];
     if (in_array($origen, ['PROMOCION', 'CORTESIA_VENTA', 'SIN_VENTA'])) {
         $where[] = "r.origen = '" . $conn->real_escape_string($origen) . "'";
+    } elseif ($origen === 'DEUDORES') {
+        $where[] = "r.status = 'ACTIVO' AND r.deudor_usuario_id IS NOT NULL AND COALESCE(r.costo_repuesto, 0) = 0";
+    } elseif ($origen === 'REPUESTO') {
+        $where[] = "r.status = 'ACTIVO' AND COALESCE(r.costo_repuesto, 0) = 1";
     }
 
     $sql = "
@@ -640,7 +898,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'exportar_regalias') {
                v.numero_factura,
                pr.nombre AS promo_nombre,
                COALESCE(c.nombre, r.destinatario, 'General') AS destinatario_real,
-               COALESCE(u.nombre, 'Usuario') AS usuario_nombre
+               COALESCE(u.nombre, 'Usuario') AS usuario_nombre,
+               ud.nombre AS deudor_nombre
         FROM regalias r
         INNER JOIN productos p ON r.producto_id = p.id
         LEFT JOIN variantes_producto vp ON r.variante_id = vp.id
@@ -648,6 +907,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'exportar_regalias') {
         LEFT JOIN promociones_regalias pr ON r.promocion_regalia_id = pr.id
         LEFT JOIN clientes c ON r.cliente_id = c.id
         LEFT JOIN usuarios u ON r.usuario_id = u.id
+        LEFT JOIN usuarios ud ON r.deudor_usuario_id = ud.id
         WHERE " . implode(" AND ", $where) . "
         ORDER BY r.id DESC
     ";
@@ -671,6 +931,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'exportar_regalias') {
         "Equiv. ($ USD)",
         "Cliente / Destinatario",
         "Motivo",
+        "Deudor / Reposición",
         "Responsable",
         "Estado",
         "Notas"
@@ -683,6 +944,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'exportar_regalias') {
             $ref = !empty($row['numero_factura']) ? ('Fac #' . $row['numero_factura']) : 'Sin factura';
             if (!empty($row['promo_nombre'])) $ref .= ' | Promo: ' . $row['promo_nombre'];
             $costoTot = floatval($row['costo_total']);
+            $esRepuesto = intval($row['costo_repuesto'] ?? 0) === 1;
+            $deudorNom  = trim((string)($row['deudor_nombre'] ?? ''));
+            if ($esRepuesto) {
+                $estadoRep = 'Costo Repuesto' . ($deudorNom !== '' ? ' (' . $deudorNom . ')' : '');
+            } elseif ($deudorNom !== '') {
+                $estadoRep = 'Deudor pendiente: ' . $deudorNom;
+            } else {
+                $estadoRep = 'Asumido por tienda';
+            }
 
             fputcsv($out, [
                 date('d/m/Y H:i', strtotime($row['fecha'])),
@@ -696,6 +966,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'exportar_regalias') {
                 number_format($costoTot / $tasaCambio, 2, '.', ''),
                 $row['destinatario_real'],
                 $row['motivo'],
+                $estadoRep,
                 $row['usuario_nombre'],
                 $row['status'],
                 $row['notas'] ?? ''

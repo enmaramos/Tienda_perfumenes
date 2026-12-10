@@ -33,7 +33,7 @@ function resolverUrlImagen($url) {
     }
     $partes = explode('/', $limpio);
     $partesEncoded = array_map('rawurlencode', $partes);
-    return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
+    return BASE_PATH . '/' . implode('/', $partesEncoded);
 }
 
 // Consultar todas las promociones registradas con soporte para variantes
@@ -1011,7 +1011,7 @@ if ($res_variantes) {
             limpio = 'uploads/productos/' + limpio;
         }
         const partes = limpio.split('/').map(encodeURIComponent);
-        return '/Tienda_perfumenes/' + partes.join('/');
+        return (window.APP_BASE || '') + '/' + partes.join('/');
     }
 
     function mostrarSinImagenPreview() {

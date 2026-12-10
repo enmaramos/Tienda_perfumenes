@@ -40,6 +40,65 @@ function filtrarHistorialRegalias(texto) {
     });
 }
 
+function filtrarPorDeudorRegalia(nombre) {
+    const inp = document.getElementById("buscador-regalias");
+    if (inp) {
+        inp.value = nombre || "";
+        inp.focus();
+    }
+    filtrarHistorialRegalias(nombre || "");
+}
+
+function actualizarPreviewCostoReposicion() {
+    const lbl = document.getElementById("reg-costo-reponer-preview");
+    if (!lbl) return;
+    const key = (document.getElementById("reg_item_key")?.value || "").trim();
+    const cant = Math.max(1, parseInt(document.getElementById("reg_cantidad")?.value || "1", 10) || 1);
+    const todos = Array.isArray(window.articulosRegaliaAdmin) ? window.articulosRegaliaAdmin : [];
+    const art = todos.find(a => a.key === key);
+
+    if (!art) {
+        lbl.textContent = "Selecciona un perfume";
+        return;
+    }
+    const costoUnit = Number(art.costo || 0);
+    const costoTot = costoUnit * cant;
+    const tasa = (typeof window.TASA_CAMBIO_REG === "number" && window.TASA_CAMBIO_REG > 0) ? window.TASA_CAMBIO_REG : 36.62;
+    if (costoTot <= 0) {
+        lbl.textContent = "C$ 0.00 (Sin precio de compra registrado)";
+    } else {
+        lbl.textContent = `C$ ${costoTot.toFixed(2)} (≈ $${(costoTot / tasa).toFixed(2)} USD)`;
+    }
+}
+
+function toggleBloqueReposicionRegalia() {
+    const chk = document.getElementById("reg_tiene_reposicion");
+    const bloque = document.getElementById("bloque-reposicion-regalia");
+    const selDeudor = document.getElementById("reg_deudor_usuario_id");
+    const activo = Boolean(chk && chk.checked);
+
+    if (bloque) bloque.classList.toggle("hidden", !activo);
+    if (selDeudor) {
+        selDeudor.required = activo;
+        if (!activo) selDeudor.value = "";
+    }
+    toggleCajaReposicionRegalia();
+    actualizarPreviewCostoReposicion();
+}
+
+function toggleCajaReposicionRegalia() {
+    const chk = document.getElementById("reg_tiene_reposicion");
+    const radioRep = document.querySelector('input[name="estado_reposicion"][value="REPUESTO"]');
+    const bloqueCaja = document.getElementById("bloque-caja-reposicion-regalia");
+    const chkCaja = document.getElementById("reg_registrar_en_caja");
+    const mostrar = Boolean(chk && chk.checked && radioRep && radioRep.checked);
+
+    if (bloqueCaja) bloqueCaja.classList.toggle("hidden", !mostrar);
+    if (!mostrar && chkCaja) chkCaja.checked = false;
+}
+
+document.getElementById("reg_cantidad")?.addEventListener("input", actualizarPreviewCostoReposicion);
+
 // ============================================================================
 // 1. REGALÍA SIN VENTA (CON BUSCADOR VISUAL, IMÁGENES Y SOLO STOCK > 0)
 // ============================================================================
@@ -194,12 +253,38 @@ function seleccionarArticuloRegaliaSuelta(key) {
     }
 
     if (lista) lista.classList.add("hidden");
+    actualizarPreviewCostoReposicion();
 }
 
 function limpiarSeleccionRegaliaSuelta() {
     seleccionarArticuloRegaliaSuelta("");
     abrirListaRegaliaSuelta();
+    actualizarPreviewCostoReposicion();
     document.getElementById("reg-suelta-buscar")?.focus();
+}
+
+function cambiarTipoDestinatarioRegalia(tipo) {
+    const esCliente = (tipo === "cliente");
+    const wrapExt = document.getElementById("wrap-reg-destinatario");
+    const wrapCli = document.getElementById("wrap-reg-cliente");
+    const btnExt  = document.getElementById("btn-dest-externo");
+    const btnCli  = document.getElementById("btn-dest-cliente");
+    const inpDest = document.getElementById("reg_destinatario");
+    const selCli  = document.getElementById("reg_cliente_id");
+
+    if (wrapExt) wrapExt.classList.toggle("hidden", esCliente);
+    if (wrapCli) wrapCli.classList.toggle("hidden", !esCliente);
+
+    const clsActivo   = "px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer bg-rose-600 text-white shadow-2xs";
+    const clsInactivo = "px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-rose-800 hover:bg-rose-50";
+    if (btnExt) btnExt.className = esCliente ? clsInactivo : clsActivo;
+    if (btnCli) btnCli.className = esCliente ? clsActivo : clsInactivo;
+
+    if (esCliente) {
+        if (inpDest) inpDest.value = "";
+    } else {
+        if (selCli) selCli.value = "";
+    }
 }
 
 function abrirModalRegaliaSuelta() {
@@ -208,6 +293,8 @@ function abrirModalRegaliaSuelta() {
     if (inpBusq) inpBusq.value = "";
     document.getElementById("btn-limpiar-buscar-reg-suelta")?.classList.add("hidden");
     seleccionarArticuloRegaliaSuelta("");
+    cambiarTipoDestinatarioRegalia("externo");
+    toggleBloqueReposicionRegalia();
     abrirListaRegaliaSuelta();
 
     const m = document.getElementById("modal-regalia-suelta");
@@ -240,13 +327,26 @@ document.getElementById("form-regalia-suelta")?.addEventListener("submit", async
         return;
     }
 
+    const chkRep = document.getElementById("reg_tiene_reposicion");
+    const selDeud = document.getElementById("reg_deudor_usuario_id");
+    if (chkRep && chkRep.checked && (!selDeud || !selDeud.value)) {
+        Swal.fire({
+            icon: "warning",
+            title: "Selecciona el administrador deudor",
+            text: "Indica a qué administrador se le cobrará o quién repondrá el costo de este perfume.",
+            confirmButtonColor: "#e11d48"
+        });
+        selDeud?.focus();
+        return;
+    }
+
     const btn = document.getElementById("btn-submit-regalia-suelta");
     if (btn) { btn.disabled = true; btn.textContent = "Guardando..."; }
 
     try {
         const fd = new FormData(this);
         fd.append("accion", "registrar_regalia_suelta");
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_regalias.php", { method: "POST", body: fd });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php`, { method: "POST", body: fd });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -279,13 +379,107 @@ function confirmarAnularRegalia(id, nombre) {
         const fd = new FormData();
         fd.append("accion", "anular_regalia");
         fd.append("id", id);
-        const r = await fetch("/Tienda_perfumenes/controllers/crud_regalias.php", { method: "POST", body: fd });
+        const r = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php`, { method: "POST", body: fd });
         const data = await r.json();
         if (data.status === "success") {
             await Swal.fire({ icon: "success", title: "Anulada", text: data.message, confirmButtonColor: "#e11d48" });
             window.location.reload();
         } else {
             Swal.fire({ icon: "error", title: "Error", text: data.message, confirmButtonColor: "#e11d48" });
+        }
+    });
+}
+
+function marcarRegaliaRepuesta(id) {
+    const r = (window.historialRegaliasMap || {})[id];
+    if (!r) return;
+
+    const admins = Array.isArray(window.adminsDeudoresReg) ? window.adminsDeudoresReg : [];
+    const deudorActualId = parseInt(r.deudor_usuario_id || 0, 10) || 0;
+    const costoFmt = Number(r.costo_total || 0).toFixed(2);
+    const hayCaja = Boolean(window.HAY_CAJA_ABIERTA_REG);
+
+    const opcionesAdmins = admins.map(a => {
+        const sel = (deudorActualId === parseInt(a.id, 10)) ? "selected" : "";
+        const nomEsc = String(a.nombre || "").replace(/</g, "&lt;");
+        return `<option value="${a.id}" ${sel}>${nomEsc}</option>`;
+    }).join("");
+
+    const nomEsc = String(r.nombre_completo || r.prod_nombre || "Perfume").replace(/</g, "&lt;");
+
+    Swal.fire({
+        title: "Marcar Costo Repuesto",
+        html: `
+            <div class="text-left text-xs space-y-3 mt-2">
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <div class="font-extrabold text-emerald-950">${nomEsc} (${r.cantidad} ud${r.cantidad === 1 ? "" : "s"})</div>
+                    <div class="text-emerald-800 mt-0.5">Costo a reponer: <b>C$ ${costoFmt}</b></div>
+                    <div class="text-[11px] text-emerald-700/90 mt-1">Al confirmar, este costo dejará de restarse en <b>Ganancias Reales</b>.</div>
+                </div>
+                <div>
+                    <label class="block font-bold text-zinc-700 mb-1">Administrador que repone el costo *</label>
+                    <select id="swal-rep-deudor" class="w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white text-xs font-semibold text-zinc-900">
+                        <option value="">— Selecciona un administrador —</option>
+                        ${opcionesAdmins}
+                    </select>
+                </div>
+                ${hayCaja && Number(r.costo_total || 0) > 0 ? `
+                    <label class="flex items-start gap-2 p-2.5 rounded-xl bg-zinc-50 border border-zinc-200 cursor-pointer">
+                        <input type="checkbox" id="swal-rep-caja" checked class="mt-0.5 w-4 h-4 accent-emerald-600">
+                        <span class="text-[11px] text-zinc-700">
+                            Registrar <b>C$ ${costoFmt}</b> como <b class="text-emerald-700">Ingreso en la Caja abierta</b>
+                        </span>
+                    </label>
+                ` : `
+                    <div class="p-2 rounded-xl bg-zinc-50 border border-zinc-200 text-[11px] text-zinc-500">
+                        No hay una caja abierta en este momento (solo se marcará como Costo Repuesto).
+                    </div>
+                `}
+                <div>
+                    <label class="block font-bold text-zinc-700 mb-1">Nota opcional</label>
+                    <input type="text" id="swal-rep-nota" placeholder="Ej: Pagado en efectivo / transferencia..." class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-xs text-zinc-900">
+                </div>
+            </div>
+        `,
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#059669",
+        cancelButtonColor: "#181114",
+        confirmButtonText: "Confirmar Reposición",
+        cancelButtonText: "Cancelar",
+        reverseButtons: true,
+        preConfirm: () => {
+            const deudorId = (document.getElementById("swal-rep-deudor")?.value || "").trim();
+            if (!deudorId) {
+                Swal.showValidationMessage("Selecciona qué administrador repuso el costo.");
+                return false;
+            }
+            return {
+                deudor_usuario_id: deudorId,
+                registrar_en_caja: document.getElementById("swal-rep-caja")?.checked ? "1" : "0",
+                nota_reposicion: (document.getElementById("swal-rep-nota")?.value || "").trim()
+            };
+        }
+    }).then(async (res) => {
+        if (!res.isConfirmed || !res.value) return;
+        try {
+            const fd = new FormData();
+            fd.append("accion", "marcar_regalia_repuesta");
+            fd.append("id", id);
+            fd.append("deudor_usuario_id", res.value.deudor_usuario_id);
+            fd.append("registrar_en_caja", res.value.registrar_en_caja);
+            fd.append("nota_reposicion", res.value.nota_reposicion);
+
+            const resp = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php`, { method: "POST", body: fd });
+            const data = await resp.json();
+            if (data.status === "success") {
+                await Swal.fire({ icon: "success", title: "¡Costo Repuesto!", text: data.message, confirmButtonColor: "#059669" });
+                window.location.reload();
+            } else {
+                Swal.fire({ icon: "error", title: "No se pudo actualizar", text: data.message, confirmButtonColor: "#e11d48" });
+            }
+        } catch (err) {
+            Swal.fire({ icon: "error", title: "Error de conexión", text: "No se pudo comunicar con el servidor.", confirmButtonColor: "#e11d48" });
         }
     });
 }
@@ -341,7 +535,7 @@ function mostrarImagenExistentePromoReg(rutaRelativa) {
     if (rutaRelativa && String(rutaRelativa).trim() !== "") {
         const clean = String(rutaRelativa).replace(/^\/+/, "");
         if (img) {
-            img.src = `/Tienda_perfumenes/${clean}`;
+            img.src = `${window.APP_BASE || ''}/${clean}`;
             img.classList.remove("hidden");
         }
         if (placeholder) placeholder.classList.add("hidden");
@@ -551,7 +745,7 @@ function abrirModalPromoRegalia() {
 
 async function editarPromoRegalia(id) {
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_regalias.php?accion=obtener_promo_regalia&id=${id}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php?accion=obtener_promo_regalia&id=${id}`);
         const data = await res.json();
         if (data.status !== "success" || !data.promo) {
             Swal.fire({ icon: "error", title: "Error", text: data.message || "No encontrada", confirmButtonColor: "#e11d48" });
@@ -665,7 +859,7 @@ document.getElementById("form-promo-regalia")?.addEventListener("submit", async 
     try {
         const fd = new FormData(this);
         fd.append("accion", "guardar_promo_regalia");
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_regalias.php", { method: "POST", body: fd });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php`, { method: "POST", body: fd });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -690,7 +884,7 @@ async function cambiarEstadoPromoRegalia(id, activo, limpiarFechaFin = false) {
     if (limpiarFechaFin) {
         fd.append("limpiar_fecha_fin", "1");
     }
-    const res = await fetch("/Tienda_perfumenes/controllers/crud_regalias.php", { method: "POST", body: fd });
+    const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php`, { method: "POST", body: fd });
     return await res.json();
 }
 
@@ -949,6 +1143,23 @@ function verDetalleHistorialRegalia(id) {
     document.getElementById("ver-hist-destinatario").textContent = r.destinatario || "General";
     document.getElementById("ver-hist-motivo").textContent = r.motivo || "—";
 
+    const repRow = document.getElementById("ver-hist-reposicion-row");
+    const repEl = document.getElementById("ver-hist-reposicion");
+    if (repRow && repEl) {
+        if (r.costo_repuesto) {
+            const deudTxt = r.deudor_nombre ? ` por ${r.deudor_nombre}` : "";
+            const fechaTxt = r.fecha_reposicion ? ` (${r.fecha_reposicion})` : "";
+            repEl.innerHTML = `<span class="text-emerald-700">✓ Costo Repuesto${deudTxt}${fechaTxt}</span>`;
+            repRow.classList.remove("hidden");
+        } else if (r.deudor_usuario_id && r.deudor_usuario_id > 0) {
+            repEl.innerHTML = `<span class="text-red-700">⚠ Deudor pendiente: ${r.deudor_nombre || "Admin"}</span>`;
+            repRow.classList.remove("hidden");
+        } else {
+            repEl.innerHTML = `<span class="text-zinc-600">Asumido por la tienda</span>`;
+            repRow.classList.remove("hidden");
+        }
+    }
+
     const notasRow = document.getElementById("ver-hist-notas-row");
     const notasEl = document.getElementById("ver-hist-notas");
     if (r.notas && r.notas.trim() !== "" && notasRow && notasEl) {
@@ -995,7 +1206,7 @@ function eliminarPromoRegalia(id, nombre) {
         const fd = new FormData();
         fd.append("accion", "eliminar_promo_regalia");
         fd.append("id", id);
-        const r = await fetch("/Tienda_perfumenes/controllers/crud_regalias.php", { method: "POST", body: fd });
+        const r = await fetch(`${window.APP_BASE || ''}/controllers/crud_regalias.php`, { method: "POST", body: fd });
         const data = await r.json();
         if (data.status === "success") {
             window.location.href = "regalias.php?tab=promos";
@@ -1006,5 +1217,5 @@ function eliminarPromoRegalia(id, nombre) {
 }
 
 function exportarRegaliasExcel(origen) {
-    window.location.href = `/Tienda_perfumenes/controllers/crud_regalias.php?accion=exportar_regalias&origen=${encodeURIComponent(origen || 'todos')}`;
+    window.location.href = `${window.APP_BASE || ''}/controllers/crud_regalias.php?accion=exportar_regalias&origen=${encodeURIComponent(origen || 'todos')}`;
 }

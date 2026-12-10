@@ -19,7 +19,7 @@
 <script>
 // Motor silencioso de respaldo automático diario (funciona en XAMPP local y en hosting web sin cron del servidor)
 (function () {
-    const endpoint = '../../controllers/respaldos.php?accion=verificar_auto';
+    const endpoint = (window.APP_BASE || '') + '/controllers/respaldos.php?accion=verificar_auto';
     let enCurso = false;
 
     async function revisarRespaldoAuto() {

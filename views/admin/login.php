@@ -32,18 +32,18 @@ $pwaFullBase = $pwaOrigin . $pwaBase;
 
 <head>
     <meta charset="utf-8" />
-    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
     <title>SIGOP – Perfumería Garagon | Acceso</title>
 
-    <!-- PWA & Favicon -->
-    <link rel="manifest" href="<?= $pwaFullBase ?>/manifest.json" crossorigin="use-credentials" data-sw="<?= $pwaFullBase ?>/sw.js">
+    <!-- PWA & Favicon (Android, Escritorio e iOS/iPhone) -->
+    <link rel="manifest" href="<?= $pwaFullBase ?>/manifest.json" data-sw="<?= $pwaFullBase ?>/sw.js">
     <meta name="theme-color" content="#4c0519">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Garagon SIGOP">
-    <link rel="apple-touch-icon" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
-    <link rel="icon" type="image/png" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= $pwaFullBase ?>/assets/img/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
     <script>
         window.PWA_BASE_PATH = <?= json_encode($pwaBase) ?>;
         window.__pwaDeferredPrompt = null;
@@ -289,7 +289,7 @@ $pwaFullBase = $pwaOrigin . $pwaBase;
         });
     </script>
 
-    <script src="<?= $pwaFullBase ?>/assets/js/pwa.js?v=5"></script>
+    <script src="<?= $pwaFullBase ?>/assets/js/pwa.js?v=6"></script>
     <script src="../../assets/js/login.js?123454"></script>
 </body>
 

@@ -61,7 +61,7 @@ async function abrirModalNuevaCompra() {
 
     try {
         const respuesta = await fetch(
-            "/Tienda_perfumenes/controllers/generar_N_fac.php?accion=obtener_codigo"
+            `${window.APP_BASE || ''}/controllers/generar_N_fac.php?accion=obtener_codigo`
         );
 
         if (!respuesta.ok) {
@@ -395,7 +395,7 @@ async function cargarProductosPorProveedor(proveedorId) {
         </div>`;
 
     try {
-        const respuesta = await fetch(`/Tienda_perfumenes/controllers/crud_compras.php?accion=obtener_productos_proveedor&proveedor_id=${proveedorId}`);
+        const respuesta = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php?accion=obtener_productos_proveedor&proveedor_id=${proveedorId}`);
 
         if (!respuesta.ok) {
             throw new Error(`Error HTTP: ${respuesta.status}`);
@@ -417,7 +417,7 @@ async function cargarProductosPorProveedor(proveedorId) {
         contenedor.innerHTML = "";
 
         productos.forEach(prod => {
-            const imagenUrl = prod.imagen_url ? `/Tienda_perfumenes/${prod.imagen_url}` : null;
+            const imagenUrl = prod.imagen_url ? `${window.APP_BASE || ''}/${prod.imagen_url}` : null;
             const esActivo = parseInt(prod.activo) === 1;
             const variantes = Array.isArray(prod.variantes) ? prod.variantes : [];
 
@@ -444,7 +444,7 @@ async function cargarProductosPorProveedor(proveedorId) {
                 let filasVariantes = "";
                 variantes.forEach(v => {
                     const varActiva = esActivo && parseInt(v.activo) === 1;
-                    const imgVar = v.imagen_url ? `/Tienda_perfumenes/${v.imagen_url}` : imagenUrl;
+                    const imgVar = v.imagen_url ? `${window.APP_BASE || ''}/${v.imagen_url}` : imagenUrl;
                     const detallesExtra = [
                         v.medida ? v.medida : null,
                         v.color ? `Color: ${v.color}` : null
@@ -697,7 +697,7 @@ function agregarAlCarrito(producto, variante = null) {
             stock_actual: variante ? parseInt(variante.stock_actual || 0) : parseInt(producto.stock_actual || 0),
             stock_maximo: variante ? parseInt(variante.stock_maximo || 0) : parseInt(producto.stock_maximo || 0),
             stock_minimo: variante ? parseInt(variante.stock_minimo || 0) : parseInt(producto.stock_minimo || 0),
-            imagen_url: imgPath ? `/Tienda_perfumenes/${imgPath}` : null
+            imagen_url: imgPath ? `${window.APP_BASE || ''}/${imgPath}` : null
         });
     }
 
@@ -1105,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         try {
-            const respuesta = await fetch("/Tienda_perfumenes/controllers/crud_compras.php", {
+            const respuesta = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php`, {
                 method: "POST",
                 body: datos
             });
@@ -1213,7 +1213,7 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
     modal.classList.add("flex");
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_compras.php?accion=obtener_detalle_compra&compra_id=${compraId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php?accion=obtener_detalle_compra&compra_id=${compraId}`);
         const data = await res.json();
 
         if (data.status === "success") {
@@ -1245,7 +1245,7 @@ async function abrirModalFinalizar(compraId, numeroOrden) {
 
             contenedor.innerHTML = "";
             data.items.forEach(it => {
-                const img = it.imagen_url ? `/Tienda_perfumenes/${it.imagen_url}` : null;
+                const img = it.imagen_url ? `${window.APP_BASE || ''}/${it.imagen_url}` : null;
 
                 contenedor.innerHTML += `
                     <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-rose-200/80 gap-3 shadow-2xs">
@@ -1332,7 +1332,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 datos.append("motivo_nota", notas);
                 datos.append("items_recibidos", JSON.stringify(itemsRecibidos));
 
-                const res = await fetch("/Tienda_perfumenes/controllers/crud_compras.php", {
+                const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php`, {
                     method: "POST",
                     body: datos
                 });
@@ -1435,7 +1435,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 datos.append("nuevo_estado", "CANCELADO");
                 datos.append("motivo_nota", motivo);
 
-                const res = await fetch("/Tienda_perfumenes/controllers/crud_compras.php", {
+                const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php`, {
                     method: "POST",
                     body: datos
                 });
@@ -1550,7 +1550,7 @@ async function anularCompraRecibida(compraId, numeroOrden, totalUnidades = 0) {
         datos.append('compra_id', compraId);
         datos.append('motivo_nota', motivo);
 
-        const res = await fetch('/Tienda_perfumenes/controllers/crud_compras.php', {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php`, {
             method: 'POST',
             body: datos
         });
@@ -1715,7 +1715,7 @@ async function verDetalleCompra(compraId) {
     modal.classList.add("flex");
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_compras.php?accion=obtener_detalle_compra&compra_id=${compraId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_compras.php?accion=obtener_detalle_compra&compra_id=${compraId}`);
         const data = await res.json();
 
         if (data.status === "success") {
@@ -1776,7 +1776,7 @@ async function verDetalleCompra(compraId) {
                 
                 sumaUnidades += cant;
                 sumaSubtotalProds += sub;
-                const img = it.imagen_url ? `/Tienda_perfumenes/${it.imagen_url}` : null;
+                const img = it.imagen_url ? `${window.APP_BASE || ''}/${it.imagen_url}` : null;
 
                 tabla.innerHTML += `
                     <tr class="hover:bg-rose-50/40 transition">
@@ -1851,7 +1851,7 @@ function imprimirComprobanteCompra() {
     const numOrden = document.getElementById("detalle_txt_orden").textContent;
     
     // Ruta a tu imagen dentro del proyecto
-    const rutaLogo = "/Tienda_perfumenes/assets/img/garagon_logo_formal_corners.png"; 
+    const rutaLogo = `${window.APP_BASE || ''}/assets/img/garagon_logo_formal_corners.png`; 
 
     const ventana = window.open('', '_blank');
     ventana.document.write(`

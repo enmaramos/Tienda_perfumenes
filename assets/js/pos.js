@@ -3,6 +3,9 @@ let articulosRegaliaPOS = window.articulosRegaliaPOS || [];
 let promosRegaliaPOS = window.promosRegaliaPOS || [];
 const esAdminPOS = Boolean(window.esAdminPOS);
 let clientesPOS = window.clientesPOS || [];
+let historialMayoristaClientesPOS = window.historialMayoristaClientesPOS || {};
+const MIN_UNIDADES_MAYORISTA_POS = parseInt(window.MIN_UNIDADES_MAYORISTA, 10) || 3;
+const MESES_VIGENCIA_MAYORISTA_POS = parseInt(window.MESES_VIGENCIA_MAYORISTA, 10) || 2;
 let clienteSeleccionadoIdPOS = 1;
 let monedaPrimaPOS = 'NIO';
 let hayCajaAbiertaPOS = Boolean(window.hayCajaAbiertaPOS);
@@ -15,6 +18,184 @@ const IVA_TASA = 0; // Oculto / 0% por solicitud
 
 function esItemRegaliaPOS(item) {
     return Boolean(item && (item.es_regalia || item.tipo_precio === 'REGALIA'));
+}
+
+function obtenerClaveArticuloMayoristaPOS(productoId, varianteId) {
+    const vid = varianteId ? parseInt(varianteId, 10) : 0;
+    if (vid > 0) return `var_${vid}`;
+    return `prod_${parseInt(productoId, 10) || 0}`;
+}
+
+function obtenerHistorialMayoristaClienteActualPOS() {
+    const cid = parseInt(clienteSeleccionadoIdPOS, 10) || 1;
+    if (cid <= 1) return null;
+    return historialMayoristaClientesPOS[cid] || historialMayoristaClientesPOS[String(cid)] || null;
+}
+
+function obtenerInfoMayoristaHistorialItemPOS(productoId, varianteId) {
+    const hist = obtenerHistorialMayoristaClienteActualPOS();
+    if (!hist || !hist.vigente || !hist.articulos) return null;
+    const clave = obtenerClaveArticuloMayoristaPOS(productoId, varianteId);
+    return hist.articulos[clave] || null;
+}
+
+function obtenerTotalUnidadesPagadasTicketPOS() {
+    return ticketPOS.reduce((acc, it) => {
+        if (esItemRegaliaPOS(it)) return acc;
+        return acc + (parseInt(it.cantidad, 10) || 0);
+    }, 0);
+}
+
+function recalcularTarifasMayoristaPOS(resetManual = false) {
+    const totalPagadas = obtenerTotalUnidadesPagadasTicketPOS();
+    const aplicaPorCantidad = (totalPagadas >= MIN_UNIDADES_MAYORISTA_POS);
+
+    ticketPOS.forEach(item => {
+        if (esItemRegaliaPOS(item)) return;
+        if (resetManual) {
+            item.tarifa_manual = false;
+        }
+        if (item.tarifa_manual) return;
+
+        const pm = parseFloat(item.precio_mayorista);
+        const tienePrecioMay = (item.precio_mayorista !== null && !isNaN(pm) && pm > 0);
+        const infoHist = obtenerInfoMayoristaHistorialItemPOS(item.producto_id, item.variante_id);
+
+        if (tienePrecioMay && (modoMayoristaActivo || aplicaPorCantidad || Boolean(infoHist))) {
+            item.precio = pm;
+            item.tipo_precio = 'MAYORISTA';
+            item.motivo_mayorista = aplicaPorCantidad ? 'CANTIDAD' : (infoHist ? 'HISTORIAL' : 'MANUAL');
+            item.mayorista_vence_fmt = infoHist ? (infoHist.vence_fmt || '') : '';
+        } else {
+            item.precio = parseFloat(item.precio_regular);
+            item.tipo_precio = 'DETALLE';
+            item.motivo_mayorista = null;
+            item.mayorista_vence_fmt = '';
+        }
+    });
+}
+
+function actualizarBarraMayoristaTicketPOS() {
+    const barra = document.getElementById("pos-barra-mayorista-ticket");
+    if (!barra) return;
+
+    const totalPagadas = obtenerTotalUnidadesPagadasTicketPOS();
+    if (totalPagadas <= 0) {
+        barra.classList.add("hidden");
+        barra.innerHTML = "";
+        return;
+    }
+
+    const cid = parseInt(clienteSeleccionadoIdPOS, 10) || 1;
+    const itemsPorHistorial = ticketPOS.filter(it => !esItemRegaliaPOS(it) && it.tipo_precio === 'MAYORISTA' && it.motivo_mayorista === 'HISTORIAL').length;
+
+    if (totalPagadas >= MIN_UNIDADES_MAYORISTA_POS) {
+        barra.className = "text-[10px] px-2.5 py-1.5 rounded-lg border bg-emerald-50 border-emerald-300 text-emerald-900 flex items-center justify-between gap-2";
+        barra.innerHTML = `
+            <span class="font-extrabold flex items-center gap-1">
+                <i class="ph-bold ph-seal-check text-emerald-600 text-xs shrink-0"></i>
+                <span>Precio Por Mayor activo (${totalPagadas} uds)</span>
+            </span>
+            <span class="font-semibold text-emerald-700 shrink-0">${cid > 1 ? `Activa ${MESES_VIGENCIA_MAYORISTA_POS} meses` : 'Tarifa docena'}</span>
+        `;
+    } else {
+        const faltan = MIN_UNIDADES_MAYORISTA_POS - totalPagadas;
+        if (itemsPorHistorial > 0) {
+            barra.className = "text-[10px] px-2.5 py-1.5 rounded-lg border bg-amber-50 border-amber-300 text-amber-950 flex items-center justify-between gap-2";
+            barra.innerHTML = `
+                <span class="font-bold flex items-center gap-1">
+                    <i class="ph-bold ph-sparkle text-amber-600 text-xs shrink-0"></i>
+                    <span>Por Mayor aplicado por historial (2m)</span>
+                </span>
+                <span class="text-[9px] font-bold text-amber-800 shrink-0">+${faltan} ud${faltan === 1 ? '' : 's'} p/ todo el ticket</span>
+            `;
+        } else {
+            barra.className = "text-[10px] px-2.5 py-1.5 rounded-lg border bg-amber-50/70 border-amber-200 text-amber-900 flex items-center justify-between gap-2";
+            barra.innerHTML = `
+                <span class="font-semibold flex items-center gap-1">
+                    <i class="ph-bold ph-tag text-amber-600 text-xs shrink-0"></i>
+                    <span>Agrega <b>${faltan}</b> perfume${faltan === 1 ? '' : 's'} más para Precio Por Mayor</span>
+                </span>
+                <span class="font-bold text-amber-700 shrink-0">${totalPagadas}/${MIN_UNIDADES_MAYORISTA_POS}</span>
+            `;
+        }
+    }
+    barra.classList.remove("hidden");
+}
+
+function actualizarPillMayoristaClientePOS() {
+    const pill = document.getElementById("pos-cliente-mayorista-pill");
+    if (!pill) return;
+
+    const cid = parseInt(clienteSeleccionadoIdPOS, 10) || 1;
+    if (cid <= 1) {
+        pill.classList.add("hidden");
+        pill.innerHTML = "";
+        return;
+    }
+
+    const hist = obtenerHistorialMayoristaClienteActualPOS();
+    if (hist && hist.vigente && hist.articulos && Object.keys(hist.articulos).length > 0) {
+        const cant = Object.keys(hist.articulos).length;
+        pill.className = "text-[10px] px-2.5 py-1.5 rounded-lg border bg-emerald-50/90 border-emerald-300 text-emerald-950 flex items-center justify-between gap-2";
+        pill.innerHTML = `
+            <span class="font-bold flex items-center gap-1 min-w-0 truncate">
+                <i class="ph-bold ph-crown text-amber-600 text-xs shrink-0"></i>
+                <span class="truncate">Mayorista activo: <b>${cant}</b> perfume${cant === 1 ? '' : 's'} (hasta ${hist.vence_max_fmt})</span>
+            </span>
+            <button type="button" onclick="verPerfumesMayoristaClientePOS()" class="shrink-0 px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer transition-colors">
+                Ver lista
+            </button>
+        `;
+        pill.classList.remove("hidden");
+    } else if (hist && !hist.vigente && hist.ultima_vencida_fmt) {
+        pill.className = "text-[10px] px-2.5 py-1.5 rounded-lg border bg-zinc-100 border-zinc-200 text-zinc-700 flex items-center justify-between gap-2";
+        pill.innerHTML = `
+            <span class="font-semibold flex items-center gap-1 min-w-0">
+                <i class="ph-bold ph-clock-countdown text-amber-600 text-xs shrink-0"></i>
+                <span>Beneficio mayorista vencido (últ. 3+ el ${hist.ultima_vencida_fmt}) · Compra ${MIN_UNIDADES_MAYORISTA_POS}+ para reactivar</span>
+            </span>
+        `;
+        pill.classList.remove("hidden");
+    } else {
+        pill.classList.add("hidden");
+        pill.innerHTML = "";
+    }
+}
+
+function verPerfumesMayoristaClientePOS() {
+    const cli = obtenerClientePOSPorId(clienteSeleccionadoIdPOS);
+    const hist = obtenerHistorialMayoristaClienteActualPOS();
+    if (!cli || !hist || !hist.vigente || !hist.articulos) return;
+
+    const lista = Object.values(hist.articulos);
+    const filas = lista.map(a => `
+        <div class="flex items-center justify-between gap-2 py-2 border-b border-rose-100 last:border-b-0">
+            <div class="min-w-0 text-left">
+                <span class="font-bold text-noir text-xs block truncate">${String(a.nombre || 'Perfume').replace(/</g, '&lt;')}</span>
+                <span class="text-[10px] text-zinc-500">Últ. compra 3+: ${a.ultima_compra_fmt} · <b class="text-emerald-700">Vigente hasta ${a.vence_fmt}</b></span>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">
+                ${a.precio_mayorista > 0 ? `C$ ${Number(a.precio_mayorista).toFixed(2)}` : 'Sin tarifa'}
+            </span>
+        </div>
+    `).join('');
+
+    Swal.fire({
+        title: `Beneficio Mayorista — ${cli.nombre}`,
+        html: `
+            <div class="text-left text-xs space-y-2.5 mt-1">
+                <p class="text-[11px] text-zinc-600 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+                    Por haber comprado <b>${MIN_UNIDADES_MAYORISTA_POS} o más perfumes</b> en los últimos <b>${MESES_VIGENCIA_MAYORISTA_POS} meses</b>, estos perfumes aplican automáticamente a <b>Precio Por Mayor</b> aunque lleve solo 1 unidad:
+                </p>
+                <div class="max-h-64 overflow-y-auto px-1">
+                    ${filas}
+                </div>
+            </div>
+        `,
+        confirmButtonText: "Entendido",
+        confirmButtonColor: "#e11d48"
+    });
 }
 
 function cantidadEnTicketParaArticulo(productoId, varianteId, excluirUid = null) {
@@ -76,7 +257,7 @@ function validarCajaAbiertaPOS() {
         reverseButtons: true
     }).then((result) => {
         if (result.isConfirmed) {
-            window.location.href = '/Tienda_perfumenes/views/admin/caja_arqueo.php';
+            window.location.href = `${window.APP_BASE || ''}/views/admin/caja_arqueo.php`;
         }
     });
 
@@ -181,9 +362,19 @@ function renderizarCatalogoPOS() {
                </button>`
             : '';
 
+        const infoHistBase = obtenerInfoMayoristaHistorialItemPOS(prod.id, null);
+        const tieneVarEnHist = Array.isArray(prod.variantes) && prod.variantes.some(v => Boolean(obtenerInfoMayoristaHistorialItemPOS(prod.id, v.id)));
+        const badgeHistCard = infoHistBase
+            ? `<span class="inline-flex items-center gap-0.5 text-[9px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded-md mt-1"><i class="ph-bold ph-crown text-amber-600"></i> Mayorista 2m${prod.precio_mayorista ? `: C$ ${parseFloat(prod.precio_mayorista).toFixed(2)}` : ''}</span>`
+            : (tieneVarEnHist
+                ? `<span class="inline-flex items-center gap-0.5 text-[9px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded-md mt-1"><i class="ph-bold ph-crown text-amber-600"></i> Variante Mayorista 2m</span>`
+                : ((prod.precio_mayorista && parseFloat(prod.precio_mayorista) > 0)
+                    ? `<span class="text-[9px] font-bold text-amber-700 block mt-0.5">Por mayor (${MIN_UNIDADES_MAYORISTA_POS}+): C$ ${parseFloat(prod.precio_mayorista).toFixed(2)}</span>`
+                    : ''));
+
         grid.innerHTML += `
             <div onclick="${accionClickTarjeta}"
-                 class="frosted-card rounded-2xl p-2.5 sm:p-3.5 shadow-sm hover:shadow-md hover:border-rose-400 active:scale-[0.98] sm:active:scale-100 transition-all flex flex-col justify-between ${agotadoTotal ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer group'}">
+                 class="frosted-card rounded-2xl p-2.5 sm:p-3.5 shadow-sm hover:shadow-md hover:border-rose-400 active:scale-[0.98] sm:active:scale-100 transition-all flex flex-col justify-between ${agotadoTotal ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer group'} ${infoHistBase ? 'ring-1 ring-emerald-300/90' : ''}">
                 <div>
                     ${imgHtml}
                     <div class="flex items-center justify-between gap-1 mb-1">
@@ -198,6 +389,7 @@ function renderizarCatalogoPOS() {
                         ${prod.nombre}
                     </h4>
                     <span class="text-[9px] sm:text-[10px] text-rose-400 font-semibold block mt-0.5 truncate">SKU: ${prod.sku}</span>
+                    ${badgeHistCard}
                     ${btnVariantesHtml}
                 </div>
 
@@ -246,9 +438,13 @@ function abrirModalVariantesPOS(prodId) {
         prod.variantes.forEach(v => {
             const varAgotada = v.stock <= 0;
             const imgVar = v.imagen || imgBase;
+            const infoHistVar = obtenerInfoMayoristaHistorialItemPOS(prod.id, v.id);
+            const pmVar = (v.precio_mayorista && parseFloat(v.precio_mayorista) > 0)
+                ? parseFloat(v.precio_mayorista)
+                : ((prod.precio_mayorista && parseFloat(prod.precio_mayorista) > 0) ? parseFloat(prod.precio_mayorista) : 0);
 
             html += `
-                <div class="p-3.5 rounded-2xl border border-rose-200 bg-white hover:border-rose-300 transition-all flex items-center justify-between gap-3 shadow-2xs">
+                <div class="p-3.5 rounded-2xl border ${infoHistVar ? 'border-emerald-300 bg-emerald-50/25' : 'border-rose-200 bg-white'} hover:border-rose-300 transition-all flex items-center justify-between gap-3 shadow-2xs">
                     <div class="flex items-center gap-3 min-w-0">
                         <img src="${imgVar}" class="w-14 h-14 rounded-xl object-cover border border-rose-100 shrink-0 bg-rose-50" onerror="this.src='https://via.placeholder.com/100'">
                         <div class="min-w-0">
@@ -256,6 +452,7 @@ function abrirModalVariantesPOS(prodId) {
                                 <span class="text-[9px] font-bold uppercase tracking-wider bg-rose-100 text-rose-800 px-2 py-0.5 rounded-md">Variante</span>
                                 ${v.medida ? `<span class="text-[10px] font-bold bg-rose-50 border border-rose-200 text-rose-700 px-2 py-0.5 rounded-md">${v.medida}</span>` : ''}
                                 ${v.color ? `<span class="text-[10px] font-semibold bg-zinc-100 text-zinc-700 px-2 py-0.5 rounded-md">${v.color}</span>` : ''}
+                                ${infoHistVar ? `<span class="text-[9px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded-md">★ Mayorista 2m</span>` : ''}
                             </div>
                             <h4 class="font-bold text-xs sm:text-sm text-noir leading-snug break-words" title="${v.nombre_variante}">${v.nombre_variante}</h4>
                             <div class="text-[11px] text-zinc-600 font-medium">
@@ -273,9 +470,9 @@ function abrirModalVariantesPOS(prodId) {
                         ` : `
                             <span class="font-serif font-extrabold text-lg sm:text-xl text-rose-600 block">C$ ${v.precio.toFixed(2)}</span>
                         `}
-                        ${(v.precio_mayorista && parseFloat(v.precio_mayorista) > 0) ? `
-                            <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded block mt-0.5">
-                                Mayor: C$ ${parseFloat(v.precio_mayorista).toFixed(2)}
+                        ${pmVar > 0 ? `
+                            <span class="text-[10px] font-bold ${infoHistVar ? 'text-emerald-800 bg-emerald-100 border-emerald-300' : 'text-amber-700 bg-amber-50 border-amber-200'} border px-1.5 py-0.5 rounded block mt-0.5">
+                                ${infoHistVar ? '★ Mayor 2m:' : `Mayor (${MIN_UNIDADES_MAYORISTA_POS}+):`} C$ ${pmVar.toFixed(2)}
                             </span>
                         ` : ''}
                         <button type="button"
@@ -481,6 +678,8 @@ function actualizarPrecioManualTicket(uid, nuevoPrecio) {
 
     const p = parseFloat(nuevoPrecio);
     item.precio = isNaN(p) || p < 0 ? 0 : p;
+    item.tarifa_manual = true;
+    item.motivo_mayorista = null;
     renderizarTicketPOS();
 }
 
@@ -501,9 +700,13 @@ function alternarMayoristaItem(uid, esMayorista) {
         }
         item.precio = pm;
         item.tipo_precio = 'MAYORISTA';
+        item.tarifa_manual = true;
+        item.motivo_mayorista = 'MANUAL';
     } else {
         item.precio = parseFloat(item.precio_regular);
         item.tipo_precio = 'DETALLE';
+        item.tarifa_manual = true;
+        item.motivo_mayorista = null;
     }
 
     renderizarTicketPOS();
@@ -613,7 +816,7 @@ function validarTicketTieneVentaPaga() {
         reverseButtons: true
     }).then((res) => {
         if (res.isConfirmed) {
-            window.location.href = '/Tienda_perfumenes/views/admin/regalias.php';
+            window.location.href = `${window.APP_BASE || ''}/views/admin/regalias.php`;
         }
     });
     return false;
@@ -688,6 +891,9 @@ function renderizarTicketPOS() {
 
     if (!contenedor) return;
 
+    // Aplicar automáticamente la regla de Mayorista (3+ unidades pagadas o historial de 2 meses del cliente registrado)
+    recalcularTarifasMayoristaPOS(false);
+
     // Validar promos de regalía activas en ticket (si se eliminó un producto requerido, retirar la promo ligada)
     limpiarPromosRegaliaInvalidasEnTicket();
 
@@ -699,6 +905,7 @@ function renderizarTicketPOS() {
         if (lblTotal) lblTotal.textContent = "C$ 0.00";
         if (lblTotalCordobas) lblTotalCordobas.textContent = "Equivalente: $0.00 USD";
         actualizarBarraMovilPOS(0, 0);
+        actualizarBarraMayoristaTicketPOS();
         evaluarPromosRegaliaPOS();
         calcularCambioPOS();
         return;
@@ -716,9 +923,16 @@ function renderizarTicketPOS() {
             ? `<span class="inline-block text-[9px] bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold uppercase leading-tight">Variante: ${item.variante_nombre || item.nombre}</span>`
             : `<span class="inline-block text-[9px] bg-zinc-100 text-zinc-600 px-1.5 py-0.5 rounded font-semibold uppercase">Producto Principal</span>`;
 
-        const badgeMayorista = (!esReg && item.tipo_precio === 'MAYORISTA')
-            ? `<span class="inline-block text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold uppercase leading-tight">Por Mayor</span>`
-            : '';
+        let badgeMayorista = '';
+        if (!esReg && item.tipo_precio === 'MAYORISTA') {
+            if (item.motivo_mayorista === 'HISTORIAL') {
+                badgeMayorista = `<span class="inline-block text-[9px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded font-extrabold uppercase leading-tight" title="Vigente hasta ${item.mayorista_vence_fmt || '2 meses'}">★ Por Mayor (Historial 2m)</span>`;
+            } else if (item.motivo_mayorista === 'CANTIDAD') {
+                badgeMayorista = `<span class="inline-block text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-extrabold uppercase leading-tight">Por Mayor (${MIN_UNIDADES_MAYORISTA_POS}+ uds)</span>`;
+            } else {
+                badgeMayorista = `<span class="inline-block text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold uppercase leading-tight">Por Mayor</span>`;
+            }
+        }
 
         const badgeRegalia = esReg
             ? `<span class="inline-flex items-center gap-0.5 text-[9px] bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-extrabold uppercase leading-tight"><i class="ph-bold ph-gift text-[10px]"></i> ${item.promocion_regalia_id ? 'Promo Regalía' : 'Regalía / Cortesía'}</span>`
@@ -766,7 +980,7 @@ function renderizarTicketPOS() {
                 <div class="flex items-center gap-3">
                     <div class="w-11 h-11 ${esReg ? 'bg-amber-100/70 border-amber-200' : 'bg-rose-50/70 border-rose-100'} border rounded-xl flex justify-center items-center overflow-hidden shrink-0">
                         ${item.imagen
-                            ? `<img src="${item.imagen}" class="w-full h-full object-cover" alt="${item.nombre}" onerror="this.src='/Tienda_perfumenes/assets/img/no-image.png'">`
+                            ? `<img src="${item.imagen}" class="w-full h-full object-cover" alt="${item.nombre}" onerror="this.src='${window.APP_BASE || ''}/assets/img/no-image.png'">`
                             : `<i class="ph-duotone ${esReg ? 'ph-gift text-amber-600' : 'ph-sparkle text-rose-400'} text-lg"></i>`
                         }
                     </div>
@@ -838,6 +1052,7 @@ function renderizarTicketPOS() {
     if (lblTotal) lblTotal.textContent = `C$ ${total.toFixed(2)}`;
     if (lblTotalCordobas) lblTotalCordobas.textContent = `Equivalente: $${equivUSD.toFixed(2)} USD (T.C. ${TASA_CAMBIO_POS})`;
     actualizarBarraMovilPOS(totalUnidadesTicket, total);
+    actualizarBarraMayoristaTicketPOS();
 
     evaluarPromosRegaliaPOS();
     calcularCambioPOS();
@@ -1044,7 +1259,7 @@ async function procesarCobroPOS() {
         datos.append("es_mayorista", (modoMayoristaActivo || tieneMayorista) ? "1" : "0");
         datos.append("carrito", JSON.stringify(ticketPOS));
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_pos.php", {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_pos.php`, {
             method: "POST",
             body: datos
         });
@@ -1106,7 +1321,7 @@ async function procesarCobroPOS() {
 // 5. IMPRESIÓN DE TICKET / FACTURA POS
 // ============================================================================
 function imprimirFacturaPOS(dataVenta, items, subtotal, total, montoOriginal, moneda) {
-    const rutaLogo = "/Tienda_perfumenes/assets/img/garagon_logo_formal_corners.png";
+    const rutaLogo = `${window.APP_BASE || ''}/assets/img/garagon_logo_formal_corners.png`;
     const ahora = new Date();
     const fechaStr = ahora.toISOString().split('T')[0];
     const horaStr = ahora.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
@@ -1278,22 +1493,28 @@ function seleccionarClientePOS(clienteId) {
     const cli = obtenerClientePOSPorId(clienteSeleccionadoIdPOS);
     const pill = document.getElementById("pos-cliente-info-pill");
 
-    if (!pill) return;
-    if (!cli || cli.id === 1) {
-        pill.classList.add("hidden");
-        pill.innerHTML = "";
-        return;
+    if (pill) {
+        if (!cli || cli.id === 1) {
+            pill.classList.add("hidden");
+            pill.innerHTML = "";
+        } else {
+            const badgeCred = cli.permite_credito
+                ? `<span class="font-bold text-emerald-700"><i class="ph-bold ph-check-circle"></i> Crédito activo (${cli.dia_pago_texto})</span>`
+                : `<span class="font-semibold text-zinc-500">Solo contado</span>`;
+            const deudaTxt = cli.deuda_actual > 0
+                ? `<span class="font-extrabold text-amber-800">Debe: C$ ${cli.deuda_actual.toFixed(2)}</span>`
+                : `<span class="text-emerald-700 font-bold">Sin deuda</span>`;
+
+            pill.innerHTML = `${badgeCred} ${deudaTxt}`;
+            pill.classList.remove("hidden");
+        }
     }
 
-    const badgeCred = cli.permite_credito
-        ? `<span class="font-bold text-emerald-700"><i class="ph-bold ph-check-circle"></i> Crédito activo (${cli.dia_pago_texto})</span>`
-        : `<span class="font-semibold text-zinc-500">Solo contado</span>`;
-    const deudaTxt = cli.deuda_actual > 0
-        ? `<span class="font-extrabold text-amber-800">Debe: C$ ${cli.deuda_actual.toFixed(2)}</span>`
-        : `<span class="text-emerald-700 font-bold">Sin deuda</span>`;
-
-    pill.innerHTML = `${badgeCred} ${deudaTxt}`;
-    pill.classList.remove("hidden");
+    // Actualizar beneficio mayorista de 2 meses del cliente, catálogo y tarifas del ticket
+    actualizarPillMayoristaClientePOS();
+    recalcularTarifasMayoristaPOS(true);
+    renderizarCatalogoPOS();
+    renderizarTicketPOS();
 }
 
 function abrirModalClienteRapidoPOS() {
@@ -1329,7 +1550,7 @@ document.getElementById("form-cliente-rapido-pos")?.addEventListener("submit", a
     try {
         const fd = new FormData(this);
         fd.append("accion", "guardar");
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_clientes.php", { method: "POST", body: fd });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_clientes.php`, { method: "POST", body: fd });
         const data = await res.json();
 
         if (data.status === "success" && data.cliente) {
@@ -1456,11 +1677,19 @@ function actualizarInfoClienteModalCredito() {
         return;
     }
 
-    // Sincronizar con el select del ticket
+    // Sincronizar con el select del ticket (recalcula tarifas mayoristas por historial de 2 meses)
     clienteSeleccionadoIdPOS = cli.id;
     const selTicket = document.getElementById("pos-cliente-select");
     if (selTicket) selTicket.value = String(cli.id);
     seleccionarClientePOS(cli.id);
+
+    // Refrescar totales del modal de crédito tras recalcular tarifas mayoristas
+    const { total: totalCredActual } = obtenerTotalesTicket();
+    const lblCredNio = document.getElementById("cred-pos-total-nio");
+    const lblCredUsd = document.getElementById("cred-pos-total-usd");
+    if (lblCredNio) lblCredNio.textContent = `C$ ${totalCredActual.toFixed(2)}`;
+    if (lblCredUsd) lblCredUsd.textContent = `≈ $${(totalCredActual / TASA_CAMBIO_POS).toFixed(2)} USD (T.C. ${TASA_CAMBIO_POS.toFixed(2)})`;
+    calcularSaldoCreditoPOS();
 
     const topeTxt = cli.limite_credito !== null
         ? `Tope: <b>C$ ${cli.limite_credito.toFixed(2)}</b> (Disp: <b>C$ ${Math.max(0, cli.limite_credito - cli.deuda_actual).toFixed(2)}</b>)`
@@ -1624,7 +1853,7 @@ async function procesarCreditoPOS() {
         datos.append("es_mayorista", (modoMayoristaActivo || tieneMayorista) ? "1" : "0");
         datos.append("carrito", JSON.stringify(ticketPOS));
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_pos.php", { method: "POST", body: datos });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_pos.php`, { method: "POST", body: datos });
         const data = await res.json();
 
         if (data.status === "success") {

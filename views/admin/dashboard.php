@@ -29,7 +29,7 @@ if (!function_exists('resolverUrlImagen')) {
         }
         $partes = explode('/', $limpio);
         $partesEncoded = array_map('rawurlencode', $partes);
-        return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
+        return BASE_PATH . '/' . implode('/', $partesEncoded);
     }
 }
 
@@ -455,30 +455,45 @@ if ($es_admin) {
                 </div>
             </div>
 
-            <!-- 4 KPIs Financieros del Período -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                <div class="p-4 rounded-2xl bg-white border border-rose-100 shadow-2xs">
+            <!-- 5 KPIs Financieros del Período (Ventas - Costo - Regalías - Mermas = Ganancia Real Neta) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div class="p-3.5 rounded-2xl bg-white border border-rose-100 shadow-2xs">
                     <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Ventas Facturadas</span>
-                    <p id="gan-kpi-ingresos" class="text-xl font-black text-noir mt-0.5">C$ <?= number_format($ganancias_inicial['ingresos'], 2) ?></p>
-                    <p id="gan-kpi-tickets" class="text-[11px] text-zinc-500 mt-0.5"><?= $ganancias_inicial['tickets'] ?> factura(s) · <?= $ganancias_inicial['unidades_totales'] ?> uds</p>
+                    <p id="gan-kpi-ingresos" class="text-lg font-black text-noir mt-0.5">C$ <?= number_format($ganancias_inicial['ingresos'], 2) ?></p>
+                    <p id="gan-kpi-tickets" class="text-[10px] text-zinc-500 mt-0.5"><?= $ganancias_inicial['tickets'] ?> factura(s) · <?= $ganancias_inicial['unidades_totales'] ?> uds</p>
                 </div>
 
-                <div class="p-4 rounded-2xl bg-white border border-rose-100 shadow-2xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Costo Real Mercadería</span>
-                    <p id="gan-kpi-costo" class="text-xl font-black text-zinc-700 mt-0.5">C$ <?= number_format($ganancias_inicial['costo_mercaderia'], 2) ?></p>
-                    <p id="gan-kpi-compras" class="text-[11px] text-zinc-500 mt-0.5">Compras período: C$ <?= number_format($ganancias_inicial['inversion_compras'], 2) ?></p>
+                <div class="p-3.5 rounded-2xl bg-white border border-rose-100 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Costo de lo Vendido</span>
+                    <p id="gan-kpi-costo" class="text-lg font-black text-zinc-700 mt-0.5">- C$ <?= number_format($ganancias_inicial['costo_mercaderia'], 2) ?></p>
+                    <p id="gan-kpi-compras" class="text-[10px] text-zinc-500 mt-0.5">Compras: C$ <?= number_format($ganancias_inicial['inversion_compras'], 2) ?></p>
                 </div>
 
-                <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 shadow-2xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">Ganancia Neta</span>
-                    <p id="gan-kpi-neta" class="text-xl font-black <?= $ganancias_inicial['ganancia_neta'] >= 0 ? 'text-emerald-700' : 'text-red-600' ?> mt-0.5">C$ <?= number_format($ganancias_inicial['ganancia_neta'], 2) ?></p>
-                    <p id="gan-kpi-neta-usd" class="text-[11px] text-emerald-800/80 font-semibold mt-0.5">Equiv: $<?= number_format($ganancias_inicial['ganancia_neta'] / $tasa_cambio, 2) ?> USD</p>
+                <a href="regalias.php" class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 hover:border-amber-300 shadow-2xs transition-colors block">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-900">Regalías y Muestras</span>
+                        <i class="ph-bold ph-gift text-amber-600 text-xs"></i>
+                    </div>
+                    <p id="gan-kpi-regalias" class="text-lg font-black text-amber-800 mt-0.5">- C$ <?= number_format($ganancias_inicial['costo_regalias'], 2) ?></p>
+                    <p id="gan-kpi-regalias-det" class="text-[10px] text-amber-900/80 mt-0.5 truncate"><?= $ganancias_inicial['regalias_unidades'] ?> uds (<?= $ganancias_inicial['regalias_en_venta'] ?> venta · <?= $ganancias_inicial['regalias_sin_venta'] ?> directo)</p>
+                </a>
+
+                <div onclick="cambiarSubtabGanancias('mermas')" title="Clic para ver el detalle de perfumes dañados, probadores o vencidos" class="p-3.5 rounded-2xl bg-red-50/60 border border-red-200/80 hover:border-red-400 shadow-2xs transition-colors block group cursor-pointer">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-red-800">Mermas y Daños</span>
+                        <a href="inventario.php?merma=1" onclick="event.stopPropagation()" class="text-[9px] font-extrabold text-red-700 bg-red-100 hover:bg-red-600 hover:text-white px-1.5 py-0.2 rounded transition-colors">+ Registrar</a>
+                    </div>
+                    <p id="gan-kpi-mermas" class="text-lg font-black text-red-700 mt-0.5">- C$ <?= number_format($ganancias_inicial['costo_mermas'], 2) ?></p>
+                    <p id="gan-kpi-mermas-det" class="text-[10px] text-red-800/80 mt-0.5 truncate"><?= $ganancias_inicial['mermas_unidades'] ?> uds (daño / probador)</p>
                 </div>
 
-                <div class="p-4 rounded-2xl bg-rose-50/50 border border-rose-200/70 shadow-2xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-rose-800 block">Margen de Ganancia</span>
-                    <p id="gan-kpi-margen" class="text-xl font-black text-rose-700 mt-0.5"><?= number_format($ganancias_inicial['margen_pct'], 1) ?>%</p>
-                    <p class="text-[11px] text-zinc-500 mt-0.5">Rentabilidad neta sobre ventas</p>
+                <div class="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/90 shadow-2xs">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-900">Ganancia Real Neta</span>
+                        <span id="gan-kpi-margen" class="px-1.5 py-0.2 rounded-md bg-emerald-100 text-emerald-800 font-black text-[10px]"><?= number_format($ganancias_inicial['margen_pct'], 1) ?>%</span>
+                    </div>
+                    <p id="gan-kpi-neta" class="text-lg font-black <?= $ganancias_inicial['ganancia_neta'] >= 0 ? 'text-emerald-700' : 'text-red-600' ?> mt-0.5">C$ <?= number_format($ganancias_inicial['ganancia_neta'], 2) ?></p>
+                    <p id="gan-kpi-neta-usd" class="text-[10px] text-emerald-800/85 font-semibold mt-0.5">Equiv: $<?= number_format($ganancias_inicial['ganancia_neta'] / $tasa_cambio, 2) ?> USD</p>
                 </div>
             </div>
 
@@ -511,13 +526,23 @@ if ($es_admin) {
                     </div>
                 </div>
 
-                <!-- Tabla Ganancia por Perfume (6 cols) -->
+                <!-- Tabla Detalle: Pestaña Ganancia por Perfume / Mermas y Daños (6 cols) -->
                 <div class="lg:col-span-6 rounded-2xl bg-white border border-rose-100 overflow-hidden flex flex-col">
-                    <div class="px-4 py-3 border-b border-rose-100 bg-rose-50/40 flex items-center justify-between">
-                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-noir">Ganancia por Perfume</h4>
-                        <span class="text-[10px] text-zinc-500 font-semibold">Top del período</span>
+                    <div class="px-3.5 py-2.5 border-b border-rose-100 bg-rose-50/40 flex items-center justify-between gap-2 flex-wrap">
+                        <div class="inline-flex p-0.5 rounded-xl bg-white border border-rose-200/80 text-[11px] font-bold">
+                            <button type="button" id="gan-subtab-btn-prods" onclick="cambiarSubtabGanancias('prods')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-2xs transition-all cursor-pointer">
+                                Ganancia por Perfume
+                            </button>
+                            <button type="button" id="gan-subtab-btn-mermas" onclick="cambiarSubtabGanancias('mermas')" class="px-2.5 py-1 rounded-lg text-zinc-600 hover:text-red-700 transition-all cursor-pointer flex items-center gap-1">
+                                <span>Mermas / Daños</span>
+                                <span id="gan-badge-count-mermas" class="px-1.5 py-0.2 rounded-full bg-red-100 text-red-700 text-[9px] font-black"><?= count($ganancias_inicial['detalle_mermas'] ?? []) ?></span>
+                            </button>
+                        </div>
+                        <a href="inventario.php?merma=1" class="text-[10px] font-bold text-red-600 hover:text-red-700 hover:underline whitespace-nowrap">+ Registrar merma</a>
                     </div>
-                    <div class="overflow-x-auto max-h-60 overflow-y-auto">
+
+                    <!-- Subtabla 1: Ganancia por Perfume -->
+                    <div id="gan-panel-subtab-prods" class="overflow-x-auto max-h-60 overflow-y-auto">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="sticky top-0 bg-white border-b border-rose-100 text-[10px] uppercase font-bold text-rose-900">
                                 <tr>
@@ -529,6 +554,23 @@ if ($es_admin) {
                                 </tr>
                             </thead>
                             <tbody id="gan-tbody-productos" class="divide-y divide-rose-100/70">
+                                <!-- Renderizado inicial y dinámico por JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Subtabla 2: Detalle de Mermas, Daños y Probadores -->
+                    <div id="gan-panel-subtab-mermas" class="hidden overflow-x-auto max-h-60 overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="sticky top-0 bg-white border-b border-red-100 text-[10px] uppercase font-bold text-red-900">
+                                <tr>
+                                    <th class="py-2 px-3">Perfume / Motivo</th>
+                                    <th class="py-2 px-2 text-center">Tipo</th>
+                                    <th class="py-2 px-2 text-center">Uds.</th>
+                                    <th class="py-2 px-3 text-right">Pérdida</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gan-tbody-mermas" class="divide-y divide-rose-100/70">
                                 <!-- Renderizado inicial y dinámico por JS -->
                             </tbody>
                         </table>
@@ -1144,7 +1186,7 @@ if ($es_admin) {
             mes: document.getElementById('gan-picker-mes')?.value || '',
             anio: document.getElementById('gan-picker-anio')?.value || ''
         });
-        return `../../controllers/dashboard_ganancias.php?${params.toString()}`;
+        return `${window.APP_BASE || ''}/controllers/dashboard_ganancias.php?${params.toString()}`;
     }
 
     async function cargarGananciasDashboard() {
@@ -1185,13 +1227,19 @@ if ($es_admin) {
         setTxt('gan-subtitulo-grafica', d.subtitulo_grafica || '');
         setTxt('gan-kpi-ingresos', fmtCordobas(d.ingresos));
         setTxt('gan-kpi-tickets', `${d.tickets || 0} factura(s) · ${d.unidades_totales || 0} uds`);
-        setTxt('gan-kpi-costo', fmtCordobas(d.costo_mercaderia));
-        setTxt('gan-kpi-compras', `Compras período: ${fmtCordobas(d.inversion_compras)}`);
+        setTxt('gan-kpi-costo', '- ' + fmtCordobas(d.costo_mercaderia));
+        setTxt('gan-kpi-compras', `Compras: ${fmtCordobas(d.inversion_compras)}`);
+
+        setTxt('gan-kpi-regalias', '- ' + fmtCordobas(d.costo_regalias || 0));
+        setTxt('gan-kpi-regalias-det', `${d.regalias_unidades || 0} uds (${d.regalias_en_venta || 0} venta · ${d.regalias_sin_venta || 0} directo)`);
+
+        setTxt('gan-kpi-mermas', '- ' + fmtCordobas(d.costo_mermas || 0));
+        setTxt('gan-kpi-mermas-det', `${d.mermas_unidades || 0} uds (daño / probador)`);
 
         const elNeta = document.getElementById('gan-kpi-neta');
         if (elNeta) {
             elNeta.textContent = fmtCordobas(d.ganancia_neta);
-            elNeta.className = `text-xl font-black mt-0.5 ${(d.ganancia_neta || 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
+            elNeta.className = `text-lg font-black mt-0.5 ${(d.ganancia_neta || 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
         }
         const usd = GAN_TASA_CAMBIO > 0 ? ((d.ganancia_neta || 0) / GAN_TASA_CAMBIO) : 0;
         setTxt('gan-kpi-neta-usd', `Equiv: $${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`);
@@ -1228,6 +1276,7 @@ if ($es_admin) {
                         <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-20 bg-noir text-white rounded-xl px-2.5 py-1.5 text-[10px] whitespace-nowrap shadow-lg">
                             <p class="font-bold text-rose-200">${escaparHtmlGan(p.etiqueta)}</p>
                             <p>Ventas: <b>${fmtCordobas(p.ventas)}</b></p>
+                            ${(p.perdidas || 0) > 0 ? `<p>Regalías/Mermas: <b class="text-amber-300">-${fmtCordobas(p.perdidas)}</b></p>` : ''}
                             <p>Ganancia: <b class="text-emerald-300">${fmtCordobas(p.ganancia)}</b></p>
                         </div>
                     </div>
@@ -1263,6 +1312,64 @@ if ($es_admin) {
                     </tr>
                 `).join('');
             }
+        }
+
+        // Subtabla de Mermas, Daños y Probadores
+        const listaMermas = Array.isArray(d.detalle_mermas) ? d.detalle_mermas : [];
+        const badgeMermas = document.getElementById('gan-badge-count-mermas');
+        if (badgeMermas) badgeMermas.textContent = String(listaMermas.length);
+
+        const tbodyMermas = document.getElementById('gan-tbody-mermas');
+        if (tbodyMermas) {
+            if (listaMermas.length === 0) {
+                tbodyMermas.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="py-10 text-center text-zinc-400 text-xs">
+                            Sin productos dañados, probadores ni vencidos en este período.
+                        </td>
+                    </tr>`;
+            } else {
+                tbodyMermas.innerHTML = listaMermas.map(m => {
+                    const clsBadge = m.tipo_clave === 'CONSUMO_PROPIO'
+                        ? 'bg-amber-100 text-amber-900'
+                        : (m.tipo_clave === 'VENCIMIENTO' ? 'bg-zinc-200 text-zinc-800' : 'bg-red-100 text-red-700');
+                    return `
+                        <tr class="hover:bg-red-50/30 transition-colors">
+                            <td class="py-2 px-3">
+                                <p class="font-bold text-noir truncate max-w-[190px]" title="${escaparHtmlGan(m.nombre)}">${escaparHtmlGan(m.nombre)}</p>
+                                <p class="text-[9px] text-zinc-500 truncate max-w-[190px]" title="${escaparHtmlGan(m.motivo)}">${escaparHtmlGan(m.motivo)} · ${escaparHtmlGan(m.fecha)}</p>
+                            </td>
+                            <td class="py-2 px-2 text-center whitespace-nowrap">
+                                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase ${clsBadge}">${escaparHtmlGan(m.tipo_label)}</span>
+                            </td>
+                            <td class="py-2 px-2 text-center font-bold text-zinc-700">${m.unidades}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap">
+                                <span class="font-black text-red-700">- ${fmtCordobas(m.costo_total)}</span>
+                                <span class="block text-[9px] text-zinc-400">${escaparHtmlGan(m.usuario)}</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+    }
+
+    function cambiarSubtabGanancias(tab) {
+        const esMermas = (tab === 'mermas');
+        document.getElementById('gan-panel-subtab-prods')?.classList.toggle('hidden', esMermas);
+        document.getElementById('gan-panel-subtab-mermas')?.classList.toggle('hidden', !esMermas);
+
+        const btnP = document.getElementById('gan-subtab-btn-prods');
+        const btnM = document.getElementById('gan-subtab-btn-mermas');
+        if (btnP) {
+            btnP.className = !esMermas
+                ? 'px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-2xs transition-all cursor-pointer'
+                : 'px-2.5 py-1 rounded-lg text-zinc-600 hover:text-rose-700 transition-all cursor-pointer';
+        }
+        if (btnM) {
+            btnM.className = esMermas
+                ? 'px-2.5 py-1 rounded-lg bg-red-600 text-white shadow-2xs transition-all cursor-pointer flex items-center gap-1'
+                : 'px-2.5 py-1 rounded-lg text-zinc-600 hover:text-red-700 transition-all cursor-pointer flex items-center gap-1';
         }
     }
 

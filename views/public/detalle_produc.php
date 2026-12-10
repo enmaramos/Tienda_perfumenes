@@ -13,7 +13,7 @@ $res_cfg = $conn->query("SELECT * FROM configuracion_web WHERE id = 1");
 $config_web = ($res_cfg && $res_cfg->num_rows > 0) ? $res_cfg->fetch_assoc() : [];
 $nombre_tienda_web = !empty($config_web['nombre_tienda']) ? $config_web['nombre_tienda'] : 'Perfumería Garagon';
 $slogan_web = !empty($config_web['slogan']) ? $config_web['slogan'] : 'Haute Parfumerie & Fragancias Exclusivas';
-$logo_url_web = !empty($config_web['logo_url']) ? '/Tienda_perfumenes/' . ltrim($config_web['logo_url'], '/') : '/Tienda_perfumenes/assets/img/logo_sin _fondo.png';
+$logo_url_web = !empty($config_web['logo_url']) ? BASE_PATH . '/' . ltrim($config_web['logo_url'], '/') : BASE_PATH . '/assets/img/logo_sin _fondo.png';
 $color_primario_web = !empty($config_web['color_primario']) ? $config_web['color_primario'] : '#d4af37';
 $color_fondo_web = !empty($config_web['color_fondo']) ? $config_web['color_fondo'] : '#0b0910';
 $color_cards_web = !empty($config_web['color_cards']) ? $config_web['color_cards'] : '#15121e';
@@ -42,7 +42,7 @@ function resolverUrlImagen($url) {
     }
     $partes = explode('/', $limpio);
     $partesEncoded = array_map('rawurlencode', $partes);
-    return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
+    return BASE_PATH . '/' . implode('/', $partesEncoded);
 }
 
 // Capturar ID del producto

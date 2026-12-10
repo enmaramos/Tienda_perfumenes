@@ -22,7 +22,7 @@ async function cambiarExigirCajaAdmin(activo) {
     fd.append("exigir_caja_admin", activo ? "1" : "0");
 
     try {
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, {
             method: "POST",
             body: fd
         });
@@ -179,7 +179,7 @@ document.getElementById("form-abrir-caja")?.addEventListener("submit", async fun
         datos.append("desglose_json", JSON.stringify(desglose));
         datos.append("notas", notas);
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", { method: "POST", body: datos });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, { method: "POST", body: datos });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -333,7 +333,7 @@ document.getElementById("form-movimiento-caja")?.addEventListener("submit", asyn
         datos.append("monto", montoNIO.toFixed(2));
         datos.append("concepto", conceptoFinal);
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, {
             method: "POST",
             body: datos
         });
@@ -394,7 +394,7 @@ async function abrirModalCierreCaja(cajaId) {
     }
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_caja_arqueo.php?accion=obtener_resumen_caja&caja_id=${id}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php?accion=obtener_resumen_caja&caja_id=${id}`);
         const data = await res.json();
 
         if (data.status === "success") {
@@ -664,7 +664,7 @@ document.getElementById("form-cerrar-caja")?.addEventListener("submit", async fu
         datos.append("desglose_json", JSON.stringify(desglose));
         datos.append("notas", notas);
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", { method: "POST", body: datos });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, { method: "POST", body: datos });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -783,7 +783,7 @@ async function abrirModalDetalleTurno(cajaId) {
     if (cuerpo) cuerpo.classList.add("hidden");
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_caja_arqueo.php?accion=obtener_detalle_caja&caja_id=${cajaId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php?accion=obtener_detalle_caja&caja_id=${cajaId}`);
         const data = await res.json();
 
         if (data.status !== "success" || !data.caja) {

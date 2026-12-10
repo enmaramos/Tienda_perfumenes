@@ -22,7 +22,7 @@ if (isset($conn) && !$conn->connect_error) {
 
 $nombre_tienda_web = !empty($config_web['nombre_tienda']) ? $config_web['nombre_tienda'] : 'Perfumería Garagon';
 $slogan_web = !empty($config_web['slogan']) ? $config_web['slogan'] : '';
-$logo_url_web = !empty($config_web['logo_url']) ? '/Tienda_perfumenes/' . ltrim($config_web['logo_url'], '/') : '/Tienda_perfumenes/assets/img/logo_GG_transparente.png';
+$logo_url_web = !empty($config_web['logo_url']) ? BASE_PATH . '/' . ltrim($config_web['logo_url'], '/') : BASE_PATH . '/assets/img/logo_GG_transparente.png';
 $whatsapp_tienda = !empty($config_web['whatsapp']) ? preg_replace('/[^0-9]/', '', $config_web['whatsapp']) : $whatsapp_tienda;
 $telefono_tienda = !empty($config_web['telefono']) ? $config_web['telefono'] : '+505 8938-5359';
 $direccion_tienda = !empty($config_web['direccion']) ? $config_web['direccion'] : '11 Western Haven Gicot 011 · Managua, Nicaragua';
@@ -52,7 +52,7 @@ function resolverUrlImagen($url) {
     }
     $partes = explode('/', $limpio);
     $partesEncoded = array_map('rawurlencode', $partes);
-    return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
+    return BASE_PATH . '/' . implode('/', $partesEncoded);
 }
 
 // 1. Promociones activas vigentes
@@ -249,7 +249,7 @@ function renderCardProductoHome($prod, $badgeTexto, $badgeColorClass, $extraClas
         src="<?= htmlspecialchars($prod['imagen_url']); ?>"
         alt="<?= htmlspecialchars($prod['nombre']); ?>"
         loading="lazy"
-        onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+        onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
       />
     </div>
     <h4 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1">
@@ -336,7 +336,7 @@ function renderCardVarianteHome($prod, $v, $badgeTexto = 'Variante', $badgeColor
         src="<?= htmlspecialchars($imgUrl); ?>"
         alt="<?= htmlspecialchars($nombreVar); ?>"
         loading="lazy"
-        onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+        onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
       />
     </div>
     <h4 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1" title="<?= htmlspecialchars($nombreVar); ?>">
@@ -640,12 +640,12 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       <!-- Lado Izquierdo: Logo con Perfumería Garagon (visible en móvil y desktop) + Enlaces Desktop -->
       <div class="flex items-center gap-3.5 sm:gap-5 z-10">
         <!-- LOGO CON PERFUMERÍA GARAGON A LA IZQUIERDA -->
-        <a href="/Tienda_perfumenes/" class="flex items-center gap-2 sm:gap-2.5 py-1 group shrink-0" aria-label="Ir al inicio">
+        <a href="<?= BASE_PATH ?>/" class="flex items-center gap-2 sm:gap-2.5 py-1 group shrink-0" aria-label="Ir al inicio">
           <img
             src="<?= htmlspecialchars($logo_url_web) ?>"
             alt="Logo <?= htmlspecialchars($nombre_tienda_web) ?>"
             class="h-9 sm:h-11 md:h-12 w-auto max-w-[105px] sm:max-w-[150px] object-contain transition-transform duration-200 group-hover:scale-105"
-            onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+            onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
           />
           <span class="font-serif text-xs sm:text-sm xl:text-base font-semibold tracking-editorial uppercase text-brand group-hover:text-brand-rose transition-colors whitespace-nowrap">
             <?= htmlspecialchars($nombre_tienda_web) ?>
@@ -737,20 +737,20 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   <!-- ====================================================================== -->
   <section class="relative w-full h-[440px] sm:h-[500px] md:h-[580px] lg:h-[640px] overflow-hidden bg-[#2b2623]">
     <img
-      src="/Tienda_perfumenes/assets/img/Gemini_Generated_Image_xycwokxycwokxycw.jpg"
+      src="<?= BASE_PATH ?>/assets/img/Gemini_Generated_Image_xycwokxycwokxycw.jpg"
       alt="Colección de Perfumes"
       class="w-full h-full object-cover object-center select-none"
       fetchpriority="high"
       decoding="async"
     />
     
-    <!-- Botón VER FRAGANCIAS centrado en la parte inferior sobre la imagen -->
+    <!-- Botón VER TODAS LAS FRAGANCIAS centrado en la parte inferior sobre la imagen -->
     <div class="absolute inset-0 flex flex-col items-center justify-end pb-10 sm:pb-14 px-4 text-center">
       <a
-        href="#fragrances"
+        href="<?= BASE_PATH ?>/catalogo?categoria=todo"
         class="inline-block bg-white text-brand hover:bg-stone-100 font-semibold text-[11px] sm:text-xs tracking-editorial uppercase px-8 sm:px-10 py-3 transition-all duration-200 shadow-xl cursor-pointer hover:scale-105 active:scale-95"
       >
-        VER FRAGANCIAS
+        VER TODAS LAS FRAGANCIAS
       </a>
     </div>
   </section>
@@ -869,7 +869,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <!-- Botón Ver todos que abre la página completa de Damas -->
         <div class="text-center mt-7">
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=damas"
+            href="<?= BASE_PATH ?>/catalogo?categoria=damas"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
           >
             <span>Ver todos los perfumes</span>
@@ -908,7 +908,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <!-- Botón Ver todos los Sets de Damas -->
           <div class="text-center mt-7">
             <a
-              href="/Tienda_perfumenes/catalogo?categoria=damas#sets-damas"
+              href="<?= BASE_PATH ?>/catalogo?categoria=damas#sets-damas"
               class="inline-flex items-center justify-center gap-2 border border-amber-800 text-amber-900 bg-amber-50/50 hover:bg-amber-800 hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
             >
               <span>Ver todos los sets de Damas</span>
@@ -949,7 +949,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <!-- Botón Ver todos que abre la página completa de Caballeros -->
         <div class="text-center mt-7">
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=caballeros"
+            href="<?= BASE_PATH ?>/catalogo?categoria=caballeros"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
           >
             <span>Ver todos los perfumes</span>
@@ -988,7 +988,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <!-- Botón Ver todos los Sets de Caballeros -->
           <div class="text-center mt-7">
             <a
-              href="/Tienda_perfumenes/catalogo?categoria=caballeros#sets-caballeros"
+              href="<?= BASE_PATH ?>/catalogo?categoria=caballeros#sets-caballeros"
               class="inline-flex items-center justify-center gap-2 border border-emerald-800 text-emerald-900 bg-emerald-50/50 hover:bg-emerald-800 hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
             >
               <span>Ver todos los sets de Caballeros</span>
@@ -1023,7 +1023,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         </div>
         <div class="text-center mt-7">
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=ninas"
+            href="<?= BASE_PATH ?>/catalogo?categoria=ninas"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs"
           >
             Ver todos los perfumes de Niñas →
@@ -1053,7 +1053,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         </div>
         <div class="text-center mt-7">
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=ninos"
+            href="<?= BASE_PATH ?>/catalogo?categoria=ninos"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs"
           >
             Ver todos los perfumes de Niños →
@@ -1087,7 +1087,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         </div>
         <div class="text-center mt-7">
           <a
-            href="/Tienda_perfumenes/catalogo?categoria=descuentos"
+            href="<?= BASE_PATH ?>/catalogo?categoria=descuentos"
             class="inline-flex items-center justify-center gap-2 border border-rose-700 text-rose-700 hover:bg-rose-700 hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs"
           >
             Ver todas las ofertas →
@@ -1111,12 +1111,12 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   <!-- ====================================================================== -->
   <section class="relative w-full h-[280px] sm:h-[350px] md:h-[420px] overflow-hidden bg-[#2b2623] my-6 sm:my-10">
     <img
-      src="/Tienda_perfumenes/assets/img/gallery_image_20261123_144330-quiero-que-dicga-perfumero-garagon-me-confundi-es-perfumeria-garagon-a.jpg"
+      src="<?= BASE_PATH ?>/assets/img/gallery_image_20261123_144330-quiero-que-dicga-perfumero-garagon-me-confundi-es-perfumeria-garagon-a.jpg"
       alt="Perfumería Garagon"
       class="w-full h-full object-cover object-center select-none"
       loading="lazy"
       decoding="async"
-      onerror="this.onerror=null; this.src='/Tienda_perfumenes/assets/img/image.png_2K_20260910171618.jpeg';"
+      onerror="this.onerror=null; this.src='<?= BASE_PATH ?>/assets/img/image.png_2K_20260910171618.jpeg';"
     />
     <div class="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-transparent flex flex-col justify-center items-start p-6 sm:p-12 md:p-16 text-white max-w-xl">
       <small class="text-[11px] sm:text-xs tracking-widestPlus uppercase font-light text-white/90 mb-1">
@@ -1126,10 +1126,10 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         Perfumería<br />Garagon
       </h2>
       <a
-        href="#fragrances"
+        href="<?= BASE_PATH ?>/catalogo?categoria=todo"
         class="inline-block bg-white text-brand hover:bg-stone-100 font-semibold text-[11px] sm:text-xs tracking-editorial uppercase px-6 sm:px-8 py-2.5 sm:py-3 transition shadow-lg cursor-pointer hover:scale-105 active:scale-95 duration-200"
       >
-        Ver Fragancias
+        Ver Todas las Fragancias
       </a>
     </div>
   </section>
@@ -1180,12 +1180,12 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
 
       <!-- Logo Oficial GG Transparente en el Footer (Más Grande y Prominente) -->
       <div class="mb-6 flex items-center justify-center">
-        <a href="/Tienda_perfumenes/" class="inline-block group" aria-label="Inicio">
+        <a href="<?= BASE_PATH ?>/" class="inline-block group" aria-label="Inicio">
           <img
             src="<?= htmlspecialchars($logo_url_web) ?>"
             alt="<?= htmlspecialchars($nombre_tienda_web) ?>"
             class="h-20 sm:h-24 md:h-28 w-auto max-w-[240px] sm:max-w-[280px] object-contain transition-transform duration-300 group-hover:scale-105 select-none"
-            onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+            onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
           />
         </a>
       </div>
@@ -1252,9 +1252,9 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   >
     <!-- Cabecera del Drawer -->
     <div class="p-5 border-b border-brand-border flex items-center justify-between">
-      <a href="/Tienda_perfumenes/" class="flex items-center gap-2.5">
+      <a href="<?= BASE_PATH ?>/" class="flex items-center gap-2.5">
         <img
-          src="/Tienda_perfumenes/assets/img/logo_GG_transparente.png"
+          src="<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png"
           alt="Logo"
           class="h-10 w-auto max-w-[120px] object-contain"
         />
@@ -1267,18 +1267,18 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
 
     <!-- Enlaces del Menú -->
     <nav class="p-5 space-y-4 flex-1 overflow-y-auto text-xs font-medium tracking-editorial uppercase text-brand">
-      <a href="/Tienda_perfumenes/" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Inicio</a>
-      <a href="/Tienda_perfumenes/catalogo?categoria=todo" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Todas las Fragancias</a>
-      <a href="/Tienda_perfumenes/catalogo?categoria=damas" class="block py-2 border-b border-brand-border/60 text-brand-rose font-bold transition">Perfumes & Sets Damas</a>
-      <a href="/Tienda_perfumenes/catalogo?categoria=caballeros" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes & Sets Caballeros</a>
+      <a href="<?= BASE_PATH ?>/" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Inicio</a>
+      <a href="<?= BASE_PATH ?>/catalogo?categoria=todo" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Todas las Fragancias</a>
+      <a href="<?= BASE_PATH ?>/catalogo?categoria=damas" class="block py-2 border-b border-brand-border/60 text-brand-rose font-bold transition">Perfumes & Sets Damas</a>
+      <a href="<?= BASE_PATH ?>/catalogo?categoria=caballeros" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes & Sets Caballeros</a>
       <?php if ($hay_descuentos): ?>
-        <a href="/Tienda_perfumenes/catalogo?categoria=descuentos" class="block py-2 border-b border-brand-border/60 text-rose-600 font-bold hover:text-brand-rose transition">Descuentos & Promociones</a>
+        <a href="<?= BASE_PATH ?>/catalogo?categoria=descuentos" class="block py-2 border-b border-brand-border/60 text-rose-600 font-bold hover:text-brand-rose transition">Descuentos & Promociones</a>
       <?php endif; ?>
       <?php if ($hay_ninos): ?>
-        <a href="/Tienda_perfumenes/catalogo?categoria=ninos" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niños</a>
+        <a href="<?= BASE_PATH ?>/catalogo?categoria=ninos" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niños</a>
       <?php endif; ?>
       <?php if ($hay_ninas): ?>
-        <a href="/Tienda_perfumenes/catalogo?categoria=ninas" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niñas</a>
+        <a href="<?= BASE_PATH ?>/catalogo?categoria=ninas" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Perfumes de Niñas</a>
       <?php endif; ?>
       <a href="#contacto-footer" onclick="cerrarMenuDrawer();" class="block py-2 border-b border-brand-border/60 hover:text-brand-rose transition">Contacto & Horarios</a>
       
@@ -1956,7 +1956,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
             btn.setAttribute('data-var-id', item.id);
             btn.title = item.nombre;
             btn.className = 'w-12 h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
-            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';">`;
+            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
             btn.onclick = () => aplicarSeleccion(item.obj);
             thumbRow.appendChild(btn);
           });
@@ -2108,7 +2108,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         html += `
           <div class="flex items-center gap-3 p-2.5 rounded bg-brand-soft border border-brand-border/60">
             <div class="w-14 h-14 rounded bg-white overflow-hidden flex items-center justify-center shrink-0 p-1">
-              <img src="${item.imagen}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';">
+              <img src="${item.imagen}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
             </div>
 
             <div class="flex-1 min-w-0">

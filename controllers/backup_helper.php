@@ -104,32 +104,49 @@ function verificarYEjecutarRespaldoAutomatico($conn, $forzar = false) {
     }
 
     $hoy = date('Y-m-d');
+    $ayer = date('Y-m-d', strtotime('-1 day'));
     $nombreHoy = 'auto_bd_' . $hoy . '.sql.gz';
     $rutaHoy = BACKUP_AUTO_DIR . DIRECTORY_SEPARATOR . $nombreHoy;
-
-    // Si ya existe un respaldo automático válido de hoy, no repetir
-    if (!$forzar && file_exists($rutaHoy) && filesize($rutaHoy) > 1024) {
-        return [
-            'ok' => true,
-            'ejecutado' => false,
-            'ya_existe' => true,
-            'archivo' => $nombreHoy,
-            'hora' => $horaProg,
-            'hora_fmt' => $horaFmt
-        ];
-    }
+    $nombreAyer = 'auto_bd_' . $ayer . '.sql.gz';
+    $rutaAyer = BACKUP_AUTO_DIR . DIRECTORY_SEPARATOR . $nombreAyer;
 
     // Verificar si ya llegamos o pasamos la hora programada de hoy
     $tsProgramado = strtotime($hoy . ' ' . $horaProg . ':00');
-    if (!$forzar && time() < $tsProgramado) {
-        return [
-            'ok' => true,
-            'ejecutado' => false,
-            'pendiente' => true,
-            'faltan_seg' => max(0, $tsProgramado - time()),
-            'hora' => $horaProg,
-            'hora_fmt' => $horaFmt
-        ];
+    $fechaObjetivo = $hoy;
+    $esRecuperacionAyer = false;
+
+    if ($forzar) {
+        $fechaObjetivo = $hoy;
+    } elseif (time() >= $tsProgramado) {
+        // Ya pasó la hora programada hoy: si ya existe el de hoy, no repetir
+        if (file_exists($rutaHoy) && filesize($rutaHoy) > 1024) {
+            return [
+                'ok' => true,
+                'ejecutado' => false,
+                'ya_existe' => true,
+                'archivo' => $nombreHoy,
+                'hora' => $horaProg,
+                'hora_fmt' => $horaFmt
+            ];
+        }
+        $fechaObjetivo = $hoy;
+    } else {
+        // Todavía no llega la hora de hoy: revisar si ayer quedó sin respaldo (p. ej. nadie entró a las 11 PM)
+        $existeAyer = (file_exists($rutaAyer) && filesize($rutaAyer) > 1024);
+        $existeHoy  = (file_exists($rutaHoy) && filesize($rutaHoy) > 1024);
+        if (!$existeAyer && !$existeHoy) {
+            $fechaObjetivo = $ayer;
+            $esRecuperacionAyer = true;
+        } else {
+            return [
+                'ok' => true,
+                'ejecutado' => false,
+                'pendiente' => true,
+                'faltan_seg' => max(0, $tsProgramado - time()),
+                'hora' => $horaProg,
+                'hora_fmt' => $horaFmt
+            ];
+        }
     }
 
     // Bloqueo atómico para evitar dos ejecuciones simultáneas
@@ -158,7 +175,10 @@ function verificarYEjecutarRespaldoAutomatico($conn, $forzar = false) {
             }
         }
 
-        $res = generarRespaldoGz($conn, 'auto', $adminId, "Sistema (Automático {$horaFmt})");
+        $etiquetaOrigen = $esRecuperacionAyer
+            ? "Sistema (Automático recuperado {$ayer})"
+            : "Sistema (Automático {$horaFmt})";
+        $res = generarRespaldoGz($conn, 'auto', $adminId, $etiquetaOrigen, $fechaObjetivo);
         if (!$res['ok']) {
             @unlink(BACKUP_LOCK_FILE);
             return [
@@ -273,7 +293,7 @@ function validarIntegridadGz($rutaArchivo) {
  * @param string $nombreUsuario Nombre para auditoría
  * @return array
  */
-function generarRespaldoGz($conn, $tipo = 'manual', $usuarioId = null, $nombreUsuario = 'Sistema') {
+function generarRespaldoGz($conn, $tipo = 'manual', $usuarioId = null, $nombreUsuario = 'Sistema', $fechaEtiqueta = null) {
     date_default_timezone_set('America/Managua');
 
     // Crear subdirectorios si no existen
@@ -290,7 +310,8 @@ function generarRespaldoGz($conn, $tipo = 'manual', $usuarioId = null, $nombreUs
     // Carpeta destino y nombre del archivo según tipo
     if ($tipo === 'auto') {
         $directorioDestino = BACKUP_AUTO_DIR;
-        $nombreArchivo = 'auto_bd_' . date('Y-m-d') . '.sql.gz';
+        $fechaNom = ($fechaEtiqueta && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaEtiqueta)) ? $fechaEtiqueta : date('Y-m-d');
+        $nombreArchivo = 'auto_bd_' . $fechaNom . '.sql.gz';
     } else {
         $directorioDestino = BACKUP_MANUAL_DIR;
         $nombreArchivo = 'manual_bd_' . date('Y-m-d_H-i-s') . '.sql.gz';

@@ -211,7 +211,7 @@ if (!function_exists('renderSeccionPromosRegaliaWeb')) {
           <div class="<?= $claseGrid ?>">
             <?php foreach ($promosRegaliaWeb as $pr):
               $searchBlob = strtolower($pr['nombre'] . ' ' . $pr['regalo_nombre'] . ' ' . $pr['condicion_texto']);
-              $imgMostrar = !empty($pr['imagen']) ? $pr['imagen'] : ($pr['regalo_imagen'] ?: '/Tienda_perfumenes/assets/img/logo_GG_transparente.png');
+              $imgMostrar = !empty($pr['imagen']) ? $pr['imagen'] : ($pr['regalo_imagen'] ?: BASE_PATH . '/assets/img/logo_GG_transparente.png');
             ?>
               <article
                 class="text-center group cursor-pointer"
@@ -224,7 +224,7 @@ if (!function_exists('renderSeccionPromosRegaliaWeb')) {
                     src="<?= htmlspecialchars($imgMostrar) ?>"
                     alt="<?= htmlspecialchars($pr['nombre']) ?>"
                     loading="lazy"
-                    onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';"
+                    onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
                   />
                   <span class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-brand/90 text-white text-[8px] font-bold tracking-widest uppercase shadow-xs whitespace-nowrap">
                     Regalía Gratis
@@ -267,7 +267,7 @@ if (!function_exists('renderSeccionPromosRegaliaWeb')) {
           <?php if ($mostrarBotonVerTodas): ?>
             <div class="text-center mt-7">
               <a
-                href="/Tienda_perfumenes/catalogo?categoria=regalias"
+                href="<?= BASE_PATH ?>/catalogo?categoria=regalias"
                 class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
               >
                 <span>Ver todas las promociones</span>
@@ -318,7 +318,7 @@ if (!function_exists('renderScriptPromosRegaliaCarritoWeb')) {
                       Regalía Gratis
                     </span>
 
-                    <img id="modal-pr-web-img" src="" alt="Promoción" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';" />
+                    <img id="modal-pr-web-img" src="" alt="Promoción" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';" />
 
                     <span class="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition pointer-events-none">
                       <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
@@ -429,7 +429,7 @@ if (!function_exists('renderScriptPromosRegaliaCarritoWeb')) {
             const modal = document.getElementById('modalPromoRegaliaWeb');
             if (!pr || !modal) return;
 
-            const imgPrincipal = pr.imagen || pr.regalo_imagen || '/Tienda_perfumenes/assets/img/logo_GG_transparente.png';
+            const imgPrincipal = pr.imagen || pr.regalo_imagen || '<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';
             const imgEl = document.getElementById('modal-pr-web-img');
             if (imgEl) imgEl.src = imgPrincipal;
 
@@ -524,7 +524,7 @@ if (!function_exists('renderScriptPromosRegaliaCarritoWeb')) {
                   btn.type = 'button';
                   btn.title = g.label;
                   btn.className = `w-12 h-14 rounded-xl p-1 bg-stone-100 border shrink-0 cursor-pointer transition-all duration-200 ${idx === 0 ? 'border-brand ring-2 ring-brand/20 opacity-100' : 'border-stone-200 opacity-70 hover:opacity-100'}`;
-                  btn.innerHTML = `<img src="${g.src}" alt="${g.label}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';">`;
+                  btn.innerHTML = `<img src="${g.src}" alt="${g.label}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
                   btn.onclick = () => {
                     aplicarFotoPromo(g.src, g.label, g.esRegalo);
                     thumbsRow.querySelectorAll('button').forEach(b => {
@@ -545,14 +545,14 @@ if (!function_exists('renderScriptPromosRegaliaCarritoWeb')) {
 
             if ((pr.tipo_condicion === 'PRODUCTOS' || pr.tipo_condicion === 'CANTIDAD') && conds.length > 0 && contProds) {
               contProds.innerHTML = conds.map(cp => {
-                const imgCp = cp.imagen || '/Tienda_perfumenes/assets/img/logo_GG_transparente.png';
+                const imgCp = cp.imagen || '<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';
                 const nomSafe = String(cp.nombre || '').replace(/'/g, "\\'");
                 const imgSafe = String(imgCp).replace(/'/g, "\\'");
                 return `
                 <div class="flex items-center justify-between gap-2.5 bg-stone-50 p-2 rounded-xl border border-stone-200/80">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div onclick="abrirLightboxImagenWeb('${imgSafe}', '${nomSafe}')" title="Ver foto en grande" class="w-9 h-9 rounded-full bg-white border border-stone-200 flex items-center justify-center p-1 shrink-0 overflow-hidden cursor-zoom-in hover:ring-2 hover:ring-brand-rose/40 transition">
-                      <img src="${imgCp}" alt="${cp.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='/Tienda_perfumenes/assets/img/logo_GG_transparente.png';">
+                      <img src="${imgCp}" alt="${cp.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
                     </div>
                     <span class="text-[11px] font-semibold text-brand uppercase truncate">${cp.nombre}</span>
                   </div>
