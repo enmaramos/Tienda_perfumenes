@@ -1,0 +1,5 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/permeria/public_html/
+    - /bin/cp -Rf assets config controllers uploads views index.php manifest.json offline.html sw.js .htaccess $DEPLOYPATH
