@@ -346,7 +346,7 @@ function renderizarCatalogoPOS() {
         const agotadoTotal = (prod.stock <= 0 && stockVariantesTotal <= 0);
 
         const imgHtml = prod.imagen
-            ? `<img src="${prod.imagen}" alt="${prod.nombre}" class="w-full h-24 sm:h-32 object-cover rounded-xl mb-2 sm:mb-2.5 border border-rose-100" onerror="this.style.display='none'">`
+            ? `<img src="${prod.imagen}" alt="${prod.nombre}" loading="lazy" decoding="async" class="w-full h-24 sm:h-32 object-cover rounded-xl mb-2 sm:mb-2.5 border border-rose-100" onerror="this.style.display='none'">`
             : `<div class="w-full h-24 sm:h-32 rounded-xl mb-2 sm:mb-2.5 bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-300 text-2xl sm:text-3xl">
                    <i class="ph-duotone ph-spray-bottle"></i>
                </div>`;

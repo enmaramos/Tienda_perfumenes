@@ -1,4 +1,5 @@
 <?php
+header('Content-Type: text/html; charset=UTF-8');
 // ============================================================================
 // PERFUMERÍA GARAGON — CATÁLOGO COMPLETO POR CATEGORÍAS
 // Diseño Editorial de Lujo 100% Responsivo con Header Idéntico y Navegación
@@ -27,7 +28,8 @@ $whatsapp_tienda = !empty($config_web['whatsapp']) ? preg_replace('/[^0-9]/', ''
 $telefono_tienda = !empty($config_web['telefono']) ? $config_web['telefono'] : '+505 8938-5359';
 $direccion_tienda = !empty($config_web['direccion']) ? $config_web['direccion'] : '11 Western Haven Gicot 011 · Managua, Nicaragua';
 $correo_tienda = !empty($config_web['correo']) ? $config_web['correo'] : 'info@glance.com';
-$horario_tienda = !empty($config_web['horario']) ? $config_web['horario'] : 'Open 24/7 (Atención continua en línea)';
+$horario_tienda = !empty($config_web['horario']) ? $config_web['horario'] : 'Atención continua en línea 24/7';
+$horario_tienda = str_replace(['Atenci?n', 'l?nea', 'Atencin', 'lnea'], ['Atención', 'línea', 'Atención', 'línea'], $horario_tienda);
 $instagram_tienda = !empty($config_web['instagram']) ? $config_web['instagram'] : 'https://www.instagram.com/perfumeriagaragon?stkn=MWNyeG44aXNweXFuMw==';
 $facebook_tienda = !empty($config_web['facebook']) ? $config_web['facebook'] : 'https://www.facebook.com/share/19W42yGAeV/';
 $tiktok_tienda = !empty($config_web['tiktok']) ? $config_web['tiktok'] : 'https://www.tiktok.com/@perfumeria_garagon?_r=1&_t=ZS-99iABLA2iVo';
@@ -249,6 +251,11 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     $categoria_activa = 'ninas';
 } else {
     $categoria_activa = 'damas';
+}
+
+$busqueda_inicial = trim($_GET['q'] ?? '');
+if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
+    $categoria_activa = 'todo';
 }
 ?>
 <!DOCTYPE html>
@@ -508,25 +515,40 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     </div>
 
     <!-- Barra de búsqueda desplegable instantánea -->
-    <div id="searchBarOverlay" class="hidden border-t border-brand-border bg-white px-4 py-3 shadow-inner">
-      <div class="max-w-2xl mx-auto relative flex items-center">
-        <input
-          type="search"
-          id="liveSearchInput"
-          oninput="filtrarPorTexto(this.value)"
-          placeholder="Buscar por perfume, variante (ej. Yum Yum, Noble Blush), marca o notas..."
-          class="w-full pl-10 pr-10 py-2 text-xs sm:text-sm bg-brand-soft border border-brand-border rounded-full focus:outline-none focus:border-brand-text text-brand placeholder:text-brand-muted"
-        />
-        <svg class="w-4 h-4 absolute left-3.5 text-brand-muted stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
+    <div id="searchBarOverlay" class="<?= $busqueda_inicial !== '' ? '' : 'hidden' ?> border-t border-brand-border bg-white px-4 py-3 shadow-inner">
+      <form
+        onsubmit="event.preventDefault(); filtrarPorTexto(document.getElementById('liveSearchInput').value); document.getElementById('liveSearchInput').blur();"
+        class="max-w-2xl mx-auto relative flex items-center gap-2"
+      >
+        <div class="relative flex-1 flex items-center">
+          <input
+            type="search"
+            id="liveSearchInput"
+            value="<?= htmlspecialchars($busqueda_inicial) ?>"
+            enterkeyhint="search"
+            autocomplete="off"
+            oninput="filtrarPorTexto(this.value)"
+            placeholder="Buscar por perfume, variante (ej. Yara, Khamrah), marca o notas..."
+            class="w-full pl-10 pr-9 py-2 text-xs sm:text-sm bg-brand-soft border border-brand-border rounded-full focus:outline-none focus:border-brand-text text-brand placeholder:text-brand-muted"
+          />
+          <svg class="w-4 h-4 absolute left-3.5 text-brand-muted stroke-current stroke-[2] pointer-events-none" viewBox="0 0 24 24" fill="none">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <button
+            type="button"
+            onclick="cerrarBuscadorRapido()"
+            title="Limpiar y cerrar búsqueda"
+            class="absolute right-2.5 text-brand-muted hover:text-brand p-1 cursor-pointer text-xs"
+          >✕</button>
+        </div>
         <button
-          type="button"
-          onclick="cerrarBuscadorRapido()"
-          class="absolute right-3 text-brand-muted hover:text-brand p-1 cursor-pointer text-xs"
-        >✕</button>
-      </div>
+          type="submit"
+          class="shrink-0 px-4 py-2 rounded-full bg-brand hover:bg-brand-rose text-white text-[11px] sm:text-xs font-semibold tracking-editorial uppercase transition-colors cursor-pointer shadow-xs"
+        >
+          Buscar
+        </button>
+      </form>
     </div>
   </header>
 
@@ -611,6 +633,24 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
   <!-- CONTENIDO PRINCIPAL DEL CATÁLOGO                                       -->
   <!-- ====================================================================== -->
   <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- Banner dinámico de resultados de búsqueda -->
+    <div id="searchResultsBanner" class="hidden mb-6 px-4 py-3 rounded-2xl bg-brand-soft border border-brand-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 text-brand">
+        <svg class="w-4 h-4 text-brand-rose stroke-current stroke-[2] shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span id="searchResultsBannerText" class="font-medium"></span>
+      </div>
+      <button
+        type="button"
+        onclick="limpiarBusquedaCatalogo()"
+        class="self-start sm:self-auto text-[11px] font-semibold uppercase tracking-editorial text-brand-rose hover:underline cursor-pointer"
+      >
+        Limpiar búsqueda ✕
+      </button>
+    </div>
 
     <?php if ($hay_promos_regalia && in_array($categoria_activa, ['todo', 'regalias'], true)): ?>
       <?php renderSeccionPromosRegaliaWeb($promos_regalia_web, $whatsapp_tienda, $nombre_tienda_web, 'seccion-promos-regalia'); ?>
@@ -806,9 +846,22 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     <?php endif; ?>
 
     <!-- Estado cuando no hay resultados de búsqueda -->
-    <div id="noResultsMsg" class="hidden text-center py-16 px-4">
-      <p class="text-xs text-brand-muted uppercase tracking-editorial">No encontramos fragancias que coincidan con la búsqueda.</p>
-      <button onclick="filtrarPorTexto('')" class="mt-3 text-xs font-semibold underline text-brand hover:text-brand-rose">Ver catálogo de nuevo</button>
+    <div id="noResultsMsg" class="hidden text-center py-16 px-4 max-w-md mx-auto">
+      <div class="w-12 h-12 rounded-full bg-brand-soft border border-brand-border mx-auto mb-3 flex items-center justify-center text-brand-muted">
+        <svg class="w-5 h-5 stroke-current stroke-[1.8]" viewBox="0 0 24 24" fill="none">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </div>
+      <p id="noResultsText" class="text-xs sm:text-sm font-medium text-brand">No encontramos fragancias que coincidan con tu búsqueda.</p>
+      <p class="text-[11px] text-brand-muted mt-1">Intenta con otro nombre, marca o revisa todo nuestro catálogo.</p>
+      <button
+        type="button"
+        onclick="limpiarBusquedaCatalogo()"
+        class="mt-5 inline-flex items-center justify-center px-6 py-2.5 border border-brand text-brand hover:bg-brand hover:text-white text-[11px] font-semibold uppercase tracking-editorial transition cursor-pointer"
+      >
+        Ver todo el catálogo
+      </button>
     </div>
 
   </main>
@@ -829,6 +882,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           src="<?= htmlspecialchars($prod['imagen_url']); ?>"
           alt="<?= htmlspecialchars($prod['nombre']); ?>"
           loading="lazy"
+          decoding="async"
           onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
         />
       </div>
@@ -916,6 +970,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           src="<?= htmlspecialchars($imgUrl); ?>"
           alt="<?= htmlspecialchars($nombreVar); ?>"
           loading="lazy"
+          decoding="async"
           onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
         />
       </div>
@@ -978,6 +1033,8 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
           <img
             src="<?= htmlspecialchars($logo_url_web) ?>"
             alt="<?= htmlspecialchars($nombre_tienda_web) ?>"
+            loading="lazy"
+            decoding="async"
             class="h-16 sm:h-20 w-auto max-w-[200px] object-contain transition-transform duration-300 group-hover:scale-105 select-none"
           />
         </a>
@@ -1297,6 +1354,16 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
     let carrito = JSON.parse(localStorage.getItem('glance_cart')) || [];
     let varianteSeleccionada = null;
 
+    const BUSQUEDA_INICIAL_CATALOGO = <?= json_encode($busqueda_inicial, JSON_UNESCAPED_UNICODE) ?>;
+
+    function normalizarTextoBusqueda(txt) {
+      return String(txt || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+    }
+
     // Buscador rápido
     function toggleBuscadorRapido() {
       const overlay = document.getElementById('searchBarOverlay');
@@ -1307,22 +1374,36 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
       }
     }
 
+    function limpiarBusquedaCatalogo() {
+      const input = document.getElementById('liveSearchInput');
+      if (input) input.value = '';
+      filtrarPorTexto('');
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('q')) {
+          url.searchParams.delete('q');
+          window.history.replaceState({}, '', url.toString());
+        }
+      } catch (e) {}
+    }
+
     function cerrarBuscadorRapido() {
       document.getElementById('searchBarOverlay').classList.add('hidden');
-      filtrarPorTexto('');
+      limpiarBusquedaCatalogo();
     }
 
     function filtrarPorTexto(q) {
-      const query = (q || '').toLowerCase().trim();
+      const rawQuery = String(q || '').trim();
+      const query = normalizarTextoBusqueda(rawQuery);
       const words = query.split(/\s+/).filter(Boolean);
-      const cards = document.querySelectorAll('.product-card');
+      const cards = document.querySelectorAll('main .product-card');
+      const sections = document.querySelectorAll('main section');
+      const subBloquesSets = document.querySelectorAll('#sets-damas, #sets-caballeros');
       let visibles = 0;
 
-      const sections = document.querySelectorAll('main section');
       if (query !== '') {
-        sections.forEach(s => s.style.display = 'block');
         cards.forEach(card => {
-          const searchBlob = (card.getAttribute('data-search') || '').toLowerCase();
+          const searchBlob = normalizarTextoBusqueda(card.getAttribute('data-search') || card.textContent || '');
           const matches = words.every(w => searchBlob.includes(w));
           if (matches) {
             card.style.display = 'block';
@@ -1331,7 +1412,21 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
             card.style.display = 'none';
           }
         });
+
+        // Ocultar sub-bloques de sets si no tienen coincidencias
+        subBloquesSets.forEach(sub => {
+          const tieneCoinc = Array.from(sub.querySelectorAll('.product-card')).some(c => c.style.display !== 'none');
+          sub.style.display = tieneCoinc ? '' : 'none';
+        });
+
+        // Mostrar únicamente las secciones que sí tienen resultados
+        sections.forEach(s => {
+          const cardsEnSec = s.querySelectorAll('.product-card');
+          const tieneCoinc = Array.from(cardsEnSec).some(c => c.style.display !== 'none');
+          s.style.display = tieneCoinc ? 'block' : 'none';
+        });
       } else {
+        subBloquesSets.forEach(sub => sub.style.display = '');
         sections.forEach(s => s.style.display = '');
         cards.forEach(card => {
           if (card.classList.contains('variant-card')) {
@@ -1342,11 +1437,32 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
         });
       }
 
+      const banner = document.getElementById('searchResultsBanner');
+      const bannerTxt = document.getElementById('searchResultsBannerText');
+      if (banner && bannerTxt) {
+        if (query !== '' && visibles > 0) {
+          bannerTxt.innerHTML = `Resultados para <b>"${rawQuery.replace(/</g, '&lt;')}"</b>: <b>${visibles}</b> ${visibles === 1 ? 'fragancia encontrada' : 'fragancias encontradas'}`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
       const noRes = document.getElementById('noResultsMsg');
+      const noResTxt = document.getElementById('noResultsText');
       if (noRes) {
+        if (noResTxt && rawQuery !== '') {
+          noResTxt.innerHTML = `No encontramos fragancias para <b>"${rawQuery.replace(/</g, '&lt;')}"</b>.`;
+        }
         noRes.classList.toggle('hidden', visibles > 0 || query === '');
       }
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      if (BUSQUEDA_INICIAL_CATALOGO) {
+        filtrarPorTexto(BUSQUEDA_INICIAL_CATALOGO);
+      }
+    });
 
     let cantidadModal = 1;
     let productoModalActual = null;
@@ -1646,7 +1762,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
             btn.setAttribute('data-var-id', item.id);
             btn.title = item.nombre;
             btn.className = 'w-12 h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
-            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
+            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
             btn.onclick = () => aplicarSeleccion(item.obj);
             thumbRow.appendChild(btn);
           });
@@ -1798,7 +1914,7 @@ if ($cat_raw === 'damas' || $cat_raw === 'women') {
         html += `
           <div class="flex items-center gap-3 p-2.5 rounded bg-brand-soft border border-brand-border/60">
             <div class="w-14 h-14 rounded bg-white overflow-hidden flex items-center justify-center shrink-0 p-1">
-              <img src="${item.imagen}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
+              <img src="${item.imagen}" alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
             </div>
 
             <div class="flex-1 min-w-0">

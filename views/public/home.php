@@ -1,4 +1,5 @@
 <?php
+header('Content-Type: text/html; charset=UTF-8');
 // ============================================================================
 // PERFUMERÍA GLANCE — CATÁLOGO PRINCIPAL DE FRAGANCIAS
 // Adaptado con Tailwind CSS y Diseño 100% Responsivo (Móvil, Tablet y Escritorio)
@@ -27,7 +28,8 @@ $whatsapp_tienda = !empty($config_web['whatsapp']) ? preg_replace('/[^0-9]/', ''
 $telefono_tienda = !empty($config_web['telefono']) ? $config_web['telefono'] : '+505 8938-5359';
 $direccion_tienda = !empty($config_web['direccion']) ? $config_web['direccion'] : '11 Western Haven Gicot 011 · Managua, Nicaragua';
 $correo_tienda = !empty($config_web['correo']) ? $config_web['correo'] : 'info@glance.com';
-$horario_tienda = !empty($config_web['horario']) ? $config_web['horario'] : 'Open 24/7 (Atención continua en línea)';
+$horario_tienda = !empty($config_web['horario']) ? $config_web['horario'] : 'Atención continua en línea 24/7';
+$horario_tienda = str_replace(['Atenci?n', 'l?nea', 'Atencin', 'lnea'], ['Atención', 'línea', 'Atención', 'línea'], $horario_tienda);
 $instagram_tienda = !empty($config_web['instagram']) ? $config_web['instagram'] : 'https://www.instagram.com/perfumeriagaragon?stkn=MWNyeG44aXNweXFuMw==';
 $facebook_tienda = !empty($config_web['facebook']) ? $config_web['facebook'] : 'https://www.facebook.com/share/19W42yGAeV/';
 $tiktok_tienda = !empty($config_web['tiktok']) ? $config_web['tiktok'] : 'https://www.tiktok.com/@perfumeria_garagon?_r=1&_t=ZS-99iABLA2iVo';
@@ -249,6 +251,7 @@ function renderCardProductoHome($prod, $badgeTexto, $badgeColorClass, $extraClas
         src="<?= htmlspecialchars($prod['imagen_url']); ?>"
         alt="<?= htmlspecialchars($prod['nombre']); ?>"
         loading="lazy"
+        decoding="async"
         onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
       />
     </div>
@@ -336,6 +339,7 @@ function renderCardVarianteHome($prod, $v, $badgeTexto = 'Variante', $badgeColor
         src="<?= htmlspecialchars($imgUrl); ?>"
         alt="<?= htmlspecialchars($nombreVar); ?>"
         loading="lazy"
+        decoding="async"
         onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
       />
     </div>
@@ -618,7 +622,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       animation: fadeInFragrance 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* En móvil se ocultan los extras (items 3 y 4); en escritorio (md+) se muestran los 4 */
+    /* En móvil se muestran 4 productos por sección (2x2); los extras (del 5° en adelante) solo en escritorio (md+) o al buscar */
     .preview-extra {
       display: none !important;
     }
@@ -709,26 +713,44 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
 
     </div>
 
-    <!-- Barra de búsqueda desplegable instantánea -->
+    <!-- Barra de búsqueda desplegable: al confirmar redirige a Catálogo con los resultados -->
     <div id="searchBarOverlay" class="hidden border-t border-brand-border bg-white px-4 py-3 shadow-inner">
-      <div class="max-w-2xl mx-auto relative flex items-center">
-        <input
-          type="search"
-          id="liveSearchInput"
-          oninput="filtrarPorTexto(this.value)"
-          placeholder="Buscar por perfume, variante (ej. Yum Yum, Noble Blush), marca o notas..."
-          class="w-full pl-10 pr-10 py-2 text-xs sm:text-sm bg-brand-soft border border-brand-border rounded-full focus:outline-none focus:border-brand-text text-brand placeholder:text-brand-muted"
-        />
-        <svg class="w-4 h-4 absolute left-3.5 text-brand-muted stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
+      <form
+        id="homeSearchForm"
+        action="<?= BASE_PATH ?>/catalogo"
+        method="GET"
+        onsubmit="return enviarBusquedaACatalogo(event)"
+        class="max-w-2xl mx-auto relative flex items-center gap-2"
+      >
+        <input type="hidden" name="categoria" value="todo" />
+        <div class="relative flex-1 flex items-center">
+          <input
+            type="search"
+            name="q"
+            id="liveSearchInput"
+            enterkeyhint="search"
+            autocomplete="off"
+            placeholder="Buscar perfume, variante (ej. Yara, Khamrah), marca..."
+            class="w-full pl-10 pr-9 py-2 text-xs sm:text-sm bg-brand-soft border border-brand-border rounded-full focus:outline-none focus:border-brand-text text-brand placeholder:text-brand-muted"
+          />
+          <svg class="w-4 h-4 absolute left-3.5 text-brand-muted stroke-current stroke-[2] pointer-events-none" viewBox="0 0 24 24" fill="none">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <button
+            type="button"
+            onclick="cerrarBuscadorRapido()"
+            title="Cerrar buscador"
+            class="absolute right-2.5 text-brand-muted hover:text-brand p-1 cursor-pointer text-xs"
+          >✕</button>
+        </div>
         <button
-          type="button"
-          onclick="cerrarBuscadorRapido()"
-          class="absolute right-3 text-brand-muted hover:text-brand p-1 cursor-pointer text-xs"
-        >✕</button>
-      </div>
+          type="submit"
+          class="shrink-0 px-4 sm:px-5 py-2 rounded-full bg-brand hover:bg-brand-rose text-white text-[11px] sm:text-xs font-semibold tracking-editorial uppercase transition-colors cursor-pointer shadow-xs"
+        >
+          Buscar
+        </button>
+      </form>
     </div>
   </header>
 
@@ -855,7 +877,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
           <?php foreach ($prods_mostrar_women as $idx => $prod): ?>
             <?php 
-              $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
               renderCardProductoHome($prod, 'Damas', 'text-rose-600', $extraClass, '');
             ?>
             <?php if (!empty($prod['variantes'])): ?>
@@ -894,7 +916,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
             <?php foreach ($prods_mostrar_sets_women as $idx => $prod): ?>
               <?php 
-                $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+                $extraClass = ($idx >= 4) ? 'preview-extra' : '';
                 renderCardProductoHome($prod, 'Set Dama', 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold', $extraClass, '');
               ?>
               <?php if (!empty($prod['variantes'])): ?>
@@ -935,7 +957,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
           <?php foreach ($prods_mostrar_men as $idx => $prod): ?>
             <?php 
-              $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
               renderCardProductoHome($prod, 'Caballeros', 'text-blue-700', $extraClass, '');
             ?>
             <?php if (!empty($prod['variantes'])): ?>
@@ -974,7 +996,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
             <?php foreach ($prods_mostrar_sets_men as $idx => $prod): ?>
               <?php 
-                $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+                $extraClass = ($idx >= 4) ? 'preview-extra' : '';
                 renderCardProductoHome($prod, 'Set Caballero', 'text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold', $extraClass, '');
               ?>
               <?php if (!empty($prod['variantes'])): ?>
@@ -1011,7 +1033,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
           <?php foreach ($prods_mostrar_ninas as $idx => $prod): ?>
             <?php 
-              $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
               renderCardProductoHome($prod, 'Niñas', 'text-pink-600', $extraClass, '');
             ?>
             <?php if (!empty($prod['variantes'])): ?>
@@ -1041,7 +1063,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
           <?php foreach ($prods_mostrar_ninos as $idx => $prod): ?>
             <?php 
-              $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
               renderCardProductoHome($prod, 'Niños', 'text-cyan-700', $extraClass, '');
             ?>
             <?php if (!empty($prod['variantes'])): ?>
@@ -1071,7 +1093,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
           <?php foreach ($prods_mostrar_descuentos as $idx => $prod): ?>
             <?php 
-              $extraClass = ($idx >= 2) ? 'preview-extra' : '';
+              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
               $badgeOferta = !empty($prod['descuento_badge']) ? ('Oferta ' . $prod['descuento_badge']) : 'En Descuento';
               renderCardProductoHome($prod, $badgeOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold', $extraClass, '');
             ?>
@@ -1143,16 +1165,23 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       <!-- Información de Contacto y Ubicación (Columna Perfectamente Alineada y Centrada) -->
       <div class="w-full flex justify-center mb-8 px-4">
         <div class="inline-flex flex-col items-start text-left max-w-sm sm:max-w-md" style="display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.85rem;">
-          <!-- Ubicación / Dirección -->
-          <div class="flex items-start gap-3.5" style="display: flex; align-items: flex-start; gap: 0.85rem;">
-            <span class="w-9 h-9 rounded-full bg-stone-100 border border-stone-200/90 flex items-center justify-center text-stone-700 shrink-0 shadow-xs mt-0.5" style="width: 2.25rem; height: 2.25rem; min-width: 2.25rem; border-radius: 9999px; display: flex; align-items: center; justify-center: center;">
+          <!-- Ubicación / Dirección (clic directo a la ubicación en mapa) -->
+          <a
+            href="https://www.google.com/maps?q=12.136444,-86.240139"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Ver ubicación en el mapa"
+            class="flex items-start gap-3.5 group hover:text-brand-rose transition-colors"
+            style="display: flex; align-items: flex-start; gap: 0.85rem;"
+          >
+            <span class="w-9 h-9 rounded-full bg-stone-100 group-hover:bg-rose-50 border border-stone-200/90 group-hover:border-rose-300 flex items-center justify-center text-stone-700 group-hover:text-brand-rose shrink-0 shadow-xs mt-0.5 transition-colors" style="width: 2.25rem; height: 2.25rem; min-width: 2.25rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center;">
               <svg class="w-4 h-4 stroke-current stroke-[1.8]" style="width: 1rem; height: 1rem;" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
                 <circle cx="12" cy="10" r="3"></circle>
               </svg>
             </span>
-            <span class="text-stone-800 font-medium text-xs sm:text-sm leading-relaxed" style="color: #292524; font-size: 0.875rem; line-height: 1.45;"><?= htmlspecialchars($direccion_tienda) ?></span>
-          </div>
+            <span class="text-stone-800 group-hover:text-brand-rose font-medium text-xs sm:text-sm leading-relaxed transition-colors" style="color: #292524; font-size: 0.875rem; line-height: 1.45;"><?= htmlspecialchars($direccion_tienda) ?></span>
+          </a>
 
           <!-- Correo Electrónico -->
           <div class="flex items-center gap-3.5" style="display: flex; align-items: center; gap: 0.85rem;">
@@ -1184,6 +1213,8 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <img
             src="<?= htmlspecialchars($logo_url_web) ?>"
             alt="<?= htmlspecialchars($nombre_tienda_web) ?>"
+            loading="lazy"
+            decoding="async"
             class="h-20 sm:h-24 md:h-28 w-auto max-w-[240px] sm:max-w-[280px] object-contain transition-transform duration-300 group-hover:scale-105 select-none"
             onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
           />
@@ -1581,7 +1612,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       }
 
       // Restablecer visibilidad: ocultar variantes (solo visibles al buscar texto específico)
-      // La visibilidad de .preview-extra (2 en móvil, 4 en escritorio) está gobernada responsivamente por CSS
+      // La visibilidad de .preview-extra (4 en móvil, todos en escritorio) está gobernada responsivamente por CSS
       document.querySelectorAll('.variant-card').forEach(c => c.style.display = 'none');
       document.querySelectorAll('.preview-extra').forEach(c => c.style.display = '');
       document.querySelectorAll('.product-card:not(.variant-card)').forEach(c => {
@@ -1597,7 +1628,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       }
     }
 
-    // 2. BÚSQUEDA EN TIEMPO REAL
+    // 2. BÚSQUEDA DESDE INICIO -> REDIRIGE A CATÁLOGO CON LA BÚSQUEDA
     function toggleBuscadorRapido() {
       const overlay = document.getElementById('searchBarOverlay');
       overlay.classList.toggle('hidden');
@@ -1608,8 +1639,22 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
     }
 
     function cerrarBuscadorRapido() {
+      const input = document.getElementById('liveSearchInput');
+      if (input) input.value = '';
       document.getElementById('searchBarOverlay').classList.add('hidden');
-      filtrarPorTexto('');
+    }
+
+    function enviarBusquedaACatalogo(event) {
+      const input = document.getElementById('liveSearchInput');
+      const termino = (input ? input.value : '').trim();
+      if (!termino) {
+        if (event) event.preventDefault();
+        if (input) input.focus();
+        return false;
+      }
+      if (event) event.preventDefault();
+      window.location.href = `<?= BASE_PATH ?>/catalogo?categoria=todo&q=${encodeURIComponent(termino)}`;
+      return false;
     }
 
     function filtrarPorTexto(q) {
@@ -1956,7 +2001,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
             btn.setAttribute('data-var-id', item.id);
             btn.title = item.nombre;
             btn.className = 'w-12 h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
-            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
+            btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
             btn.onclick = () => aplicarSeleccion(item.obj);
             thumbRow.appendChild(btn);
           });
@@ -2108,7 +2153,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         html += `
           <div class="flex items-center gap-3 p-2.5 rounded bg-brand-soft border border-brand-border/60">
             <div class="w-14 h-14 rounded bg-white overflow-hidden flex items-center justify-center shrink-0 p-1">
-              <img src="${item.imagen}" alt="${item.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
+              <img src="${item.imagen}" alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
             </div>
 
             <div class="flex-1 min-w-0">

@@ -1,4 +1,5 @@
 <?php
+header('Content-Type: text/html; charset=UTF-8');
 // Conexión a la base de datos
 include __DIR__ . '/../../config/conexion.php';
 
@@ -419,6 +420,8 @@ if ($producto) {
                 id="mainProductImage"
                 src="<?= $producto['imagen_url']; ?>"
                 alt="<?= htmlspecialchars($producto['nombre']); ?>"
+                fetchpriority="high"
+                decoding="async"
                 class="w-full h-full object-contain drop-shadow-2xl transition-all duration-300 group-hover:scale-105 select-none"
                 onerror="this.onerror=null; this.src='<?= $producto['imagen_url']; ?>'; this.style.opacity='1';"
               />
@@ -562,7 +565,7 @@ if ($producto) {
                 >
                   <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-gold/10 border border-gold/30 flex items-center justify-center shrink-0 overflow-hidden">
-                      <img src="<?= htmlspecialchars($producto['imagen_url']); ?>" alt="Base" class="w-full h-full object-cover">
+                      <img src="<?= htmlspecialchars($producto['imagen_url']); ?>" alt="Base" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     </div>
                     <div>
                       <div class="flex items-center gap-1.5 flex-wrap">
@@ -621,6 +624,8 @@ if ($producto) {
                         <img 
                           src="<?= htmlspecialchars($v_img); ?>" 
                           alt="<?= htmlspecialchars($etiqueta_variante); ?>" 
+                          loading="lazy"
+                          decoding="async"
                           class="w-full h-full object-cover"
                           onerror="this.onerror=null; this.src='<?= htmlspecialchars($producto['imagen_url']); ?>';"
                         >
@@ -776,6 +781,8 @@ if ($producto) {
                   <img
                     src="<?= $rel['imagen_url']; ?>"
                     alt="<?= htmlspecialchars($rel['nombre']); ?>"
+                    loading="lazy"
+                    decoding="async"
                     class="w-full h-full object-contain group-hover:scale-105 transition-transform"
                     onerror="this.style.opacity='0.25';"
                   />
@@ -1281,7 +1288,7 @@ if ($producto) {
 
         html += `
           <div class="p-3 rounded-2xl bg-stone-50 dark:bg-velvetLight border border-stone-200 dark:border-white/5 flex gap-3 items-center">
-            <img src="${item.imagen}" class="w-12 h-12 object-contain rounded-lg bg-white dark:bg-obsidian p-1 border border-stone-200 dark:border-white/5 shrink-0" onerror="this.style.opacity='0.25';" />
+            <img src="${item.imagen}" loading="lazy" decoding="async" class="w-12 h-12 object-contain rounded-lg bg-white dark:bg-obsidian p-1 border border-stone-200 dark:border-white/5 shrink-0" onerror="this.style.opacity='0.25';" />
             <div class="flex-1 min-w-0">
               <h4 class="font-bold text-xs text-stone-900 dark:text-stone-100 truncate">${item.nombre}</h4>
               <p class="text-[10px] text-gold font-semibold truncate">${item.presentacion}</p>

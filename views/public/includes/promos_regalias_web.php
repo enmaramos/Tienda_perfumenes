@@ -224,6 +224,7 @@ if (!function_exists('renderSeccionPromosRegaliaWeb')) {
                     src="<?= htmlspecialchars($imgMostrar) ?>"
                     alt="<?= htmlspecialchars($pr['nombre']) ?>"
                     loading="lazy"
+                    decoding="async"
                     onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
                   />
                   <span class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-brand/90 text-white text-[8px] font-bold tracking-widest uppercase shadow-xs whitespace-nowrap">
@@ -524,7 +525,7 @@ if (!function_exists('renderScriptPromosRegaliaCarritoWeb')) {
                   btn.type = 'button';
                   btn.title = g.label;
                   btn.className = `w-12 h-14 rounded-xl p-1 bg-stone-100 border shrink-0 cursor-pointer transition-all duration-200 ${idx === 0 ? 'border-brand ring-2 ring-brand/20 opacity-100' : 'border-stone-200 opacity-70 hover:opacity-100'}`;
-                  btn.innerHTML = `<img src="${g.src}" alt="${g.label}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
+                  btn.innerHTML = `<img src="${g.src}" alt="${g.label}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
                   btn.onclick = () => {
                     aplicarFotoPromo(g.src, g.label, g.esRegalo);
                     thumbsRow.querySelectorAll('button').forEach(b => {
@@ -552,7 +553,7 @@ if (!function_exists('renderScriptPromosRegaliaCarritoWeb')) {
                 <div class="flex items-center justify-between gap-2.5 bg-stone-50 p-2 rounded-xl border border-stone-200/80">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div onclick="abrirLightboxImagenWeb('${imgSafe}', '${nomSafe}')" title="Ver foto en grande" class="w-9 h-9 rounded-full bg-white border border-stone-200 flex items-center justify-center p-1 shrink-0 overflow-hidden cursor-zoom-in hover:ring-2 hover:ring-brand-rose/40 transition">
-                      <img src="${imgCp}" alt="${cp.nombre}" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
+                      <img src="${imgCp}" alt="${cp.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">
                     </div>
                     <span class="text-[11px] font-semibold text-brand uppercase truncate">${cp.nombre}</span>
                   </div>

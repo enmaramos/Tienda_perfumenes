@@ -1,4 +1,5 @@
 <?php
+header('Content-Type: text/html; charset=UTF-8');
 // Conexión a la base de datos
 include 'config/conexion.php';
 ?>
@@ -259,11 +260,11 @@ include 'config/conexion.php';
                     <iframe 
                         title="Ubicación Real Perfumería Garagon"
                         class="w-full h-full border-0 grayscale invert contrast-125 opacity-90 pointer-events-none"
-                        src="https://maps.google.com/maps?q=12.126488,-86.264426&z=17&output=embed" 
+                        src="https://maps.google.com/maps?q=12.136444,-86.240139&z=17&output=embed" 
                         loading="lazy">
                     </iframe>
                     
-                    <a href="https://maps.app.goo.gl/BanuQrxCzB68aFnD7?g_st=aw" target="_blank" rel="noopener noreferrer" class="absolute inset-0 z-10 flex items-center justify-center bg-black/10 group-hover:bg-black/30 transition-colors">
+                    <a href="https://www.google.com/maps/dir/?api=1&destination=12.136444,-86.240139" target="_blank" rel="noopener noreferrer" class="absolute inset-0 z-10 flex items-center justify-center bg-black/10 group-hover:bg-black/30 transition-colors">
                         <span class="opacity-0 group-hover:opacity-100 transition-opacity bg-black/85 text-gold-300 border border-gold-500/40 text-xs uppercase tracking-widest font-bold px-4 py-2 rounded-full shadow-2xl">
                             Abrir en Google Maps
                         </span>
@@ -281,12 +282,16 @@ include 'config/conexion.php';
                         </div>
                         <p class="text-stone-300 text-xs mt-1 leading-relaxed">
                             Managua, Nicaragua.<br>
-                            <span class="text-stone-400 text-[11px]">Zona céntrica de fácil acceso para entregas y visitas.</span>
+                            <span class="text-stone-400 text-[11px]">12°08'11.2"N 86°14'24.5"W · Fácil acceso para entregas y visitas.</span>
                         </p>
-                        <div class="mt-4">
-                            <a href="https://maps.app.goo.gl/BanuQrxCzB68aFnD7?g_st=aw" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-black font-brand font-bold text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all shadow-md">
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <a href="https://www.google.com/maps/dir/?api=1&destination=12.136444,-86.240139" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-gold-500 to-gold-400 text-black font-brand font-bold text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all shadow-md">
                                 <span class="material-symbols-outlined text-sm">near_me</span>
-                                <span>Ver en Google Maps</span>
+                                <span>Google Maps</span>
+                            </a>
+                            <a href="https://waze.com/ul?ll=12.136444,-86.240139&navigate=yes" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#33ccff] text-black font-brand font-bold text-xs uppercase tracking-widest hover:brightness-110 active:scale-95 transition-all shadow-md">
+                                <span class="material-symbols-outlined text-sm">directions_car</span>
+                                <span>Waze</span>
                             </a>
                         </div>
                     </div>
@@ -842,7 +847,7 @@ include 'config/conexion.php';
                 html += `
                     <div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#141414] border border-stone-800/80 shadow-md">
                         <div class="flex items-center gap-3.5 min-w-0">
-                            <img src="${item.imagen}" alt="${item.nombre}" class="w-12 h-12 object-contain rounded-xl bg-stone-900/80 p-1 border border-stone-800 flex-shrink-0">
+                            <img src="${item.imagen}" alt="${item.nombre}" loading="lazy" decoding="async" class="w-12 h-12 object-contain rounded-xl bg-stone-900/80 p-1 border border-stone-800 flex-shrink-0">
                             <div class="min-w-0 text-left">
                                 <h5 class="text-xs font-serif-title text-white truncate font-medium">${item.nombre}</h5>
                                 <p class="text-[10px] text-stone-400 uppercase tracking-wider mt-0.5">SKU: ${item.sku}</p>
