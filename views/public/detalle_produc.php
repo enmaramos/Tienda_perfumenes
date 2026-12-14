@@ -1,4 +1,5 @@
 <?php
+header('Content-Type: text/html; charset=UTF-8');
 // Conexión a la base de datos
 include __DIR__ . '/../../config/conexion.php';
 
@@ -13,7 +14,7 @@ $res_cfg = $conn->query("SELECT * FROM configuracion_web WHERE id = 1");
 $config_web = ($res_cfg && $res_cfg->num_rows > 0) ? $res_cfg->fetch_assoc() : [];
 $nombre_tienda_web = !empty($config_web['nombre_tienda']) ? $config_web['nombre_tienda'] : 'Perfumería Garagon';
 $slogan_web = !empty($config_web['slogan']) ? $config_web['slogan'] : 'Haute Parfumerie & Fragancias Exclusivas';
-$logo_url_web = !empty($config_web['logo_url']) ? '/Tienda_perfumenes/' . ltrim($config_web['logo_url'], '/') : '/Tienda_perfumenes/assets/img/logo_sin _fondo.png';
+$logo_url_web = !empty($config_web['logo_url']) ? BASE_PATH . '/' . ltrim($config_web['logo_url'], '/') : BASE_PATH . '/assets/img/logo_sin _fondo.png';
 $color_primario_web = !empty($config_web['color_primario']) ? $config_web['color_primario'] : '#d4af37';
 $color_fondo_web = !empty($config_web['color_fondo']) ? $config_web['color_fondo'] : '#0b0910';
 $color_cards_web = !empty($config_web['color_cards']) ? $config_web['color_cards'] : '#15121e';
@@ -42,7 +43,7 @@ function resolverUrlImagen($url) {
     }
     $partes = explode('/', $limpio);
     $partesEncoded = array_map('rawurlencode', $partes);
-    return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
+    return BASE_PATH . '/' . implode('/', $partesEncoded);
 }
 
 // Capturar ID del producto
@@ -61,8 +62,10 @@ if ($prod_id > 0) {
     $res_prod = $stmt->get_result();
     if ($res_prod && $res_prod->num_rows > 0) {
         $prodTmp = $res_prod->fetch_assoc();
-        // Si el producto o su categoría están ocultos momentáneamente, no mostrar
-        $estaOculto = in_array((int)$prodTmp['id'], $productos_ocultos_arr) || 
+        // Si el producto o su categoría están ocultos momentáneamente, o no tiene precio de venta (muestra gratuita C$ 0.00), no mostrar
+        $esRegaliaWeb = floatval($prodTmp['precio_venta'] ?? 0) <= 0;
+        $estaOculto = $esRegaliaWeb ||
+                      in_array((int)$prodTmp['id'], $productos_ocultos_arr) || 
                       (!empty($prodTmp['categoria_id']) && in_array((int)$prodTmp['categoria_id'], $categorias_ocultas_arr));
         if (!$estaOculto) {
             $producto = $prodTmp;
@@ -77,6 +80,25 @@ $precio_base_regular = 0;
 $precio_base_final = 0;
 $descuento_base_badge = '';
 $relacionados = [];
+$promos_regalia_este_prod = [];
+
+require_once __DIR__ . '/includes/promos_regalias_web.php';
+$regaliasWebDet = obtenerPromosRegaliasWeb($conn, 'resolverUrlImagen');
+if ($producto) {
+    $pidDet = intval($producto['id']);
+    foreach ($regaliasWebDet['promos'] as $prDet) {
+        if ($prDet['tipo_condicion'] === 'PRODUCTOS') {
+            foreach ($prDet['productos_condicion'] as $cpDet) {
+                if (intval($cpDet['producto_id']) === $pidDet) {
+                    $promos_regalia_este_prod[] = $prDet;
+                    break;
+                }
+            }
+        } else {
+            $promos_regalia_este_prod[] = $prDet;
+        }
+    }
+}
 
 if ($producto) {
     $producto['imagen_url'] = resolverUrlImagen($producto['imagen_url']);
@@ -388,15 +410,25 @@ if ($producto) {
               <?php endif; ?>
             </div>
 
-            <!-- Imagen Principal Interactiva -->
-            <div class="w-full aspect-square max-w-[420px] flex items-center justify-center relative">
+            <!-- Imagen Principal Interactiva (clic para ampliar) -->
+            <div
+              onclick="abrirLightboxImagenWeb(document.getElementById('mainProductImage')?.src, <?= htmlspecialchars(json_encode($producto['nombre'], JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)"
+              title="Toca para ver la imagen más grande"
+              class="w-full aspect-square max-w-[420px] flex items-center justify-center relative cursor-zoom-in"
+            >
               <img
                 id="mainProductImage"
                 src="<?= $producto['imagen_url']; ?>"
                 alt="<?= htmlspecialchars($producto['nombre']); ?>"
+                fetchpriority="high"
+                decoding="async"
                 class="w-full h-full object-contain drop-shadow-2xl transition-all duration-300 group-hover:scale-105 select-none"
                 onerror="this.onerror=null; this.src='<?= $producto['imagen_url']; ?>'; this.style.opacity='1';"
               />
+              <span class="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 text-white text-[10px] font-semibold uppercase tracking-wider backdrop-blur-xs opacity-85 group-hover:opacity-100 transition pointer-events-none">
+                <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                <span>Ampliar</span>
+              </span>
             </div>
 
             <!-- Garantía de Autenticidad debajo de la imagen -->
@@ -479,6 +511,26 @@ if ($producto) {
           </div>
 
           <!-- ================================================================ -->
+          <?php if (!empty($promos_regalia_este_prod)): ?>
+            <div class="space-y-2 pt-1">
+              <?php foreach ($promos_regalia_este_prod as $prDet): ?>
+                <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
+                  <span class="text-lg leading-none shrink-0 mt-0.5">🎁</span>
+                  <div class="min-w-0 text-xs">
+                    <span class="font-extrabold uppercase tracking-wider text-emerald-400 block text-[10px]">
+                      Promo con Regalía: <?= htmlspecialchars($prDet['nombre']) ?>
+                    </span>
+                    <p class="text-stone-200 mt-0.5 leading-snug">
+                      <?= htmlspecialchars($prDet['condicion_texto']) ?> → Llévate
+                      <b class="text-emerald-300"><?= intval($prDet['regalo_cantidad']) ?>x <?= htmlspecialchars($prDet['regalo_nombre']) ?> GRATIS</b>.
+                    </p>
+                    <span class="text-[10px] text-stone-400 block mt-0.5"><?= htmlspecialchars($prDet['fecha_fin_txt']) ?></span>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+
           <!-- SELECTOR DE VARIANTES: SOLO TAMAÑO, COLOR Y PRECIO (SIN NOMBRE)  -->
           <!-- ================================================================ -->
           <?php if (!empty($variantes)): ?>
@@ -513,7 +565,7 @@ if ($producto) {
                 >
                   <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-gold/10 border border-gold/30 flex items-center justify-center shrink-0 overflow-hidden">
-                      <img src="<?= htmlspecialchars($producto['imagen_url']); ?>" alt="Base" class="w-full h-full object-cover">
+                      <img src="<?= htmlspecialchars($producto['imagen_url']); ?>" alt="Base" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     </div>
                     <div>
                       <div class="flex items-center gap-1.5 flex-wrap">
@@ -572,6 +624,8 @@ if ($producto) {
                         <img 
                           src="<?= htmlspecialchars($v_img); ?>" 
                           alt="<?= htmlspecialchars($etiqueta_variante); ?>" 
+                          loading="lazy"
+                          decoding="async"
                           class="w-full h-full object-cover"
                           onerror="this.onerror=null; this.src='<?= htmlspecialchars($producto['imagen_url']); ?>';"
                         >
@@ -727,6 +781,8 @@ if ($producto) {
                   <img
                     src="<?= $rel['imagen_url']; ?>"
                     alt="<?= htmlspecialchars($rel['nombre']); ?>"
+                    loading="lazy"
+                    decoding="async"
                     class="w-full h-full object-contain group-hover:scale-105 transition-transform"
                     onerror="this.style.opacity='0.25';"
                   />
@@ -1232,7 +1288,7 @@ if ($producto) {
 
         html += `
           <div class="p-3 rounded-2xl bg-stone-50 dark:bg-velvetLight border border-stone-200 dark:border-white/5 flex gap-3 items-center">
-            <img src="${item.imagen}" class="w-12 h-12 object-contain rounded-lg bg-white dark:bg-obsidian p-1 border border-stone-200 dark:border-white/5 shrink-0" onerror="this.style.opacity='0.25';" />
+            <img src="${item.imagen}" loading="lazy" decoding="async" class="w-12 h-12 object-contain rounded-lg bg-white dark:bg-obsidian p-1 border border-stone-200 dark:border-white/5 shrink-0" onerror="this.style.opacity='0.25';" />
             <div class="flex-1 min-w-0">
               <h4 class="font-bold text-xs text-stone-900 dark:text-stone-100 truncate">${item.nombre}</h4>
               <p class="text-[10px] text-gold font-semibold truncate">${item.presentacion}</p>
@@ -1387,5 +1443,6 @@ if ($producto) {
       cerrarCarritoDrawer();
     }
   </script>
+  <?php if (function_exists('renderLightboxImagenWeb')) renderLightboxImagenWeb(); ?>
 </body>
 </html>

@@ -3,9 +3,23 @@ RewriteEngine On
 # 1. Evita que la gente vea el contenido de tus carpetas si no hay un index
 Options -Indexes
 
-# 2. Si el archivo solicitado existe (como un CSS o una Imagen), cárgalo normalmente
+# 2. Tipos MIME explícitos para PWA (manifest, service worker e íconos)
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType application/json .json
+  AddType application/javascript .js
+  AddType image/svg+xml .svg
+  AddType image/png .png
+</IfModule>
+
+# 3. Evitar compresión problemática en imágenes/íconos PWA
+<IfModule mod_deflate.c>
+  SetEnvIfNoCase Request_URI \.(?:gif|jpe?g|png|svg|ico)$ no-gzip dont-vary
+</IfModule>
+
+# 4. Si el archivo solicitado existe (como un CSS, JS, JSON o Imagen), cárgalo normalmente
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 
-# 3. Redirige todo lo demás a index.php (esto es lo que crea el "Router")
+# 5. Redirige todo lo demás a index.php (esto es lo que crea el "Router")
 RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]

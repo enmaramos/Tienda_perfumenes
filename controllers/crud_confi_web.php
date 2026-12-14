@@ -77,7 +77,7 @@ if ($accion === 'guardar_identidad') {
 
     // Subir logo si se adjuntó archivo
     if (isset($_FILES['logo']) && $_FILES['logo']['error'] === 0) {
-        $carpeta = $_SERVER['DOCUMENT_ROOT'] . '/Tienda_perfumenes/uploads/web/';
+        $carpeta = ROOT_PATH . '/uploads/web/';
         if (!file_exists($carpeta)) {
             mkdir($carpeta, 0777, true);
         }

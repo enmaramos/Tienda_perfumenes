@@ -81,6 +81,18 @@ switch ($seccion) {
         include 'views/admin/auditoria.php';
         break;
 
+    case 'admin-clientes':
+        include 'views/admin/clientes.php';
+        break;
+
+    case 'admin-creditos':
+        include 'views/admin/creditos.php';
+        break;
+
+    case 'admin-regalias':
+        include 'views/admin/regalias.php';
+        break;
+
     default:
         echo "Lo siento, esta página no existe.";
         break;

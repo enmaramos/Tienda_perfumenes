@@ -27,7 +27,7 @@ if (isset($_GET['estado']) && !empty($_GET['estado']) && $_GET['estado'] !== 'to
   } elseif ($estadoFiltro === 'recibidos') {
     $where[] = "c.status = 'RECIBIDO'";
   } elseif ($estadoFiltro === 'cancelados') {
-    $where[] = "c.status = 'CANCELADO'";
+    $where[] = "c.status IN ('CANCELADO', 'ANULADO')";
   }
 }
 
@@ -86,8 +86,18 @@ $queryCompras = "
         c.fecha,
         c.status,
         c.total,
+        c.moneda,
+        c.subtotal_productos,
+        c.costo_envio,
+        c.peso_libras,
+        c.costo_retiro,
         c.notas,
         COALESCE(pr.nombre, 'Sin Proveedor') AS nombre_proveedor,
+        (
+            SELECT COALESCE(SUM(dc2.cantidad), 0)
+            FROM detalle_compras dc2
+            WHERE dc2.compra_id = c.id
+        ) AS total_unidades,
         (
             SELECT GROUP_CONCAT(DISTINCT 
                 CASE 
@@ -120,19 +130,19 @@ if (!$resCompras) {
   <div class="w-full space-y-6">
 
     <!-- ======================= CONTROLES DE BÚSQUEDA, FILTROS Y ACCIONES ======================= -->
-    <div class="flex flex-col xl:flex-row items-center justify-between gap-3 frosted-card p-4 rounded-2xl shadow-sm bg-white/60 backdrop-blur-md border border-rose-200/85">
+    <div class="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 frosted-card p-3 rounded-2xl shadow-sm bg-white/60 backdrop-blur-md border border-rose-200/85">
 
       <!-- Lado Izquierdo: Buscador, Proveedor, Estado, Fecha y Paginación en una sola fila -->
-      <form method="GET" class="flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full xl:w-auto flex-1 min-w-0">
+      <form method="GET" class="flex flex-wrap xl:flex-nowrap items-center gap-2 w-full xl:w-auto flex-1 min-w-0">
 
         <!-- Buscador -->
-        <div class="relative w-full sm:w-56 md:w-64 shrink-0">
-          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 text-[18px]">search</span>
-          <input type="text" id="buscar-compras" name="buscar" value="<?= htmlspecialchars($_GET['buscar'] ?? '') ?>" placeholder="Buscar por #Factura o Proveedor..." class="w-full h-10 pl-9 pr-3 bg-white border border-rose-200 rounded-xl text-xs font-medium text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+        <div class="relative w-full sm:w-52 xl:w-auto xl:flex-1 min-w-[150px] xl:max-w-[260px]">
+          <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 text-[17px] pointer-events-none">search</span>
+          <input type="text" id="buscar-compras" name="buscar" value="<?= htmlspecialchars($_GET['buscar'] ?? '') ?>" placeholder="Buscar orden, factura, perfume..." class="w-full h-9 pl-8 pr-2.5 bg-white border border-rose-200 rounded-xl text-xs font-medium text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
         </div>
 
         <!-- Filtro por Proveedor -->
-        <select name="proveedor" onchange="this.form.submit()" class="w-full sm:w-auto max-w-[190px] h-10 truncate bg-white border border-rose-200 text-xs rounded-xl px-3.5 pr-8 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-semibold cursor-pointer shrink-0">
+        <select name="proveedor" onchange="this.form.submit()" class="w-full sm:w-auto xl:max-w-[165px] h-9 truncate bg-white border border-rose-200 text-xs rounded-xl px-2.5 pr-7 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-semibold cursor-pointer shrink-0">
           <option value="">Todos los proveedores</option>
           <?php
           if ($resProveedores) {
@@ -149,215 +159,268 @@ if (!$resCompras) {
         </select>
 
         <!-- Filtro por Estado -->
-        <select name="estado" onchange="this.form.submit()" class="w-full sm:w-auto h-10 bg-white border border-rose-200 text-xs rounded-xl px-3.5 pr-8 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-semibold cursor-pointer whitespace-nowrap shrink-0">
+        <select name="estado" onchange="this.form.submit()" class="w-full sm:w-auto xl:max-w-[150px] h-9 truncate bg-white border border-rose-200 text-xs rounded-xl px-2.5 pr-7 text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 font-semibold cursor-pointer shrink-0">
           <option value="todos" <?= (!isset($_GET['estado']) || $_GET['estado'] === 'todos') ? 'selected' : '' ?>>Todos los estados</option>
           <option value="pendientes" <?= (isset($_GET['estado']) && $_GET['estado'] === 'pendientes') ? 'selected' : '' ?>>Pendientes</option>
           <option value="recibidos" <?= (isset($_GET['estado']) && $_GET['estado'] === 'recibidos') ? 'selected' : '' ?>>Recibidos</option>
-          <option value="cancelados" <?= (isset($_GET['estado']) && $_GET['estado'] === 'cancelados') ? 'selected' : '' ?>>Cancelados</option>
+          <option value="cancelados" <?= (isset($_GET['estado']) && $_GET['estado'] === 'cancelados') ? 'selected' : '' ?>>Cancelados / Anulados</option>
         </select>
 
         <!-- Filtro por Fecha Única -->
-        <div class="flex items-center gap-1.5 h-10 bg-white border border-rose-200 px-3 rounded-xl w-full sm:w-auto shrink-0">
-          <span class="material-symbols-outlined text-zinc-400 text-[16px]">calendar_today</span>
-          <input type="date" name="fecha" value="<?= htmlspecialchars($_GET['fecha'] ?? '') ?>" onchange="this.form.submit()" class="bg-transparent text-xs text-noir focus:outline-none font-semibold cursor-pointer" title="Filtrar por fecha">
+        <div class="flex items-center gap-1 h-9 bg-white border border-rose-200 px-2.5 rounded-xl w-full sm:w-auto shrink-0">
+          <span class="material-symbols-outlined text-zinc-400 text-[15px] shrink-0">calendar_today</span>
+          <input type="date" name="fecha" value="<?= htmlspecialchars($_GET['fecha'] ?? '') ?>" onchange="this.form.submit()" class="!border-0 !ring-0 !p-0 !shadow-none bg-transparent w-[114px] text-xs text-noir focus:outline-none font-semibold cursor-pointer" title="Filtrar por fecha">
           <?php if (!empty($_GET['fecha']) || !empty($_GET['proveedor']) || (!empty($_GET['estado']) && $_GET['estado'] !== 'todos') || !empty($_GET['buscar'])): ?>
             <a href="compras.php" class="text-rose-500 hover:text-rose-700 text-xs font-bold ml-0.5" title="Limpiar filtros">✕</a>
           <?php endif; ?>
         </div>
 
-        <!-- Selector de filas por página (a la par de la fecha) -->
-        <div class="flex items-center gap-1.5 h-10 bg-white border border-rose-200 px-3.5 rounded-xl text-xs font-bold text-zinc-700 whitespace-nowrap shrink-0">
+        <!-- Selector de filas por página -->
+        <div class="flex items-center gap-1.5 h-9 bg-white border border-rose-200 px-2.5 rounded-xl text-xs font-bold text-zinc-700 whitespace-nowrap shrink-0">
           <span>Mostrar:</span>
-          <select name="mostrar" onchange="this.form.submit()" class="bg-rose-50/60 border border-rose-200 rounded-lg px-2 py-1 text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer font-bold">
+          <select name="mostrar" onchange="this.form.submit()" class="bg-rose-50/60 border border-rose-200 rounded-lg px-2 py-0.5 pr-6 text-xs text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer font-bold">
             <option value="5" <?= ($porPagina == 5) ? 'selected' : '' ?>>5</option>
             <option value="10" <?= ($porPagina == 10) ? 'selected' : '' ?>>10</option>
             <option value="50" <?= ($porPagina == 50) ? 'selected' : '' ?>>50</option>
             <option value="100" <?= ($porPagina == 100) ? 'selected' : '' ?>>100</option>
             <option value="todos" <?= ($porPagina === 'todos') ? 'selected' : '' ?>>Todos</option>
           </select>
-          <span>x página</span>
         </div>
 
       </form>
 
-      <!-- Lado Derecho: Botón Exportar y Botón Nueva Orden (misma altura h-10) -->
-      <div class="flex items-center gap-2.5 w-full xl:w-auto justify-end shrink-0">
-        <button type="button" id="btn-exportar-compras" onclick="exportarComprasExcel()" class="h-10 px-4 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0">
+      <!-- Lado Derecho: Botón Exportar y Botón Nueva Orden (misma altura h-9) -->
+      <div class="flex items-center gap-2 w-full xl:w-auto justify-end shrink-0">
+        <button type="button" id="btn-exportar-compras" onclick="exportarComprasExcel()" class="h-9 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0">
           <i class="ph-bold ph-file-xls text-base text-rose-600"></i> Exportar
         </button>
         <button
           id="abrir-modal-compra"
-          class="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-rose-400/30 transition-all cursor-pointer whitespace-nowrap shrink-0">
-          <span class="material-symbols-outlined text-[18px]">add</span>
-          Nueva Orden de Compra
+          class="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1 shadow-md shadow-rose-400/30 transition-all cursor-pointer whitespace-nowrap shrink-0">
+          <span class="material-symbols-outlined text-[17px]">add</span>
+          Nueva Compra
         </button>
       </div>
     </div>
 
-    <!-- ======================= CONTENEDOR UNIFICADO: TARJETAS DE COMPRAS + PAGINACIÓN ======================= -->
-    <div class="frosted-card rounded-2xl overflow-visible shadow-sm bg-white/70 backdrop-blur-md border border-rose-200/80">
+    <!-- ======================= CONTENEDOR UNIFICADO: TABLA DE COMPRAS + PAGINACIÓN ======================= -->
+    <div class="frosted-card rounded-2xl overflow-hidden shadow-sm bg-white/80 backdrop-blur-md border border-rose-200/80">
 
-      <!-- Grid de Tarjetas de Facturas de Compra -->
-      <div class="p-5">
-        <section id="contenedor-tarjetas-compras" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <!-- Tabla Ejecutiva de Registro de Compras -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[920px]" id="tabla-registro-compras">
+          <thead>
+            <tr class="bg-rose-50/75 border-b border-rose-200/80 text-[11px] font-bold uppercase tracking-wider text-rose-900">
+              <th class="py-3.5 px-4">Orden / Factura</th>
+              <th class="py-3.5 px-4">Proveedor</th>
+              <th class="py-3.5 px-4">Perfumes Adquiridos</th>
+              <th class="py-3.5 px-3 text-center">Uds.</th>
+              <th class="py-3.5 px-4">Fecha</th>
+              <th class="py-3.5 px-4 text-right">Total (C$)</th>
+              <th class="py-3.5 px-4 text-center">Estado</th>
+              <th class="py-3.5 px-4 text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-registro-compras" class="divide-y divide-rose-100/80 text-xs">
 
-          <?php if ($resCompras && $resCompras->num_rows > 0): ?>
-            <?php while ($compra = $resCompras->fetch_assoc()): ?>
-              <?php
-              $fechaFormateada = !empty($compra['fecha']) ? date("d M Y", strtotime($compra['fecha'])) : 'S/F';
-              $estado = strtoupper(trim($compra['status'] ?? 'PENDIENTE'));
-              $badgeClase = "bg-amber-50 text-amber-700 border border-amber-200/80";
-              $dotClase = "bg-amber-500";
+            <?php if ($resCompras && $resCompras->num_rows > 0): ?>
+              <?php while ($compra = $resCompras->fetch_assoc()): ?>
+                <?php
+                $fechaFormateada = !empty($compra['fecha']) ? date("d M Y", strtotime($compra['fecha'])) : 'S/F';
+                $horaFormateada  = !empty($compra['fecha']) ? date("h:i A", strtotime($compra['fecha'])) : '';
+                $estado = strtoupper(trim($compra['status'] ?? 'PENDIENTE'));
 
-              if ($estado === 'EN TRANSITO' || $estado === 'EN TRÁNSITO') {
                 $badgeClase = "bg-amber-50 text-amber-700 border border-amber-200/80";
-                $dotClase = "bg-amber-500";
-              } elseif ($estado === 'RECIBIDO' || $estado === 'COMPLETADO') {
-                $badgeClase = "bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-bold";
-                $dotClase = "bg-emerald-500";
-              } elseif ($estado === 'CANCELADO') {
-                $badgeClase = "bg-red-50 text-red-700 border border-red-200/80 font-bold";
-                $dotClase = "bg-red-500";
-              }
+                $dotClase   = "bg-amber-500";
+                $esAnulada  = false;
 
-              $productosTexto = !empty($compra['productos_comprados']) ? $compra['productos_comprados'] : 'Sin productos asignados';
-              $esFinalizable = in_array($estado, ['PENDIENTE', 'EN TRANSITO', 'EN TRÁNSITO']);
+                if ($estado === 'EN TRANSITO' || $estado === 'EN TRÁNSITO') {
+                  $badgeClase = "bg-amber-50 text-amber-700 border border-amber-200/80";
+                  $dotClase   = "bg-amber-500";
+                } elseif ($estado === 'RECIBIDO' || $estado === 'COMPLETADO') {
+                  $badgeClase = "bg-emerald-50 text-emerald-700 border border-emerald-200/80";
+                  $dotClase   = "bg-emerald-500";
+                } elseif ($estado === 'CANCELADO' || $estado === 'ANULADO') {
+                  $badgeClase = "bg-red-50 text-red-700 border border-red-200/80";
+                  $dotClase   = "bg-red-500";
+                  $esAnulada  = true;
+                }
 
-              $numOrden = strtolower(trim($compra['numero_orden'] ?? ''));
-              $numFactura = strtolower(trim($compra['numero_factura_proveedor'] ?? ''));
-              $nomProveedor = strtolower(trim($compra['nombre_proveedor'] ?? ''));
-              ?>
+                $productosTexto = !empty($compra['productos_comprados']) ? $compra['productos_comprados'] : 'Sin productos asignados';
+                $esFinalizable  = in_array($estado, ['PENDIENTE', 'EN TRANSITO', 'EN TRÁNSITO']);
+                $esAnulable     = ($estado === 'RECIBIDO' && !empty($es_admin));
+                $totalUnidades  = intval($compra['total_unidades'] ?? 0);
 
-              <!-- Card Individual Estilo Maison Rose -->
-              <div onclick="verDetalleCompra(<?= $compra['id'] ?>)"
-                class="tarjeta-compra-item cursor-pointer relative p-4 rounded-2xl flex flex-col justify-between gap-3.5 shadow-xs hover:shadow-lg hover:shadow-rose-200/40 hover:-translate-y-0.5 transition-all duration-300 border border-rose-200/90 hover:border-rose-300 bg-white group"
-                data-orden="<?= htmlspecialchars($numOrden) ?>"
-                data-factura="<?= htmlspecialchars($numFactura) ?>"
-                data-proveedor="<?= htmlspecialchars($nomProveedor) ?>">
+                $numOrden     = strtolower(trim($compra['numero_orden'] ?? ''));
+                $numFactura   = strtolower(trim($compra['numero_factura_proveedor'] ?? ''));
+                $nomProveedor = strtolower(trim($compra['nombre_proveedor'] ?? ''));
+                $nomProductos = strtolower(trim($productosTexto));
 
-                <!-- Header: Icono + N° Orden, Estado y Menú 3 Puntos -->
-                <div class="flex justify-between items-center gap-2" onclick="event.stopPropagation()">
-                  <div class="flex items-center gap-2 min-w-0 flex-1">
-                    <div class="w-8 h-8 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shrink-0 group-hover:bg-rose-600 group-hover:text-white transition-colors">
-                      <span class="material-symbols-outlined text-[17px]">receipt_long</span>
+                $envRow  = floatval($compra['costo_envio'] ?? 0);
+                $retRow  = floatval($compra['costo_retiro'] ?? 0);
+                $pesoRow = floatval($compra['peso_libras'] ?? 0);
+                ?>
+
+                <tr
+                  onclick="verDetalleCompra(<?= $compra['id'] ?>)"
+                  class="fila-compra-item cursor-pointer transition-colors hover:bg-rose-50/45 <?= $esAnulada ? 'bg-zinc-50/60 opacity-75' : 'bg-white' ?>"
+                  data-orden="<?= htmlspecialchars($numOrden) ?>"
+                  data-factura="<?= htmlspecialchars($numFactura) ?>"
+                  data-proveedor="<?= htmlspecialchars($nomProveedor) ?>"
+                  data-productos="<?= htmlspecialchars($nomProductos) ?>">
+
+                  <!-- 1. Orden / Factura -->
+                  <td class="py-3 px-4 align-middle whitespace-nowrap">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-8 h-8 rounded-xl <?= $esAnulada ? 'bg-red-50 border-red-100 text-red-500' : 'bg-rose-50 border-rose-100 text-rose-600' ?> border flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[16px]">receipt_long</span>
+                      </div>
+                      <div class="min-w-0">
+                        <p class="font-mono font-bold text-xs <?= $esAnulada ? 'text-zinc-500 line-through' : 'text-rose-800' ?> tracking-wide">
+                          #<?= htmlspecialchars($compra['numero_orden'] ?? 'S/N') ?>
+                        </p>
+                        <?php if (!empty($compra['numero_factura_proveedor'])): ?>
+                          <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 font-semibold text-[10px]">
+                            Fac: <?= htmlspecialchars($compra['numero_factura_proveedor']) ?>
+                          </span>
+                        <?php elseif (!empty($compra['proveedor_id']) && intval($compra['proveedor_id']) === 1): ?>
+                          <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 font-semibold text-[10px]">
+                            Surtido Interno
+                          </span>
+                        <?php else: ?>
+                          <span class="inline-block mt-0.5 text-[10px] text-zinc-400">Sin factura</span>
+                        <?php endif; ?>
+                      </div>
                     </div>
-                    <span class="text-rose-800 font-mono font-bold text-xs tracking-wider truncate" title="<?= htmlspecialchars($compra['numero_orden'] ?? '') ?>">
-                      #<?= htmlspecialchars($compra['numero_orden'] ?? 'S/N') ?>
+                  </td>
+
+                  <!-- 2. Proveedor -->
+                  <td class="py-3 px-4 align-middle">
+                    <div class="flex items-center gap-1.5 max-w-[190px]">
+                      <span class="material-symbols-outlined text-[15px] text-rose-400 shrink-0">storefront</span>
+                      <span class="font-bold text-noir truncate" title="<?= htmlspecialchars($compra['nombre_proveedor']) ?>">
+                        <?= htmlspecialchars($compra['nombre_proveedor']) ?>
+                      </span>
+                    </div>
+                  </td>
+
+                  <!-- 3. Perfumes Adquiridos -->
+                  <td class="py-3 px-4 align-middle max-w-[290px]">
+                    <p class="font-semibold text-zinc-700 line-clamp-2 leading-snug" title="<?= htmlspecialchars($productosTexto) ?>">
+                      <?= htmlspecialchars($productosTexto) ?>
+                    </p>
+                    <?php if (($envRow + $retRow) > 0 || $pesoRow > 0): ?>
+                      <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
+                        <?php if ($pesoRow > 0): ?>
+                          <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/70 font-bold"><?= number_format($pesoRow, 1) ?> lb</span>
+                        <?php endif; ?>
+                        <?php if (($envRow + $retRow) > 0): ?>
+                          <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 font-semibold">Envío/Retiro: C$ <?= number_format($envRow + $retRow, 2) ?></span>
+                        <?php endif; ?>
+                      </div>
+                    <?php endif; ?>
+                  </td>
+
+                  <!-- 4. Unidades -->
+                  <td class="py-3 px-3 align-middle text-center whitespace-nowrap">
+                    <span class="inline-flex items-center justify-center min-w-[36px] px-2 py-1 rounded-lg bg-rose-50 border border-rose-100 text-rose-700 font-bold font-mono text-xs">
+                      <?= $totalUnidades ?>
                     </span>
-                  </div>
+                  </td>
 
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full <?= $badgeClase ?> text-[10px] uppercase font-bold whitespace-nowrap shadow-2xs">
-                    <span class="w-1.5 h-1.5 rounded-full <?= $dotClase ?>"></span>
-                    <?= htmlspecialchars($compra['status'] ?? 'PENDIENTE') ?>
-                  </span>
+                  <!-- 5. Fecha -->
+                  <td class="py-3 px-4 align-middle whitespace-nowrap">
+                    <p class="font-semibold text-zinc-700 text-xs"><?= $fechaFormateada ?></p>
+                    <?php if ($horaFormateada): ?>
+                      <p class="text-[10px] text-zinc-400"><?= $horaFormateada ?></p>
+                    <?php endif; ?>
+                  </td>
 
-                  <!-- Botón de 3 Puntos -->
-                  <div class="relative dropdown-compra-wrapper">
-                    <button
-                      type="button"
-                      onclick="toggleMenuCard(event, <?= $compra['id'] ?>)"
-                      class="w-7 h-7 flex items-center justify-center rounded-xl text-zinc-400 hover:text-rose-700 hover:bg-rose-50 active:scale-90 transition-all cursor-pointer"
-                      title="Opciones">
-                      <span class="material-symbols-outlined text-[18px]">more_vert</span>
-                    </button>
+                  <!-- 6. Total -->
+                  <td class="py-3 px-4 align-middle text-right whitespace-nowrap">
+                    <span class="font-extrabold text-sm <?= $esAnulada ? 'text-zinc-400 line-through' : 'text-rose-700' ?>">
+                      C$ <?= number_format((float)($compra['total'] ?? 0), 2) ?>
+                    </span>
+                  </td>
 
-                    <!-- Menú Flotante de Acciones -->
-                    <div
-                      id="menu-card-<?= $compra['id'] ?>"
-                      class="hidden menu-card-flotante absolute right-0 top-8 z-50 bg-white border border-rose-200 shadow-xl rounded-2xl py-1.5 w-48 animate-fade-in text-left text-xs">
+                  <!-- 7. Estado -->
+                  <td class="py-3 px-4 align-middle text-center whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full <?= $badgeClase ?> text-[10px] uppercase font-bold shadow-2xs">
+                      <span class="w-1.5 h-1.5 rounded-full <?= $dotClase ?>"></span>
+                      <?= htmlspecialchars($estado) ?>
+                    </span>
+                  </td>
 
+                  <!-- 8. Acciones -->
+                  <td class="py-3 px-4 align-middle text-center whitespace-nowrap" onclick="event.stopPropagation()">
+                    <div class="inline-flex items-center justify-center gap-1.5">
+                      <!-- Ver Comprobante -->
                       <button
                         type="button"
                         onclick="verDetalleCompra(<?= $compra['id'] ?>)"
-                        class="w-full px-3.5 py-2 text-left font-semibold text-noir hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer">
-                        <span class="material-symbols-outlined text-[16px] text-rose-600">visibility</span>
-                        <span>Ver Factura / Detalle</span>
+                        title="Ver detalle / comprobante"
+                        class="w-8 h-8 rounded-xl bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300 flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer">
+                        <span class="material-symbols-outlined text-[17px]">visibility</span>
                       </button>
 
                       <?php if ($esFinalizable): ?>
-                        <div class="my-1 border-t border-rose-100"></div>
-
+                        <!-- Finalizar / Ingresar Stock -->
                         <button
                           type="button"
-                          onclick="cambiarEstadoCompra(<?= $compra['id'] ?>, 'RECIBIDO', '<?= htmlspecialchars($compra['numero_orden']) ?>')"
-                          class="w-full px-3.5 py-2 text-left font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition-colors cursor-pointer">
-                          <span class="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>
-                          <span>Finalizar Compra</span>
+                          onclick="cambiarEstadoCompra(<?= $compra['id'] ?>, 'RECIBIDO', '<?= htmlspecialchars($compra['numero_orden'], ENT_QUOTES) ?>')"
+                          title="Confirmar recepción e ingresar stock"
+                          class="w-8 h-8 rounded-xl bg-white border border-emerald-200 text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer">
+                          <span class="material-symbols-outlined text-[17px]">check_circle</span>
                         </button>
 
+                        <!-- Cancelar Orden Pendiente -->
                         <button
                           type="button"
-                          onclick="cambiarEstadoCompra(<?= $compra['id'] ?>, 'CANCELADO', '<?= htmlspecialchars($compra['numero_orden']) ?>')"
-                          class="w-full px-3.5 py-2 text-left font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer">
-                          <span class="material-symbols-outlined text-[16px] text-red-500">cancel</span>
-                          <span>Cancelar Compra</span>
+                          onclick="cambiarEstadoCompra(<?= $compra['id'] ?>, 'CANCELADO', '<?= htmlspecialchars($compra['numero_orden'], ENT_QUOTES) ?>')"
+                          title="Cancelar orden pendiente"
+                          class="w-8 h-8 rounded-xl bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer">
+                          <span class="material-symbols-outlined text-[17px]">cancel</span>
+                        </button>
+                      <?php elseif ($esAnulable): ?>
+                        <!-- Anular Compra Recibida y Revertir Stock -->
+                        <button
+                          type="button"
+                          onclick="anularCompraRecibida(<?= $compra['id'] ?>, '<?= htmlspecialchars($compra['numero_orden'], ENT_QUOTES) ?>', <?= $totalUnidades ?>)"
+                          title="Anular compra y descontar el stock ingresado"
+                          class="w-8 h-8 rounded-xl bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 flex items-center justify-center transition-all shadow-2xs active:scale-95 cursor-pointer">
+                          <span class="material-symbols-outlined text-[17px]">undo</span>
                         </button>
                       <?php endif; ?>
-
                     </div>
+                  </td>
+
+                </tr>
+              <?php endwhile; ?>
+            <?php else: ?>
+              <tr>
+                <td colspan="8" class="py-16 text-center">
+                  <div class="flex flex-col items-center justify-center">
+                    <span class="material-symbols-outlined text-rose-300 text-5xl mb-2">receipt_long</span>
+                    <h3 class="text-sm font-bold text-noir">No hay órdenes de compra registradas</h3>
+                    <p class="text-xs text-zinc-500 mt-1">Registra una nueva compra desde el botón superior.</p>
                   </div>
+                </td>
+              </tr>
+            <?php endif; ?>
+
+            <!-- Fila flotante cuando no hay resultados en la búsqueda -->
+            <tr id="mensaje-sin-resultados-busqueda" class="hidden">
+              <td colspan="8" class="py-12 text-center">
+                <div class="flex flex-col items-center justify-center">
+                  <span class="material-symbols-outlined text-rose-300 text-4xl mb-1">search_off</span>
+                  <p class="text-sm font-bold text-noir">No se encontraron resultados</p>
+                  <p class="text-xs text-zinc-500">Ninguna compra coincide con ese número de orden, factura, proveedor o perfume.</p>
                 </div>
+              </td>
+            </tr>
 
-                <!-- Info Proveedor y Productos -->
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between gap-2 text-[11px]">
-                    <span class="font-bold text-rose-800 uppercase tracking-wider truncate flex items-center gap-1">
-                      <span class="material-symbols-outlined text-[14px] text-rose-500">storefront</span>
-                      <?= htmlspecialchars($compra['nombre_proveedor']) ?>
-                    </span>
-                    <?php if (!empty($compra['numero_factura_proveedor'])): ?>
-                      <span class="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 font-semibold text-[10px] shrink-0">
-                        Fac: <?= htmlspecialchars($compra['numero_factura_proveedor']) ?>
-                      </span>
-                    <?php elseif (!empty($compra['proveedor_id']) && intval($compra['proveedor_id']) === 1): ?>
-                      <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80 font-semibold text-[10px] shrink-0">
-                        Surtido Interno
-                      </span>
-                    <?php endif; ?>
-                  </div>
-
-                  <div class="bg-rose-50/45 border border-rose-100/90 rounded-xl p-2.5">
-                    <p class="text-[9px] font-bold uppercase tracking-wider text-rose-400 mb-0.5">Perfumes adquiridos</p>
-                    <h3 class="text-xs font-bold text-noir line-clamp-2 group-hover:text-rose-700 transition-colors" title="<?= htmlspecialchars($productosTexto) ?>">
-                      <?= htmlspecialchars($productosTexto) ?>
-                    </h3>
-                  </div>
-                </div>
-
-                <!-- Footer: Fecha y Total -->
-                <div class="flex items-center justify-between gap-2 border-t border-rose-100 pt-2.5 mt-auto text-xs">
-                  <div class="flex items-center gap-1.5 text-zinc-500">
-                    <span class="material-symbols-outlined text-[15px] text-rose-400">calendar_today</span>
-                    <div>
-                      <p class="text-[9px] uppercase font-bold text-zinc-400 leading-none">Fecha</p>
-                      <p class="font-semibold text-zinc-700 text-[11px] mt-0.5"><?= $fechaFormateada ?></p>
-                    </div>
-                  </div>
-                  <div class="text-right">
-                    <p class="text-[9px] uppercase font-bold text-zinc-400 leading-none">Total Orden</p>
-                    <p class="font-extrabold text-rose-700 text-sm mt-0.5">C$ <?= number_format((float)($compra['total'] ?? 0), 2) ?></p>
-                  </div>
-                </div>
-
-              </div>
-
-            <?php endwhile; ?>
-          <?php else: ?>
-            <div class="col-span-full py-16 flex flex-col items-center justify-center text-center">
-              <span class="material-symbols-outlined text-rose-300 text-5xl mb-2">receipt_long</span>
-              <h3 class="text-sm font-bold text-noir">No hay órdenes de compra registradas</h3>
-              <p class="text-xs text-zinc-500 mt-1">Registra una nueva compra desde el botón superior.</p>
-            </div>
-          <?php endif; ?>
-
-          <!-- Mensaje flotante cuando no hay resultados en la búsqueda -->
-          <div id="mensaje-sin-resultados-busqueda" class="hidden col-span-full py-12 flex flex-col items-center justify-center text-center">
-            <span class="material-symbols-outlined text-rose-300 text-4xl mb-1">search_off</span>
-            <p class="text-sm font-bold text-noir">No se encontraron resultados</p>
-            <p class="text-xs text-zinc-500">Ninguna compra coincide con ese número de factura o proveedor.</p>
-          </div>
-
-        </section>
+          </tbody>
+        </table>
       </div>
 
       <!-- ======================= BARRA DE PAGINACIÓN INFERIOR (DENTRO DEL MISMO CONTENEDOR) ======================= -->
@@ -422,64 +485,47 @@ if (!$resCompras) {
   <div id="cerrar-modal-compra-fondo" class="absolute inset-0"></div>
 
   <!-- MODAL CONTAINER -->
-  <main class="z-20 relative flex flex-col bg-white border border-rose-200 shadow-2xl rounded-3xl w-full max-w-[1100px] h-[94vh] max-h-[920px] overflow-hidden animate-slide-up">
+  <main class="z-20 relative flex flex-col bg-white border border-rose-200 shadow-2xl rounded-3xl w-full max-w-[1220px] max-h-[95vh] lg:h-[94vh] overflow-hidden animate-slide-up">
 
     <!-- =====================================================
-         HEADER COMPACTO CON BANNER PANORÁMICO
+         HEADER COMPACTO (LIBERA ESPACIO PARA LOS PRODUCTOS)
     ====================================================== -->
-    <div class="relative h-20 sm:h-22 shrink-0 overflow-hidden">
+    <div class="flex items-center justify-between gap-3 px-5 py-3 bg-gradient-to-r from-rose-50 via-white to-rose-50/60 border-b border-rose-200/80 shrink-0">
+      <div class="flex items-center gap-2.5 flex-wrap min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[18px]">shopping_bag</span>
+        </div>
+        <h2 class="font-serif font-bold text-noir text-base sm:text-lg leading-none">Nueva Compra</h2>
+        <span id="compra_numero_orden_badge" class="inline-flex items-center gap-1 bg-white px-2.5 py-0.5 border border-rose-200 rounded-full font-bold text-rose-700 text-[11px] shadow-2xs tracking-wider">
+          <span id="badge_codigo_texto">#Cargando...</span>
+        </span>
+      </div>
 
-      <!-- FOTO DE CABECERA -->
-      <img
-        src="https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=1200&q=80"
-        class="w-full h-full object-cover object-center brightness-90"
-        alt="Gestión de Compras">
-
-      <!-- GRADIENT OVERLAY -->
-      <div class="absolute inset-0 bg-gradient-to-t from-white via-white/75 to-black/35"></div>
-
-      <!-- BOTÓN CERRAR SUPERIOR DERECHO -->
       <button
         id="cerrar-modal-compra"
         type="button"
-        class="absolute top-3 right-4 z-10 flex justify-center items-center bg-white/80 hover:bg-white backdrop-blur-md rounded-full w-8 h-8 text-rose-700 shadow-sm active:scale-90 transition-all cursor-pointer"
+        class="flex justify-center items-center bg-rose-50 hover:bg-rose-100 rounded-full w-8 h-8 text-rose-700 active:scale-90 transition-all cursor-pointer shrink-0"
         title="Cerrar">
         <span class="material-symbols-outlined text-base">close</span>
       </button>
-
-      <!-- TEXTO Y BADGES DENTRO DEL HEADER -->
-      <div class="absolute bottom-2.5 left-5 right-14 flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-2.5">
-            <h2 class="font-serif font-bold text-noir text-lg sm:text-xl">Nueva Compra</h2>
-            <!-- BADGE DE NÚMERO DE ORDEN -->
-            <span id="compra_numero_orden_badge" class="flex items-center gap-1 bg-white/90 backdrop-blur-md px-2.5 py-0.5 border border-rose-200 rounded-full font-bold text-rose-700 text-[11px] shadow-2xs tracking-wider">
-              <span class="material-symbols-outlined text-[13px]">shopping_bag</span>
-              <span id="badge_codigo_texto">#Cargando...</span>
-            </span>
-          </div>
-          <p class="text-zinc-500 text-[11px] mt-0.5">Selecciona el proveedor y abastece el inventario de fragancias</p>
-        </div>
-      </div>
-
     </div>
 
     <!-- =====================================================
-         FORMULARIO Y CUERPO PRINCIPAL
+         FORMULARIO Y CUERPO PRINCIPAL (SCROLL NATURAL EN MÓVIL, 2 COLUMNAS AMPLIAS EN PC)
     ====================================================== -->
     <form id="form-nueva-compra" class="flex flex-col flex-1 min-h-0 overflow-hidden">
 
       <!-- ÁREA DE CONTENIDO -->
-      <div class="flex-1 p-3.5 sm:p-4 min-h-0 overflow-hidden">
-        <div class="gap-4 grid grid-cols-1 lg:grid-cols-2 h-full min-h-0">
+      <div class="flex-1 p-3 sm:p-4 min-h-0 overflow-y-auto lg:overflow-hidden">
+        <div class="gap-3.5 grid grid-cols-1 lg:grid-cols-12 lg:h-full min-h-0">
 
           <!-- =================================================
-               COLUMNA IZQUIERDA: PROVEEDOR Y CATÁLOGO
+               COLUMNA IZQUIERDA (5 cols): PROVEEDOR Y CATÁLOGO
           ================================================== -->
-          <section class="flex flex-col h-full min-h-0">
+          <section class="lg:col-span-5 flex flex-col lg:h-full min-h-0">
 
             <!-- CABECERA: PROVEEDOR Y FACTURA -->
-            <div class="gap-3 grid grid-cols-1 sm:grid-cols-2 mb-3 shrink-0 text-xs">
+            <div class="gap-2.5 grid grid-cols-1 sm:grid-cols-2 mb-2.5 shrink-0 text-xs">
 
               <!-- SELECTOR DE PROVEEDOR -->
               <div>
@@ -487,7 +533,7 @@ if (!$resCompras) {
                   Proveedor <span class="text-red-600">*</span>
                 </label>
                 <div class="relative">
-                  <select id="compra_proveedor_id" name="proveedor_id" required class="bg-rose-50/40 px-3.5 pr-8 border border-rose-200 focus:border-rose-400 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 w-full h-10 text-noir font-semibold appearance-none transition-all">
+                  <select id="compra_proveedor_id" name="proveedor_id" required class="bg-rose-50/40 px-3 pr-7 border border-rose-200 focus:border-rose-400 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 w-full h-9 text-noir font-semibold appearance-none transition-all text-xs">
                     <option value="">Seleccionar proveedor</option>
 
                     <?php
@@ -514,7 +560,7 @@ if (!$resCompras) {
                 <label class="block mb-1 font-bold text-rose-800 uppercase tracking-wider text-[10px]">
                   N° Factura <span class="text-zinc-400">(Opcional)</span>
                 </label>
-                <input type="text" id="compra_numero_factura" name="numero_factura_proveedor" placeholder="Ej: FAC-102" class="bg-rose-50/40 px-3.5 border border-rose-200 focus:border-rose-400 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 w-full h-10 text-noir font-semibold transition-all text-xs">
+                <input type="text" id="compra_numero_factura" name="numero_factura_proveedor" placeholder="Ej: FAC-102" class="bg-rose-50/40 px-3 border border-rose-200 focus:border-rose-400 rounded-xl outline-none focus:ring-2 focus:ring-rose-400 w-full h-9 text-noir font-semibold transition-all text-xs">
               </div>
 
             </div>
@@ -522,19 +568,22 @@ if (!$resCompras) {
             <!-- CONTENEDOR DE PRODUCTOS DEL PROVEEDOR -->
             <div class="flex flex-col flex-1 bg-rose-50/20 border border-rose-100 rounded-2xl min-h-0 overflow-hidden">
 
-              <!-- HEADER CATÁLOGO (FIJO) -->
-              <div class="flex justify-between items-center px-4 py-2.5 border-b border-rose-100 shrink-0 bg-white/60">
-                <div>
-                  <h3 class="font-bold text-noir text-xs">Productos del proveedor</h3>
-                  <p class="text-[10px] text-zinc-500">Clic en el botón (+) para agregar al pedido</p>
+              <!-- HEADER CATÁLOGO + BUSCADOR (COMPACTO) -->
+              <div class="px-3 py-2 border-b border-rose-100 shrink-0 bg-white/80 space-y-1.5">
+                <div class="flex justify-between items-center gap-2">
+                  <h3 id="titulo-catalogo-compra" class="font-bold text-noir text-xs truncate">Productos disponibles</h3>
+                  <span id="cant-productos-disponibles" class="flex justify-center items-center bg-rose-100 rounded-full min-w-[22px] h-5 px-1.5 font-bold text-rose-700 text-[10px] shrink-0">
+                    0
+                  </span>
                 </div>
-                <span id="cant-productos-disponibles" class="flex justify-center items-center bg-rose-100 rounded-full w-6 h-6 font-bold text-rose-700 text-[11px]">
-                  0
-                </span>
+                <div class="relative">
+                  <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-rose-400 text-[15px] pointer-events-none">search</span>
+                  <input type="text" id="buscar-prod-catalogo-compra" oninput="filtrarCatalogoCompraModal(this.value)" placeholder="Buscar perfume, variante o SKU..." class="w-full pl-8 pr-3 py-1.5 bg-white border border-rose-200 rounded-xl text-xs font-medium text-noir focus:outline-none focus:ring-2 focus:ring-rose-300">
+                </div>
               </div>
 
               <!-- LISTA SCROLLABLE DE PRODUCTOS DISPONIBLES -->
-              <div id="lista-productos-proveedor" class="flex-1 space-y-2 p-2.5 overflow-y-auto">
+              <div id="lista-productos-proveedor" class="flex-1 min-h-[200px] max-h-[280px] lg:max-h-none space-y-1.5 p-2 overflow-y-auto">
                 <div class="py-10 text-center text-zinc-400 text-xs italic">
                   Selecciona un proveedor para ver sus productos disponibles
                 </div>
@@ -545,26 +594,36 @@ if (!$resCompras) {
           </section>
 
           <!-- =================================================
-               COLUMNA DERECHA: CARRITO Y TOTAL FIJO
+               COLUMNA DERECHA (7 cols): PRODUCTOS A COMPRAR + ENVÍO/RETIRO + TOTAL
           ================================================== -->
-          <section class="flex flex-col flex-1 bg-rose-50/20 border border-rose-100 rounded-2xl h-full min-h-0 overflow-hidden">
+          <section class="lg:col-span-7 flex flex-col bg-rose-50/20 border border-rose-100 rounded-2xl lg:h-full min-h-0 overflow-hidden">
 
-            <!-- HEADER CARRITO (FIJO) -->
-            <div class="flex justify-between items-center px-4 py-2.5 border-b border-rose-100 shrink-0 bg-white/60">
-              <div>
+            <!-- HEADER CARRITO EN UNA SOLA FILA -->
+            <div class="px-3.5 py-2 border-b border-rose-100 shrink-0 bg-white/85 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
                 <h3 class="font-bold text-noir text-xs">Productos a comprar</h3>
-                <p class="text-[10px] text-zinc-500">Ajusta cantidad y precio costo</p>
+                <span id="cant-items-carrito" class="flex justify-center items-center bg-rose-600 rounded-full min-w-[22px] h-5 px-1.5 font-bold text-white text-[10px]">
+                  0
+                </span>
               </div>
-              <span id="cant-items-carrito" class="flex justify-center items-center bg-rose-600 rounded-full w-6 h-6 font-bold text-white text-[11px]">
-                0
-              </span>
+
+              <!-- Indicador compacto de modo de ingreso -->
+              <div id="banner-surtido-interno" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
+                <span class="material-symbols-outlined text-[13px] text-emerald-600">bolt</span>
+                <span>Surtido Interno · Stock directo</span>
+              </div>
+              <label id="wrap-ingreso-inmediato" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50/80 border border-rose-200 cursor-pointer text-[10px] font-bold text-noir">
+                <input type="checkbox" id="compra_ingreso_inmediato" checked onchange="actualizarBotonRegistrarCompra()" class="w-3.5 h-3.5 rounded text-rose-600 border-rose-300 cursor-pointer">
+                <span>Ingreso inmediato de stock</span>
+                <span id="badge-modo-ingreso" class="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-extrabold uppercase">Directo</span>
+              </label>
             </div>
 
-            <!-- CONTENEDOR SCROLLABLE DEL CARRITO DINÁMICO -->
-            <div id="contenedor-carrito-compra" class="flex-1 space-y-2 p-2.5 overflow-y-auto">
+            <!-- CONTENEDOR AMPLIO DEL CARRITO DINÁMICO -->
+            <div id="contenedor-carrito-compra" class="flex-1 min-h-[220px] lg:min-h-0 space-y-2 p-2.5 overflow-y-auto">
 
               <!-- MENSAJE DE CARRITO VACÍO -->
-              <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-12 text-center text-zinc-400">
+              <div id="carrito-vacio-msg" class="flex flex-col justify-center items-center py-10 text-center text-zinc-400">
                 <span class="mb-1 text-2xl material-symbols-outlined">shopping_cart</span>
                 <p class="font-semibold text-xs">El carrito de compra está vacío</p>
                 <p class="mt-0.5 text-[10px]">Agrega productos desde la columna izquierda</p>
@@ -572,13 +631,54 @@ if (!$resCompras) {
 
             </div>
 
-            <!-- TOTAL COMPRA (FIJO) -->
-            <div class="bg-white px-4 py-3 border-t border-rose-100 shrink-0">
-              <div class="flex justify-between items-center">
-                <span class="font-bold text-rose-800 uppercase tracking-wider text-[11px]">Total de compra</span>
-                <span id="compra_total_texto" class="font-extrabold text-primary text-lg">
-                  C$ 0.00
+            <!-- ACORDEÓN COMPACTO: ENVÍO Y RETIRO POR PESO DEL PAQUETE COMPLETO -->
+            <div class="bg-amber-50/60 border-t border-amber-200/80 shrink-0">
+              <button type="button" onclick="toggleGastosEnvioCompra()" class="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-amber-100/50 transition-colors cursor-pointer">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[15px] text-amber-700">local_shipping</span>
+                  <span>Envío y Retiro del Paquete (Opcional)</span>
                 </span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span id="compra_extra_por_unidad_badge" class="text-[10px] font-bold text-amber-800 bg-white border border-amber-200 px-2 py-0.5 rounded-full">
+                    Extra/frasco: +C$ 0.00
+                  </span>
+                  <span id="icono-toggle-envio-compra" class="material-symbols-outlined text-[18px] text-amber-800 transition-transform duration-200">expand_more</span>
+                </div>
+              </button>
+
+              <div id="panel-gastos-envio-compra" class="hidden px-3.5 pb-2.5 pt-1 space-y-2 border-t border-amber-200/60">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                  <div>
+                    <label class="block text-[9px] font-bold text-zinc-600 uppercase mb-0.5">Envío (C$)</label>
+                    <input type="number" step="0.01" min="0" id="compra_costo_envio" placeholder="0.00" oninput="recalcularTotalesCompra()" class="w-full h-8 px-2 bg-white border border-amber-200 rounded-lg font-bold text-noir text-xs focus:ring-2 focus:ring-amber-300 outline-none">
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold text-zinc-600 uppercase mb-0.5">Peso Total (lb)</label>
+                    <input type="number" step="0.01" min="0" id="compra_peso_libras" placeholder="Ej: 12" oninput="calcularRetiroPorPeso()" class="w-full h-8 px-2 bg-white border border-amber-200 rounded-lg font-bold text-noir text-xs focus:ring-2 focus:ring-amber-300 outline-none">
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold text-zinc-600 uppercase mb-0.5">Tarifa/lb (C$)</label>
+                    <input type="number" step="0.01" min="0" id="compra_tarifa_libra" placeholder="Opcional" oninput="calcularRetiroPorPeso()" class="w-full h-8 px-2 bg-white border border-amber-200 rounded-lg font-bold text-noir text-xs focus:ring-2 focus:ring-amber-300 outline-none">
+                  </div>
+                  <div>
+                    <label class="block text-[9px] font-bold text-amber-900 uppercase mb-0.5">Retiro Total (C$)</label>
+                    <input type="number" step="0.01" min="0" id="compra_costo_retiro" placeholder="0.00" oninput="recalcularTotalesCompra()" class="w-full h-8 px-2 bg-white border border-amber-300 rounded-lg font-extrabold text-noir text-xs focus:ring-2 focus:ring-amber-400 outline-none">
+                  </div>
+                </div>
+                <input type="text" id="compra_notas" placeholder="Nota opcional (Ej: Agencia courier, guía o detalle del pedido...)" class="w-full h-7 px-2.5 bg-white/95 border border-amber-200/80 rounded-lg text-[11px] text-noir placeholder:text-zinc-400 focus:ring-1 focus:ring-amber-300 outline-none">
+              </div>
+            </div>
+
+            <!-- TOTAL COMPRA COMPACTO (FIJO) -->
+            <div class="bg-white px-4 py-2 border-t border-rose-100 shrink-0 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3 text-[11px] text-zinc-600">
+                <span>Productos: <b id="compra_subtotal_texto" class="text-noir">C$ 0.00</b></span>
+                <span class="text-zinc-300">|</span>
+                <span>Envío + Retiro: <b id="compra_gastos_texto" class="text-amber-700">C$ 0.00</b></span>
+              </div>
+              <div class="flex items-baseline gap-2">
+                <span class="font-bold text-rose-800 uppercase tracking-wider text-[10px]">Total Real:</span>
+                <span id="compra_total_texto" class="font-extrabold text-rose-700 text-base sm:text-lg">C$ 0.00</span>
               </div>
             </div>
 
@@ -588,16 +688,16 @@ if (!$resCompras) {
       </div>
 
       <!-- =====================================================
-           FOOTER FIJO
+           FOOTER FIJO COMPACTO
       ====================================================== -->
-      <div class="flex sm:flex-row flex-col gap-3 bg-white px-6 py-4 border-t border-rose-100 shrink-0">
+      <div class="flex sm:flex-row flex-col gap-2.5 bg-white px-5 py-2.5 border-t border-rose-100 shrink-0">
 
-        <button id="btn-cancelar-compra" type="button" class="sm:order-1 order-2 hover:bg-rose-50 py-2.5 border border-rose-200 rounded-xl w-full sm:w-auto sm:min-w-[130px] font-bold text-noir text-xs transition-all cursor-pointer shadow-2xs">
+        <button id="btn-cancelar-compra" type="button" class="sm:order-1 order-2 hover:bg-rose-50 py-2 border border-rose-200 rounded-xl w-full sm:w-auto sm:min-w-[120px] font-bold text-noir text-xs transition-all cursor-pointer shadow-2xs">
           Cancelar
         </button>
 
-        <button id="btn-registrar-compra" type="submit" class="sm:order-2 order-1 bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/20 py-2.5 rounded-xl w-full sm:flex-1 font-bold text-white text-xs transition-all cursor-pointer">
-          Registrar Compra
+        <button id="btn-registrar-compra" type="submit" class="sm:order-2 order-1 bg-rose-600 hover:bg-rose-700 shadow-md shadow-rose-600/20 py-2 rounded-xl w-full sm:flex-1 font-bold text-white text-xs transition-all cursor-pointer">
+          Registrar Compra e Ingresar Stock
         </button>
 
       </div>
@@ -775,7 +875,8 @@ if (!$resCompras) {
               <tr class="border-b border-rose-200 bg-rose-100/70 text-[10px] font-bold text-rose-900 uppercase tracking-wider">
                 <th class="py-2.5 px-3">Producto</th>
                 <th class="py-2.5 px-2 text-center">Cant.</th>
-                <th class="py-2.5 px-3 text-right">Costo Unit.</th>
+                <th class="py-2.5 px-3 text-right">Costo Base</th>
+                <th class="py-2.5 px-3 text-right">Costo Real</th>
                 <th class="py-2.5 px-3 text-right">Subtotal</th>
               </tr>
             </thead>
@@ -790,14 +891,26 @@ if (!$resCompras) {
           <p id="detalle_txt_notas" class="text-noir italic text-[11px]">Sin observaciones registradas.</p>
         </div>
 
-        <div class="bg-rose-50/40 p-3.5 rounded-2xl border border-rose-100 flex flex-col justify-between">
-          <div class="flex justify-between items-center text-xs text-zinc-600 mb-1">
+        <div class="bg-rose-50/40 p-3.5 rounded-2xl border border-rose-100 flex flex-col justify-between space-y-1">
+          <div class="flex justify-between items-center text-xs text-zinc-600">
             <span>Total Unidades:</span>
             <b id="detalle_txt_total_unidades" class="text-noir font-bold">0</b>
           </div>
+          <div class="flex justify-between items-center text-xs text-zinc-600">
+            <span>Subtotal Productos:</span>
+            <b id="detalle_txt_subtotal_prods" class="text-noir font-bold">C$ 0.00</b>
+          </div>
+          <div id="detalle_row_envio" class="hidden flex justify-between items-center text-xs text-amber-800">
+            <span>Costo de Envío:</span>
+            <b id="detalle_txt_envio" class="font-bold">C$ 0.00</b>
+          </div>
+          <div id="detalle_row_retiro" class="hidden flex justify-between items-center text-xs text-amber-800">
+            <span id="detalle_lbl_retiro">Retiro por Peso:</span>
+            <b id="detalle_txt_retiro" class="font-bold">C$ 0.00</b>
+          </div>
           <div class="flex justify-between items-center pt-2 border-t border-rose-200">
-            <span class="text-xs font-bold uppercase tracking-wider text-rose-900">Total Compra:</span>
-            <span id="detalle_txt_total_general" class="text-base font-extrabold text-primary">C$ 0.00</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-900">Total Real:</span>
+            <span id="detalle_txt_total_general" class="text-base font-extrabold text-rose-700">C$ 0.00</span>
           </div>
         </div>
       </div>
@@ -816,6 +929,9 @@ if (!$resCompras) {
   </main>
 </div>
 
+<script>
+  window.TASA_CAMBIO_COMPRAS = <?= defined('TASA_CAMBIO') ? json_encode(floatval(TASA_CAMBIO)) : '36.62' ?>;
+</script>
 <script src="../../assets/js/compras.js?v=<?= time() ?>"></script>
 
 <?php include 'includes/footer.php'; ?>

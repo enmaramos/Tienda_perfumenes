@@ -5,29 +5,32 @@ include 'includes/head.php';
 $pagina_actual = 'dashboard';
 include 'includes/menu.php';
 include '../../config/conexion.php';
+require_once '../../controllers/dashboard_ganancias.php';
 
-// Configuración de zona horaria y moneda global
+// Configuración de zona horaria y moneda global (Córdobas como moneda base)
 date_default_timezone_set('America/Managua');
-$moneda = '$';
-$tasa_cambio = 36.65;
+$moneda = 'C$ ';
+$tasa_cambio = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
 $hoy = date('Y-m-d');
 $ayer = date('Y-m-d', strtotime('-1 day'));
 
 // Helper para resolver URLs de imágenes de productos y variantes
-function resolverUrlImagen($url) {
-    if (empty($url)) return '';
-    if (preg_match('/^https?:\/\//i', $url) || strpos($url, 'data:') === 0) return $url;
-    $limpio = preg_replace('/^(\.\.\/)+/', '', trim($url));
-    $limpio = ltrim($limpio, '/');
-    if (strpos($limpio, 'Tienda_perfumenes/') === 0) {
-        $limpio = substr($limpio, strlen('Tienda_perfumenes/'));
+if (!function_exists('resolverUrlImagen')) {
+    function resolverUrlImagen($url) {
+        if (empty($url)) return '';
+        if (preg_match('/^https?:\/\//i', $url) || strpos($url, 'data:') === 0) return $url;
+        $limpio = preg_replace('/^(\.\.\/)+/', '', trim($url));
+        $limpio = ltrim($limpio, '/');
+        if (strpos($limpio, 'Tienda_perfumenes/') === 0) {
+            $limpio = substr($limpio, strlen('Tienda_perfumenes/'));
+        }
+        if (strpos($limpio, 'uploads/') !== 0 && strpos($limpio, 'assets/') !== 0) {
+            $limpio = 'uploads/productos/' . $limpio;
+        }
+        $partes = explode('/', $limpio);
+        $partesEncoded = array_map('rawurlencode', $partes);
+        return BASE_PATH . '/' . implode('/', $partesEncoded);
     }
-    if (strpos($limpio, 'uploads/') !== 0 && strpos($limpio, 'assets/') !== 0) {
-        $limpio = 'uploads/productos/' . $limpio;
-    }
-    $partes = explode('/', $limpio);
-    $partesEncoded = array_map('rawurlencode', $partes);
-    return '/Tienda_perfumenes/' . implode('/', $partesEncoded);
 }
 
 // Identificador del usuario actual
@@ -88,98 +91,74 @@ if ($es_admin) {
     $crecimiento_mes = ($admin_ventas_mes_ant > 0) ? (($admin_ventas_mes - $admin_ventas_mes_ant) / $admin_ventas_mes_ant) * 100 : ($admin_ventas_mes > 0 ? 100 : 0);
 
     // ------------------------------------------------------------------------
-    // 2. CONTROL GENERAL DE CAJAS (ADMIN)
-    // ------------------------------------------------------------------------
-    // Cajas abiertas actualmente
-    $q_cajas_abiertas = "SELECT c.*, u.nombre AS cajero_nombre, u.email AS cajero_email 
-                         FROM cajas c 
-                         INNER JOIN usuarios u ON c.usuario_id = u.id 
-                         WHERE c.status = 'ABIERTA' 
-                         ORDER BY c.id DESC";
-    $res_cajas_abiertas = $conn->query($q_cajas_abiertas);
-    $lista_cajas_abiertas = [];
-    if ($res_cajas_abiertas) {
-        while ($r = $res_cajas_abiertas->fetch_assoc()) $lista_cajas_abiertas[] = $r;
-    }
-
-    // Últimos cierres con descuadres / diferencias
-    $q_cierres_descuadres = "SELECT c.*, u.nombre AS cajero_nombre 
-                             FROM cajas c 
-                             INNER JOIN usuarios u ON c.usuario_id = u.id 
-                             WHERE c.status = 'CERRADA' AND c.diferencia != 0 
-                             ORDER BY c.fecha_cierre DESC LIMIT 4";
-    $res_cierres_descuadres = $conn->query($q_cierres_descuadres);
-    $lista_cierres_descuadres = [];
-    if ($res_cierres_descuadres) {
-        while ($r = $res_cierres_descuadres->fetch_assoc()) $lista_cierres_descuadres[] = $r;
-    }
-
-    // ------------------------------------------------------------------------
-    // 3. RENDIMIENTO POR VENDEDOR (MES ACTUAL)
-    // ------------------------------------------------------------------------
-    $q_rendimiento = "SELECT u.id, u.nombre, u.email, u.rol_id, r.nombre AS rol_nombre,
-                             COALESCE(SUM(v.total), 0) AS total_vendido,
-                             COUNT(v.id) AS tickets_vendidos,
-                             COALESCE(AVG(v.total), 0) AS ticket_promedio
-                      FROM usuarios u
-                      LEFT JOIN roles r ON u.rol_id = r.id
-                      LEFT JOIN ventas v ON u.id = v.usuario_id AND v.status = 'COMPLETADO' AND MONTH(v.fecha) = MONTH('$hoy') AND YEAR(v.fecha) = YEAR('$hoy')
-                      WHERE u.activo = 1
-                      GROUP BY u.id
-                      ORDER BY total_vendido DESC";
-    $res_rendimiento = $conn->query($q_rendimiento);
-    $ranking_vendedores = [];
-    $max_recaudo_vendedor = 1;
-    if ($res_rendimiento) {
-        while ($r = $res_rendimiento->fetch_assoc()) {
-            $ranking_vendedores[] = $r;
-            if (floatval($r['total_vendido']) > $max_recaudo_vendedor) {
-                $max_recaudo_vendedor = floatval($r['total_vendido']);
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    // 4. TOP PRODUCTOS MÁS VENDIDOS (DEMANDA Y RENTABILIDAD)
-    // ------------------------------------------------------------------------
-    $q_top_prods = "SELECT p.id, p.nombre, p.sku, p.imagen_url, p.precio_venta, c.nombre AS categoria,
-                           SUM(dv.cantidad) AS total_unidades,
-                           SUM(dv.precio_venta_final * dv.cantidad) AS total_ingresos
-                    FROM detalle_ventas dv
-                    INNER JOIN ventas v ON dv.venta_id = v.id
-                    INNER JOIN productos p ON dv.producto_id = p.id
-                    LEFT JOIN categorias c ON p.categoria_id = c.id
-                    WHERE v.status = 'COMPLETADO'
-                    GROUP BY p.id
-                    ORDER BY total_unidades DESC, total_ingresos DESC
-                    LIMIT 5";
-    $res_top_prods = $conn->query($q_top_prods);
-    $top_productos = [];
-    if ($res_top_prods) {
-        while ($r = $res_top_prods->fetch_assoc()) $top_productos[] = $r;
-    }
-
-    // ------------------------------------------------------------------------
-    // 5. INVENTARIO Y ALERTAS FINANCIERAS (ADMIN)
+    // 2. INVENTARIO Y ALERTAS FINANCIERAS (ADMIN)
     // ------------------------------------------------------------------------
     // Valor total del inventario (productos base + variantes)
     $q_val_prod = "SELECT COALESCE(SUM(stock_actual * precio_venta), 0) AS valor_prods,
                           COUNT(id) AS total_prods,
                           SUM(CASE WHEN stock_actual = 0 THEN 1 ELSE 0 END) AS agotados_prods,
-                          SUM(CASE WHEN stock_actual > 0 AND stock_actual <= 5 THEN 1 ELSE 0 END) AS bajos_prods
+                          SUM(CASE WHEN stock_actual > 0 AND stock_actual <= GREATEST(COALESCE(stock_minimo, 5), 1) THEN 1 ELSE 0 END) AS bajos_prods
                    FROM productos WHERE activo = 1";
     $r_val_prod = $conn->query($q_val_prod)->fetch_assoc();
 
     $q_val_var = "SELECT COALESCE(SUM(stock_actual * precio_venta), 0) AS valor_vars,
                          COUNT(id) AS total_vars,
                          SUM(CASE WHEN stock_actual = 0 THEN 1 ELSE 0 END) AS agotados_vars,
-                         SUM(CASE WHEN stock_actual > 0 AND stock_actual <= 5 THEN 1 ELSE 0 END) AS bajos_vars
+                         SUM(CASE WHEN stock_actual > 0 AND stock_actual <= GREATEST(COALESCE(stock_minimo, 5), 1) THEN 1 ELSE 0 END) AS bajos_vars
                   FROM variantes_producto WHERE activo = 1";
     $r_val_var = $conn->query($q_val_var)->fetch_assoc();
 
     $valor_inventario_total = floatval($r_val_prod['valor_prods']) + floatval($r_val_var['valor_vars']);
     $total_articulos_agotados = intval($r_val_prod['agotados_prods']) + intval($r_val_var['agotados_vars']);
     $total_articulos_bajos = intval($r_val_prod['bajos_prods']) + intval($r_val_var['bajos_vars']);
+
+    // Lista de productos y variantes bajos de stock o agotados (para alerta en Inicio)
+    $q_stock_bajo = "
+        (
+            SELECT
+                p.id AS item_id,
+                p.nombre AS nombre,
+                p.sku AS sku,
+                p.stock_actual AS stock_actual,
+                GREATEST(COALESCE(p.stock_minimo, 5), 1) AS stock_minimo,
+                GREATEST(COALESCE(p.stock_maximo, 20), 1) AS stock_maximo,
+                p.imagen_url AS imagen_url,
+                COALESCE(c.nombre, 'General') AS categoria_nombre,
+                0 AS es_variante
+            FROM productos p
+            LEFT JOIN categorias c ON p.categoria_id = c.id
+            WHERE p.activo = 1
+              AND p.stock_actual <= GREATEST(COALESCE(p.stock_minimo, 5), 1)
+        )
+        UNION ALL
+        (
+            SELECT
+                vp.id AS item_id,
+                CONCAT(p.nombre, ' · ', vp.nombre_variante) AS nombre,
+                COALESCE(NULLIF(vp.sku_variante, ''), p.sku, 'S/N') AS sku,
+                vp.stock_actual AS stock_actual,
+                GREATEST(COALESCE(vp.stock_minimo, 5), 1) AS stock_minimo,
+                GREATEST(COALESCE(vp.stock_maximo, 20), 1) AS stock_maximo,
+                COALESCE(NULLIF(vp.imagen_url, ''), p.imagen_url) AS imagen_url,
+                COALESCE(c.nombre, 'Variante') AS categoria_nombre,
+                1 AS es_variante
+            FROM variantes_producto vp
+            INNER JOIN productos p ON vp.producto_id = p.id
+            LEFT JOIN categorias c ON p.categoria_id = c.id
+            WHERE vp.activo = 1 AND p.activo = 1
+              AND vp.stock_actual <= GREATEST(COALESCE(vp.stock_minimo, 5), 1)
+        )
+        ORDER BY stock_actual ASC, nombre ASC
+        LIMIT 15
+    ";
+    $res_stock_bajo = $conn->query($q_stock_bajo);
+    $lista_stock_bajo = [];
+    if ($res_stock_bajo) {
+        while ($r = $res_stock_bajo->fetch_assoc()) $lista_stock_bajo[] = $r;
+    }
+
+    // Ganancias reales iniciales (Mes en curso por defecto; conmutable por AJAX a Diario/Mensual/Anual)
+    $ganancias_inicial = calcularReporteGanancias($conn, 'mensual', $hoy, date('Y-m'), date('Y'));
 
     // Compras pendientes a proveedores
     $q_compras_pend = "SELECT c.*, p.nombre AS proveedor_nombre, p.telefono AS proveedor_tel 
@@ -194,42 +173,40 @@ if ($es_admin) {
     }
 
     // ------------------------------------------------------------------------
-    // 6. AUDITORÍA Y LOGS DEL SISTEMA (ACCIONES CRÍTICAS)
+    // 5.5. CUENTAS POR COBRAR / CRÉDITOS ACTIVOS Y VENCIDOS (ADMIN)
     // ------------------------------------------------------------------------
-    $q_auditoria = "SELECT a.*, u.nombre AS usuario_nombre, u.email AS usuario_email 
-                    FROM auditoria_cambios a 
-                    LEFT JOIN usuarios u ON a.usuario_id = u.id 
-                    ORDER BY a.fecha DESC, a.id DESC LIMIT 6";
-    $res_auditoria = $conn->query($q_auditoria);
-    $logs_auditoria = [];
-    if ($res_auditoria) {
-        while ($r = $res_auditoria->fetch_assoc()) $logs_auditoria[] = $r;
-    }
+    $q_cxc = "
+        SELECT
+            COALESCE(SUM(CASE WHEN saldo_pendiente > 0 THEN saldo_pendiente ELSE 0 END), 0) AS total_por_cobrar,
+            COUNT(CASE WHEN saldo_pendiente > 0 THEN 1 END) AS cant_pendientes,
+            COUNT(CASE WHEN saldo_pendiente > 0 AND fecha_proximo_pago IS NOT NULL AND fecha_proximo_pago < '$hoy' THEN 1 END) AS cant_vencidos,
+            COALESCE(SUM(CASE WHEN saldo_pendiente > 0 AND fecha_proximo_pago IS NOT NULL AND fecha_proximo_pago < '$hoy' THEN saldo_pendiente ELSE 0 END), 0) AS monto_vencido
+        FROM ventas
+        WHERE tipo_venta = 'CREDITO' AND status NOT IN ('ANULADO', 'CANCELADO')
+    ";
+    $r_cxc = $conn->query($q_cxc);
+    $d_cxc = $r_cxc ? $r_cxc->fetch_assoc() : ['total_por_cobrar' => 0, 'cant_pendientes' => 0, 'cant_vencidos' => 0, 'monto_vencido' => 0];
+    $admin_por_cobrar      = floatval($d_cxc['total_por_cobrar']);
+    $admin_cred_pendientes = intval($d_cxc['cant_pendientes']);
+    $admin_cred_vencidos   = intval($d_cxc['cant_vencidos']);
+    $admin_monto_vencido   = floatval($d_cxc['monto_vencido']);
 
-    // ------------------------------------------------------------------------
-    // 7. MOVIMIENTO SEMANAL DE VENTAS (LUNES A DOMINGO)
-    // ------------------------------------------------------------------------
-    $dias_semana = [
-        'Lun' => date('Y-m-d', strtotime('monday this week')),
-        'Mar' => date('Y-m-d', strtotime('tuesday this week')),
-        'Mié' => date('Y-m-d', strtotime('wednesday this week')),
-        'Jue' => date('Y-m-d', strtotime('thursday this week')),
-        'Vie' => date('Y-m-d', strtotime('friday this week')),
-        'Sáb' => date('Y-m-d', strtotime('saturday this week')),
-        'Dom' => date('Y-m-d', strtotime('sunday this week'))
-    ];
-    $ventas_semana = [];
-    $max_venta_dia = 1;
-    foreach ($dias_semana as $label => $fecha_dia) {
-        $q_dia = "SELECT COALESCE(SUM(total), 0) AS total_dia FROM ventas WHERE DATE(fecha) = '$fecha_dia' AND status = 'COMPLETADO'";
-        $r_dia = $conn->query($q_dia);
-        $val = $r_dia ? floatval($r_dia->fetch_assoc()['total_dia']) : 0;
-        $ventas_semana[$label] = [
-            'monto' => $val,
-            'fecha' => $fecha_dia,
-            'es_hoy' => ($fecha_dia === $hoy)
-        ];
-        if ($val > $max_venta_dia) $max_venta_dia = $val;
+    $q_lista_cxc = "
+        SELECT v.id, v.numero_factura, v.saldo_pendiente, v.fecha_proximo_pago,
+               COALESCE(c.nombre, v.cliente_nombre, 'Cliente') AS cliente_nombre,
+               COALESCE(c.telefono, '') AS cliente_telefono
+        FROM ventas v
+        LEFT JOIN clientes c ON v.cliente_id = c.id
+        WHERE v.tipo_venta = 'CREDITO' AND v.status NOT IN ('ANULADO', 'CANCELADO') AND v.saldo_pendiente > 0
+        ORDER BY (v.fecha_proximo_pago IS NOT NULL AND v.fecha_proximo_pago < '$hoy') DESC,
+                 v.fecha_proximo_pago ASC,
+                 v.saldo_pendiente DESC
+        LIMIT 5
+    ";
+    $res_lista_cxc = $conn->query($q_lista_cxc);
+    $lista_creditos_alerta = [];
+    if ($res_lista_cxc) {
+        while ($r = $res_lista_cxc->fetch_assoc()) $lista_creditos_alerta[] = $r;
     }
 
 } else {
@@ -263,10 +240,15 @@ if ($es_admin) {
     $caja_activa = ($res_caja_vendedor && $res_caja_vendedor->num_rows > 0) ? $res_caja_vendedor->fetch_assoc() : null;
 
     if ($caja_activa) {
+        $caja_id_v = intval($caja_activa['id']);
         $caja_monto_inicial = floatval($caja_activa['monto_inicial']);
-        $caja_ventas_efectivo = floatval($caja_activa['total_ventas_efectivo']);
-        $caja_ventas_otros = floatval($caja_activa['total_ventas_tarjeta']) + floatval($caja_activa['total_ventas_transferencia']);
-        $caja_saldo_actual = $caja_monto_inicial + $caja_ventas_efectivo;
+        $rVef = $conn->query("SELECT COALESCE(SUM(CASE WHEN metodo_pago = 'EFECTIVO' AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS efec, COALESCE(SUM(CASE WHEN metodo_pago IN ('TARJETA','TRANSFERENCIA') AND tipo_venta = 'CONTADO' THEN total ELSE 0 END), 0) AS otros FROM ventas WHERE caja_id = $caja_id_v AND status = 'COMPLETADO'")->fetch_assoc();
+        $rAb  = $conn->query("SELECT COALESCE(SUM(monto), 0) AS abonos FROM abonos_credito WHERE caja_id = $caja_id_v AND status = 'ACTIVO' AND metodo_pago = 'EFECTIVO'")->fetch_assoc();
+        $rMov = $conn->query("SELECT COALESCE(SUM(CASE WHEN tipo='INGRESO' THEN monto ELSE 0 END), 0) AS ent, COALESCE(SUM(CASE WHEN tipo='EGRESO' THEN monto ELSE 0 END), 0) AS egr FROM movimientos_caja WHERE caja_id = $caja_id_v")->fetch_assoc();
+
+        $caja_ventas_efectivo = floatval($rVef['efec'] ?? 0) + floatval($rAb['abonos'] ?? 0);
+        $caja_ventas_otros = floatval($rVef['otros'] ?? 0);
+        $caja_saldo_actual = $caja_monto_inicial + $caja_ventas_efectivo + floatval($rMov['ent'] ?? 0) - floatval($rMov['egr'] ?? 0);
     } else {
         $caja_monto_inicial = 0;
         $caja_ventas_efectivo = 0;
@@ -307,8 +289,8 @@ if ($es_admin) {
     <!-- ====================================================================== -->
     <div id="vista-admin-dashboard" class="space-y-6">
 
-        <!-- 1. VENTAS GLOBALES: TARJETAS MÉTRICAS (DÍA, SEMANA, MES, INVENTARIO) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <!-- 1. VENTAS GLOBALES: TARJETAS MÉTRICAS (DÍA, SEMANA, MES, POR COBRAR, INVENTARIO) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
             
             <!-- Ventas de Hoy -->
             <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
@@ -316,7 +298,7 @@ if ($es_admin) {
                     <div>
                         <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas de Hoy</span>
                         <h3 class="text-2xl font-black text-noir mt-1"><?= $moneda . number_format($admin_ventas_hoy, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: C$ <?= number_format($admin_ventas_hoy * $tasa_cambio, 2); ?></p>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_ventas_hoy / $tasa_cambio, 2); ?> USD</p>
                         <div class="flex items-center gap-1.5 mt-2">
                             <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $crecimiento_dia >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $crecimiento_dia >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
@@ -325,7 +307,7 @@ if ($es_admin) {
                             <span class="text-[11px] text-zinc-500"><?= $admin_tickets_hoy; ?> facturas</span>
                         </div>
                     </div>
-                    <div class="w-12 h-12 rounded-2xl bg-rose-100/80 border border-rose-200 flex items-center justify-center text-rose-600 text-2xl shadow-xs flex-shrink-0">
+                    <div class="w-11 h-11 rounded-2xl bg-rose-100/80 border border-rose-200 flex items-center justify-center text-rose-600 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-currency-dollar-simple"></i>
                     </div>
                 </div>
@@ -335,18 +317,18 @@ if ($es_admin) {
             <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
                 <div class="flex justify-between items-start">
                     <div>
-                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas de la Semana</span>
+                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas Semana</span>
                         <h3 class="text-2xl font-black text-noir mt-1"><?= $moneda . number_format($admin_ventas_semana, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: C$ <?= number_format($admin_ventas_semana * $tasa_cambio, 2); ?></p>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_ventas_semana / $tasa_cambio, 2); ?> USD</p>
                         <div class="flex items-center gap-1.5 mt-2">
                             <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $crecimiento_semana >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $crecimiento_semana >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
                                 <?= ($crecimiento_semana >= 0 ? '+' : '') . number_format($crecimiento_semana, 1); ?>%
                             </span>
-                            <span class="text-[11px] text-zinc-500">vs semana previa</span>
+                            <span class="text-[11px] text-zinc-500">vs previa</span>
                         </div>
                     </div>
-                    <div class="w-12 h-12 rounded-2xl bg-pink-100/80 border border-pink-200 flex items-center justify-center text-pink-600 text-2xl shadow-xs flex-shrink-0">
+                    <div class="w-11 h-11 rounded-2xl bg-pink-100/80 border border-pink-200 flex items-center justify-center text-pink-600 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-chart-line-up"></i>
                     </div>
                 </div>
@@ -358,7 +340,7 @@ if ($es_admin) {
                     <div>
                         <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas del Mes</span>
                         <h3 class="text-2xl font-black text-rose-700 mt-1"><?= $moneda . number_format($admin_ventas_mes, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: C$ <?= number_format($admin_ventas_mes * $tasa_cambio, 2); ?></p>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_ventas_mes / $tasa_cambio, 2); ?> USD</p>
                         <div class="flex items-center gap-1.5 mt-2">
                             <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $crecimiento_mes >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $crecimiento_mes >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
@@ -367,29 +349,53 @@ if ($es_admin) {
                             <span class="text-[11px] text-zinc-500"><?= $admin_tickets_mes; ?> tickets</span>
                         </div>
                     </div>
-                    <div class="w-12 h-12 rounded-2xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 text-2xl shadow-xs flex-shrink-0">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-calendar-check"></i>
                     </div>
                 </div>
             </div>
 
+            <!-- Cuentas por Cobrar (Créditos / Fiados) -->
+            <a href="creditos.php" class="frosted-card rounded-2xl p-5 shadow-xs border <?= $admin_cred_vencidos > 0 ? 'border-red-300 bg-red-50/30' : 'border-amber-200/90' ?> hover:shadow-md transition-shadow block">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-[11px] uppercase font-bold text-amber-900 tracking-wider">Por Cobrar (Fiado)</span>
+                        <h3 class="text-2xl font-black text-amber-800 mt-1"><?= $moneda . number_format($admin_por_cobrar, 2); ?></h3>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_por_cobrar / $tasa_cambio, 2); ?> USD</p>
+                        <div class="flex items-center gap-1.5 mt-2 flex-wrap">
+                            <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+                                <?= $admin_cred_pendientes; ?> pend.
+                            </span>
+                            <?php if ($admin_cred_vencidos > 0): ?>
+                                <span class="text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-md">
+                                    <?= $admin_cred_vencidos; ?> atrasado(s)
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <div class="w-11 h-11 rounded-2xl <?= $admin_cred_vencidos > 0 ? 'bg-red-100 border-red-200 text-red-600' : 'bg-amber-100 border-amber-200 text-amber-700' ?> border flex items-center justify-center text-xl shadow-xs flex-shrink-0">
+                        <i class="ph-duotone ph-hand-coins"></i>
+                    </div>
+                </div>
+            </a>
+
             <!-- Valor del Inventario en Dinero -->
             <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
                 <div class="flex justify-between items-start">
                     <div>
-                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Valor en Inventario</span>
+                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Valor Inventario</span>
                         <h3 class="text-2xl font-black text-noir mt-1"><?= $moneda . number_format($valor_inventario_total, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: C$ <?= number_format($valor_inventario_total * $tasa_cambio, 2); ?></p>
-                        <div class="flex items-center gap-2 mt-2">
-                            <span class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">
-                                <?= $total_articulos_bajos; ?> bajo umbral
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($valor_inventario_total / $tasa_cambio, 2); ?> USD</p>
+                        <div class="flex items-center gap-1.5 mt-2 flex-wrap">
+                            <span class="text-[11px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">
+                                <?= $total_articulos_bajos; ?> bajos
                             </span>
-                            <span class="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
+                            <span class="text-[11px] font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md">
                                 <?= $total_articulos_agotados; ?> agotados
                             </span>
                         </div>
                     </div>
-                    <div class="w-12 h-12 rounded-2xl bg-purple-100/80 border border-purple-200 flex items-center justify-center text-purple-700 text-2xl shadow-xs flex-shrink-0">
+                    <div class="w-11 h-11 rounded-2xl bg-purple-100/80 border border-purple-200 flex items-center justify-center text-purple-700 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-archive"></i>
                     </div>
                 </div>
@@ -397,326 +403,342 @@ if ($es_admin) {
 
         </div>
 
-        <!-- 2. CONTROL GENERAL DE CAJAS & RENDIMIENTO POR VENDEDOR -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 2. GANANCIAS REALES (DIARIO / MENSUAL / ANUAL) -->
+        <section id="panel-ganancias-admin" class="frosted-card rounded-3xl p-5 sm:p-6 shadow-sm border border-rose-200/80 space-y-5">
 
-            <!-- Control General de Cajas (7 cols) -->
-            <div class="lg:col-span-7 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
-                                <i class="ph-duotone ph-cash-register"></i>
-                            </div>
-                            <div>
-                                <h3 class="font-serif text-lg font-bold text-noir">Control General de Cajas</h3>
-                                <p class="text-xs text-rose-700 font-medium">Turnos abiertos y diferencias detectadas en cierres</p>
-                            </div>
-                        </div>
-                        <a href="caja_arqueo.php" class="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1 hover:underline">
-                            Ir a Arqueos <i class="ph-bold ph-arrow-right"></i>
-                        </a>
+            <!-- Cabecera + Selector de Período + Exportar -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-rose-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-emerald-100/90 border border-emerald-200 text-emerald-700 flex items-center justify-center text-2xl shrink-0">
+                        <i class="ph-duotone ph-chart-bar"></i>
                     </div>
-
-                    <!-- Listado de Cajas Abiertas -->
-                    <h4 class="text-xs uppercase font-extrabold text-zinc-500 tracking-wider mb-2.5">Turnos Activos en Tienda</h4>
-                    <?php if (!empty($lista_cajas_abiertas)): ?>
-                        <div class="space-y-2.5 mb-5">
-                            <?php foreach ($lista_cajas_abiertas as $caja): 
-                                $saldo_actual_caja = floatval($caja['monto_inicial']) + floatval($caja['total_ventas_efectivo']);
-                                $hora_apertura = date('h:i A', strtotime($caja['fecha_apertura']));
-                            ?>
-                                <div class="p-3.5 rounded-2xl bg-white border border-rose-200/70 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center shrink-0">
-                                            #<?= $caja['id']; ?>
-                                        </div>
-                                        <div>
-                                            <div class="flex items-center gap-2">
-                                                <p class="text-xs font-bold text-noir"><?= htmlspecialchars($caja['cajero_nombre']); ?></p>
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Abierta
-                                                </span>
-                                            </div>
-                                            <p class="text-[11px] text-zinc-400 mt-0.5">Apertura: <?= $hora_apertura; ?> · Fondo inicial: <b>$<?= number_format($caja['monto_inicial'], 2); ?></b></p>
-                                        </div>
-                                    </div>
-                                    <div class="text-right sm:text-right w-full sm:w-auto border-t sm:border-t-0 pt-2 sm:pt-0 border-rose-100">
-                                        <span class="block text-[10px] uppercase font-bold text-zinc-400">Total en Gaveta</span>
-                                        <span class="text-sm font-black text-rose-700">$<?= number_format($saldo_actual_caja, 2); ?></span>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-serif text-lg sm:text-xl font-bold text-noir">Ganancias Reales</h3>
+                            <span id="gan-etiqueta-periodo" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-extrabold">
+                                <?= htmlspecialchars($ganancias_inicial['etiqueta_periodo']) ?>
+                            </span>
                         </div>
-                    <?php else: ?>
-                        <div class="p-4 rounded-2xl bg-rose-50/50 border border-rose-100 text-center text-xs text-zinc-500 mb-5">
-                            <i class="ph-bold ph-lock-key text-rose-400 text-lg mb-1 block"></i>
-                            No hay ninguna caja abierta en este momento en el sistema.
-                        </div>
-                    <?php endif; ?>
-
-                    <!-- Descuadres o Diferencias en Cierres Recientes -->
-                    <h4 class="text-xs uppercase font-extrabold text-zinc-500 tracking-wider mb-2.5">Alertas de Descuadre en Cierres</h4>
-                    <?php if (!empty($lista_cierres_descuadres)): ?>
-                        <div class="space-y-2">
-                            <?php foreach ($lista_cierres_descuadres as $cd): 
-                                $dif = floatval($cd['diferencia']);
-                                $es_faltante = ($dif < 0);
-                            ?>
-                                <div class="p-2.5 rounded-xl <?= $es_faltante ? 'bg-red-50/70 border-red-200' : 'bg-emerald-50/70 border-emerald-200'; ?> border flex items-center justify-between text-xs">
-                                    <div class="flex items-center gap-2">
-                                        <i class="ph-bold <?= $es_faltante ? 'ph-warning text-red-600' : 'ph-plus-circle text-emerald-600'; ?> text-sm"></i>
-                                        <div>
-                                            <span class="font-bold text-noir">Caja #<?= $cd['id']; ?> (<?= htmlspecialchars($cd['cajero_nombre']); ?>)</span>
-                                            <span class="text-[11px] text-zinc-500 block"><?= !empty($cd['fecha_cierre']) ? date('d/m/Y h:i A', strtotime($cd['fecha_cierre'])) : 'Cierre reciente'; ?></span>
-                                        </div>
-                                    </div>
-                                    <div class="text-right">
-                                        <span class="font-black <?= $es_faltante ? 'text-red-700' : 'text-emerald-700'; ?>">
-                                            <?= ($dif > 0 ? '+' : '') . '$' . number_format($dif, 2); ?>
-                                        </span>
-                                        <span class="text-[9px] uppercase font-bold block <?= $es_faltante ? 'text-red-600' : 'text-emerald-600'; ?>">
-                                            <?= $es_faltante ? 'Faltante' : 'Sobrante'; ?>
-                                        </span>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php else: ?>
-                        <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 text-center text-xs text-emerald-700 font-semibold">
-                            <i class="ph-bold ph-check-circle mr-1"></i> Sin descuadres registrados en los últimos turnos cerrados.
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- Rendimiento por Vendedor (5 cols) -->
-            <div class="lg:col-span-5 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-xl">
-                                <i class="ph-duotone ph-trophy"></i>
-                            </div>
-                            <div>
-                                <h3 class="font-serif text-lg font-bold text-noir">Rendimiento por Vendedor</h3>
-                                <p class="text-xs text-rose-700 font-medium">Facturación y rotación en el mes actual</p>
-                            </div>
-                        </div>
-                        <span class="text-[10px] bg-rose-100 text-rose-800 font-bold px-2 py-0.5 rounded-full">Mes en curso</span>
-                    </div>
-
-                    <div class="space-y-3">
-                        <?php if (!empty($ranking_vendedores)): ?>
-                            <?php foreach ($ranking_vendedores as $idx => $vend): 
-                                $porc_vend = $max_recaudo_vendedor > 0 ? round((floatval($vend['total_vendido']) / $max_recaudo_vendedor) * 100) : 0;
-                            ?>
-                                <div class="p-3 rounded-2xl bg-white border border-rose-200/70 shadow-2xs">
-                                    <div class="flex items-center justify-between mb-1.5">
-                                        <div class="flex items-center gap-2.5">
-                                            <span class="w-6 h-6 rounded-full <?= $idx === 0 ? 'bg-amber-400 text-white' : ($idx === 1 ? 'bg-zinc-300 text-zinc-800' : 'bg-rose-100 text-rose-800'); ?> font-black text-xs flex items-center justify-center shadow-xs">
-                                                <?= $idx + 1; ?>
-                                            </span>
-                                            <div>
-                                                <h4 class="font-bold text-noir text-xs"><?= htmlspecialchars($vend['nombre']); ?></h4>
-                                                <span class="text-[10px] text-zinc-400"><?= $vend['tickets_vendidos']; ?> ventas · Ticket prom: $<?= number_format($vend['ticket_promedio'], 2); ?></span>
-                                            </div>
-                                        </div>
-                                        <div class="text-right">
-                                            <span class="font-black text-rose-700 text-sm">$<?= number_format($vend['total_vendido'], 2); ?></span>
-                                        </div>
-                                    </div>
-                                    <!-- Barra de progreso comparativa -->
-                                    <div class="w-full bg-rose-50 h-2 rounded-full overflow-hidden border border-rose-100">
-                                        <div class="bg-gradient-to-r from-rose-500 to-pink-500 h-full rounded-full transition-all" style="width: <?= max(5, $porc_vend); ?>%;"></div>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <div class="p-6 text-center text-xs text-zinc-400 bg-white rounded-2xl border border-rose-100">
-                                No se encontraron usuarios con ventas registradas este mes.
-                            </div>
-                        <?php endif; ?>
+                        <p class="text-xs text-zinc-500 font-medium">Ventas netas menos costo real de mercadería (diario, mensual y anual)</p>
                     </div>
                 </div>
-            </div>
 
-        </div>
-
-        <!-- 3. MOVIMIENTO SEMANAL DE VENTAS & TOP PRODUCTOS -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-            <!-- Movimiento Semanal (7 cols) -->
-            <div class="lg:col-span-7 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100">
-                        <div>
-                            <h3 class="font-serif text-lg font-bold text-noir">Movimiento Semanal de Ventas</h3>
-                            <p class="text-xs text-rose-700 font-medium">Historial diario consolidado (Lunes a Domingo)</p>
-                        </div>
-                        <span class="text-xs bg-rose-100 font-bold text-rose-700 px-3 py-1 rounded-full">Semana <?= date('W'); ?></span>
+                <!-- Controles: Pestañas Diario / Mensual / Anual + Selector + Exportar -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex p-1 rounded-xl bg-rose-50 border border-rose-200/80 text-xs font-bold">
+                        <button type="button" data-gan-tab="diario" onclick="cambiarPeriodoGanancias('diario')" class="gan-tab-btn px-3 py-1.5 rounded-lg text-zinc-600 hover:text-rose-700 transition-all cursor-pointer">
+                            Diario
+                        </button>
+                        <button type="button" data-gan-tab="mensual" onclick="cambiarPeriodoGanancias('mensual')" class="gan-tab-btn px-3 py-1.5 rounded-lg bg-rose-600 text-white shadow-xs transition-all cursor-pointer">
+                            Mensual
+                        </button>
+                        <button type="button" data-gan-tab="anual" onclick="cambiarPeriodoGanancias('anual')" class="gan-tab-btn px-3 py-1.5 rounded-lg text-zinc-600 hover:text-rose-700 transition-all cursor-pointer">
+                            Anual
+                        </button>
                     </div>
 
-                    <!-- Gráfico de Barras Elegante -->
-                    <div class="h-60 sm:h-64 flex items-end justify-between gap-2 sm:gap-4 pt-6 px-2">
-                        <?php foreach ($ventas_semana as $dia => $data): 
-                            $porcentaje_altura = $max_venta_dia > 0 ? max(10, round(($data['monto'] / $max_venta_dia) * 100)) : 10;
-                        ?>
-                            <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                                <div class="w-full <?= $data['es_hoy'] ? 'bg-gradient-to-t from-rose-600 via-rose-500 to-pink-500 shadow-md shadow-rose-300' : 'bg-rose-200/70 hover:bg-rose-300' ?> rounded-t-xl transition-all cursor-pointer relative group" 
-                                     style="height: <?= $porcentaje_altura; ?>%;">
-                                    <span class="absolute -top-7 left-1/2 -translate-x-1/2 bg-noir text-white text-[10px] px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10 shadow-md">
-                                        <?= $moneda . number_format($data['monto'], 2); ?>
-                                    </span>
-                                </div>
-                                <span class="text-[11px] sm:text-xs <?= $data['es_hoy'] ? 'font-black text-rose-600' : 'font-bold text-noir/70' ?>">
-                                    <?= $dia; ?>
-                                </span>
-                            </div>
+                    <!-- Pickers según período -->
+                    <input type="date" id="gan-picker-fecha" value="<?= htmlspecialchars($hoy) ?>" onchange="cargarGananciasDashboard()" class="hidden h-9 px-2.5 rounded-xl bg-white border border-rose-200 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+
+                    <input type="month" id="gan-picker-mes" value="<?= htmlspecialchars(date('Y-m')) ?>" onchange="cargarGananciasDashboard()" class="h-9 px-2.5 rounded-xl bg-white border border-rose-200 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+
+                    <select id="gan-picker-anio" onchange="cargarGananciasDashboard()" class="hidden h-9 px-3 pr-7 rounded-xl bg-white border border-rose-200 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                        <?php foreach ($ganancias_inicial['anios_disponibles'] as $an): ?>
+                            <option value="<?= $an ?>" <?= $an == intval(date('Y')) ? 'selected' : '' ?>><?= $an ?></option>
                         <?php endforeach; ?>
+                    </select>
+
+                    <button type="button" onclick="exportarGananciasExcel()" class="h-9 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap">
+                        <i class="ph-bold ph-file-xls text-base text-rose-600"></i>
+                        <span>Exportar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 5 KPIs Financieros del Período (Ventas - Costo - Regalías - Mermas = Ganancia Real Neta) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <div class="p-3.5 rounded-2xl bg-white border border-rose-100 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Ventas Facturadas</span>
+                    <p id="gan-kpi-ingresos" class="text-lg font-black text-noir mt-0.5">C$ <?= number_format($ganancias_inicial['ingresos'], 2) ?></p>
+                    <p id="gan-kpi-tickets" class="text-[10px] text-zinc-500 mt-0.5"><?= $ganancias_inicial['tickets'] ?> factura(s) · <?= $ganancias_inicial['unidades_totales'] ?> uds</p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-white border border-rose-100 shadow-2xs">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">Costo de lo Vendido</span>
+                    <p id="gan-kpi-costo" class="text-lg font-black text-zinc-700 mt-0.5">- C$ <?= number_format($ganancias_inicial['costo_mercaderia'], 2) ?></p>
+                    <p id="gan-kpi-compras" class="text-[10px] text-zinc-500 mt-0.5">Compras: C$ <?= number_format($ganancias_inicial['inversion_compras'], 2) ?></p>
+                </div>
+
+                <a href="regalias.php" class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 hover:border-amber-300 shadow-2xs transition-colors block">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-900">Regalías y Muestras</span>
+                        <i class="ph-bold ph-gift text-amber-600 text-xs"></i>
+                    </div>
+                    <p id="gan-kpi-regalias" class="text-lg font-black text-amber-800 mt-0.5">- C$ <?= number_format($ganancias_inicial['costo_regalias'], 2) ?></p>
+                    <p id="gan-kpi-regalias-det" class="text-[10px] text-amber-900/80 mt-0.5 truncate"><?= $ganancias_inicial['regalias_unidades'] ?> uds (<?= $ganancias_inicial['regalias_en_venta'] ?> venta · <?= $ganancias_inicial['regalias_sin_venta'] ?> directo)</p>
+                </a>
+
+                <div onclick="cambiarSubtabGanancias('mermas')" title="Clic para ver el detalle de perfumes dañados, probadores o vencidos" class="p-3.5 rounded-2xl bg-red-50/60 border border-red-200/80 hover:border-red-400 shadow-2xs transition-colors block group cursor-pointer">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-red-800">Mermas y Daños</span>
+                        <a href="inventario.php?merma=1" onclick="event.stopPropagation()" class="text-[9px] font-extrabold text-red-700 bg-red-100 hover:bg-red-600 hover:text-white px-1.5 py-0.2 rounded transition-colors">+ Registrar</a>
+                    </div>
+                    <p id="gan-kpi-mermas" class="text-lg font-black text-red-700 mt-0.5">- C$ <?= number_format($ganancias_inicial['costo_mermas'], 2) ?></p>
+                    <p id="gan-kpi-mermas-det" class="text-[10px] text-red-800/80 mt-0.5 truncate"><?= $ganancias_inicial['mermas_unidades'] ?> uds (daño / probador)</p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/90 shadow-2xs">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-900">Ganancia Real Neta</span>
+                        <span id="gan-kpi-margen" class="px-1.5 py-0.2 rounded-md bg-emerald-100 text-emerald-800 font-black text-[10px]"><?= number_format($ganancias_inicial['margen_pct'], 1) ?>%</span>
+                    </div>
+                    <p id="gan-kpi-neta" class="text-lg font-black <?= $ganancias_inicial['ganancia_neta'] >= 0 ? 'text-emerald-700' : 'text-red-600' ?> mt-0.5">C$ <?= number_format($ganancias_inicial['ganancia_neta'], 2) ?></p>
+                    <p id="gan-kpi-neta-usd" class="text-[10px] text-emerald-800/85 font-semibold mt-0.5">Equiv: $<?= number_format($ganancias_inicial['ganancia_neta'] / $tasa_cambio, 2) ?> USD</p>
+                </div>
+            </div>
+
+            <!-- Aviso discreto si existen ventas sin costo registrado -->
+            <div id="gan-aviso-sin-costo" class="<?= $ganancias_inicial['items_sin_costo'] > 0 ? '' : 'hidden' ?> px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs flex items-center justify-between gap-2 flex-wrap">
+                <span class="flex items-center gap-1.5">
+                    <i class="ph-bold ph-info text-amber-600 text-sm shrink-0"></i>
+                    <span id="gan-aviso-sin-costo-txt">Hay <strong><?= $ganancias_inicial['items_sin_costo'] ?></strong> producto(s) vendido(s) en este período sin costo de compra registrado; al surtirlos en Compras el margen será 100% exacto.</span>
+                </span>
+                <a href="compras.php" class="font-bold text-amber-900 underline hover:text-rose-700 whitespace-nowrap">Ir a Compras</a>
+            </div>
+
+            <!-- Gráfica Comparativa + Desglose por Perfume -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Gráfica Ventas vs Ganancia (6 cols) -->
+                <div class="lg:col-span-6 p-4 rounded-2xl bg-white border border-rose-100 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                        <div>
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-noir">Ventas vs Ganancia</h4>
+                            <p id="gan-subtitulo-grafica" class="text-[11px] text-zinc-500"><?= htmlspecialchars($ganancias_inicial['subtitulo_grafica']) ?></p>
+                        </div>
+                        <div class="flex items-center gap-3 text-[10px] font-bold">
+                            <span class="inline-flex items-center gap-1 text-rose-700"><span class="w-2.5 h-2.5 rounded-xs bg-rose-400"></span> Ventas</span>
+                            <span class="inline-flex items-center gap-1 text-emerald-700"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span> Ganancia</span>
+                        </div>
+                    </div>
+
+                    <div id="gan-grafica-barras" class="h-52 flex items-end justify-between gap-1.5 sm:gap-2 pt-6 px-1">
+                        <!-- Renderizado inicial y dinámico por JS -->
+                    </div>
+                </div>
+
+                <!-- Tabla Detalle: Pestaña Ganancia por Perfume / Mermas y Daños (6 cols) -->
+                <div class="lg:col-span-6 rounded-2xl bg-white border border-rose-100 overflow-hidden flex flex-col">
+                    <div class="px-3.5 py-2.5 border-b border-rose-100 bg-rose-50/40 flex items-center justify-between gap-2 flex-wrap">
+                        <div class="inline-flex p-0.5 rounded-xl bg-white border border-rose-200/80 text-[11px] font-bold">
+                            <button type="button" id="gan-subtab-btn-prods" onclick="cambiarSubtabGanancias('prods')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-2xs transition-all cursor-pointer">
+                                Ganancia por Perfume
+                            </button>
+                            <button type="button" id="gan-subtab-btn-mermas" onclick="cambiarSubtabGanancias('mermas')" class="px-2.5 py-1 rounded-lg text-zinc-600 hover:text-red-700 transition-all cursor-pointer flex items-center gap-1">
+                                <span>Mermas / Daños</span>
+                                <span id="gan-badge-count-mermas" class="px-1.5 py-0.2 rounded-full bg-red-100 text-red-700 text-[9px] font-black"><?= count($ganancias_inicial['detalle_mermas'] ?? []) ?></span>
+                            </button>
+                        </div>
+                        <a href="inventario.php?merma=1" class="text-[10px] font-bold text-red-600 hover:text-red-700 hover:underline whitespace-nowrap">+ Registrar merma</a>
+                    </div>
+
+                    <!-- Subtabla 1: Ganancia por Perfume -->
+                    <div id="gan-panel-subtab-prods" class="overflow-x-auto max-h-60 overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="sticky top-0 bg-white border-b border-rose-100 text-[10px] uppercase font-bold text-rose-900">
+                                <tr>
+                                    <th class="py-2 px-3">Perfume</th>
+                                    <th class="py-2 px-2 text-center">Uds.</th>
+                                    <th class="py-2 px-2 text-right">Venta</th>
+                                    <th class="py-2 px-2 text-right">Costo</th>
+                                    <th class="py-2 px-3 text-right">Ganancia</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gan-tbody-productos" class="divide-y divide-rose-100/70">
+                                <!-- Renderizado inicial y dinámico por JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Subtabla 2: Detalle de Mermas, Daños y Probadores -->
+                    <div id="gan-panel-subtab-mermas" class="hidden overflow-x-auto max-h-60 overflow-y-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="sticky top-0 bg-white border-b border-red-100 text-[10px] uppercase font-bold text-red-900">
+                                <tr>
+                                    <th class="py-2 px-3">Perfume / Motivo</th>
+                                    <th class="py-2 px-2 text-center">Tipo</th>
+                                    <th class="py-2 px-2 text-center">Uds.</th>
+                                    <th class="py-2 px-3 text-right">Pérdida</th>
+                                </tr>
+                            </thead>
+                            <tbody id="gan-tbody-mermas" class="divide-y divide-rose-100/70">
+                                <!-- Renderizado inicial y dinámico por JS -->
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
 
-            <!-- Top Fragancias / Productos Más Vendidos (5 cols) -->
-            <div class="lg:col-span-5 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
+        </section>
+
+        <!-- 3. ALERTAS DE STOCK BAJO / AGOTADO & CUENTAS POR COBRAR -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Productos Bajos de Stock y Agotados (7 cols) -->
+            <div class="lg:col-span-7 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
                 <div>
-                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100">
+                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100 gap-2 flex-wrap">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
-                                <i class="ph-duotone ph-sparkle"></i>
+                            <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center text-xl shrink-0">
+                                <i class="ph-duotone ph-warning-circle"></i>
                             </div>
                             <div>
-                                <h3 class="font-serif text-lg font-bold text-noir">Top Demanda & Rotación</h3>
-                                <p class="text-xs text-rose-700 font-medium">Fragancias líderes en volumen y recaudación</p>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="font-serif text-lg font-bold text-noir">Productos Bajos de Stock</h3>
+                                    <?php if ($total_articulos_agotados > 0): ?>
+                                        <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold"><?= $total_articulos_agotados ?> agotado(s)</span>
+                                    <?php endif; ?>
+                                    <?php if ($total_articulos_bajos > 0): ?>
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold"><?= $total_articulos_bajos ?> bajo(s)</span>
+                                    <?php endif; ?>
+                                </div>
+                                <p class="text-xs text-rose-700 font-medium">Perfumes y variantes agotados o por debajo de su mínimo</p>
                             </div>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs font-bold">
+                            <a href="compras.php" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-all flex items-center gap-1">
+                                <i class="ph-bold ph-plus"></i> Surtir
+                            </a>
+                            <a href="inventario.php" class="text-rose-600 hover:text-rose-700 hover:underline">Inventario</a>
                         </div>
                     </div>
 
-                    <div class="space-y-2.5">
-                        <?php if (!empty($top_productos)): ?>
-                            <?php foreach ($top_productos as $idx => $tp): 
-                                $img_top = resolverUrlImagen($tp['imagen_url']);
+                    <div class="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                        <?php if (!empty($lista_stock_bajo)): ?>
+                            <?php foreach ($lista_stock_bajo as $sb):
+                                $sAct = intval($sb['stock_actual']);
+                                $sMin = intval($sb['stock_minimo']);
+                                $sMax = max(intval($sb['stock_maximo']), $sMin * 2, 10);
+                                $esAgotado = ($sAct <= 0);
+                                $pctBarra = $esAgotado ? 0 : min(100, max(6, round(($sAct / $sMax) * 100)));
+                                $imgSb = resolverUrlImagen($sb['imagen_url']);
                             ?>
-                                <div class="flex items-center justify-between p-3 rounded-2xl bg-white border border-rose-200/70 shadow-2xs hover:border-rose-300 transition-all">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-11 h-11 rounded-xl bg-rose-50 border border-rose-100 overflow-hidden flex items-center justify-center shrink-0">
-                                            <?php if ($img_top): ?>
-                                                <img src="<?= $img_top; ?>" alt="<?= htmlspecialchars($tp['nombre']); ?>" class="w-full h-full object-cover">
+                                <div class="p-3 rounded-2xl bg-white border <?= $esAgotado ? 'border-red-200 bg-red-50/20' : 'border-amber-200/80' ?> shadow-2xs flex items-center justify-between gap-3 hover:border-rose-300 transition-all">
+                                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                                        <div class="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 overflow-hidden flex items-center justify-center shrink-0">
+                                            <?php if ($imgSb): ?>
+                                                <img src="<?= $imgSb ?>" alt="<?= htmlspecialchars($sb['nombre']) ?>" class="w-full h-full object-cover">
                                             <?php else: ?>
                                                 <i class="ph-duotone ph-drop text-rose-400 text-lg"></i>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="min-w-0">
-                                            <h4 class="font-bold text-noir text-xs truncate" title="<?= htmlspecialchars($tp['nombre']); ?>"><?= htmlspecialchars($tp['nombre']); ?></h4>
-                                            <p class="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                                                <span>SKU: <?= htmlspecialchars($tp['sku'] ?: 'S/N'); ?></span>
-                                                <span>·</span>
-                                                <span class="text-rose-600 font-bold"><?= intval($tp['total_unidades']); ?> uds vendidas</span>
-                                            </p>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-1.5">
+                                                <h4 class="font-bold text-noir text-xs truncate" title="<?= htmlspecialchars($sb['nombre']) ?>"><?= htmlspecialchars($sb['nombre']) ?></h4>
+                                                <?php if (!empty($sb['es_variante'])): ?>
+                                                    <span class="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase shrink-0">Var.</span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="flex items-center gap-2 mt-1">
+                                                <span class="text-[10px] font-mono text-zinc-400 truncate"><?= htmlspecialchars($sb['sku'] ?: 'S/N') ?></span>
+                                                <div class="w-20 h-1.5 bg-zinc-100 rounded-full overflow-hidden shrink-0">
+                                                    <div class="h-full rounded-full <?= $esAgotado ? 'bg-red-500' : 'bg-amber-500' ?>" style="width: <?= $pctBarra ?>%"></div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="text-right shrink-0 ml-2">
-                                        <span class="text-xs font-black text-rose-700">$<?= number_format($tp['total_ingresos'], 2); ?></span>
+
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <div class="text-right">
+                                            <span class="inline-block px-2 py-0.5 rounded-lg font-black text-[11px] <?= $esAgotado ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800' ?>">
+                                                <?= $esAgotado ? 'Agotado (0)' : ($sAct . ' uds') ?>
+                                            </span>
+                                            <span class="block text-[9px] text-zinc-400 mt-0.5">Mín: <?= $sMin ?></span>
+                                        </div>
+                                        <a href="compras.php" title="Registrar compra para reponer stock" class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 flex items-center justify-center transition-all">
+                                            <i class="ph-bold ph-shopping-bag-open text-sm"></i>
+                                        </a>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
                         <?php else: ?>
-                            <div class="p-6 text-center text-xs text-zinc-400 bg-white rounded-2xl border border-rose-100">
-                                No hay ventas acumuladas para listar el ranking de productos.
+                            <div class="p-8 text-center text-xs text-emerald-700 bg-emerald-50/50 rounded-2xl border border-emerald-100">
+                                <i class="ph-duotone ph-check-circle text-3xl text-emerald-500 block mb-1"></i>
+                                <strong>¡Inventario saludable!</strong> Todos tus perfumes y variantes están por encima de su stock mínimo.
                             </div>
                         <?php endif; ?>
                     </div>
                 </div>
             </div>
 
-        </div>
-
-        <!-- 4. ALERTAS FINANCIERAS/COMPRAS & AUDITORÍA DE ACCIONES CRÍTICAS -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-            <!-- Compras Pendientes a Proveedores (5 cols) -->
-            <div class="lg:col-span-5 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
+            <!-- Cuentas por Cobrar / Próximos Pagos (5 cols) -->
+            <div class="lg:col-span-5 frosted-card rounded-3xl p-6 shadow-sm border border-amber-200/80 flex flex-col justify-between">
                 <div>
-                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100">
+                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-amber-100">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">
-                                <i class="ph-duotone ph-truck"></i>
+                                <i class="ph-duotone ph-hand-coins"></i>
                             </div>
                             <div>
-                                <h3 class="font-serif text-lg font-bold text-noir">Compras Pendientes</h3>
-                                <p class="text-xs text-rose-700 font-medium">Órdenes a proveedores en curso</p>
+                                <h3 class="font-serif text-lg font-bold text-noir">Cuentas por Cobrar</h3>
+                                <p class="text-xs text-rose-700 font-medium">Créditos activos y fechas de pago vencidas</p>
                             </div>
                         </div>
-                        <a href="compras.php" class="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline">Ver todas</a>
+                        <a href="creditos.php" class="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline">Ver todos</a>
                     </div>
 
                     <div class="space-y-2.5">
-                        <?php if (!empty($compras_pendientes)): ?>
-                            <?php foreach ($compras_pendientes as $cp): ?>
-                                <div class="p-3 rounded-2xl bg-white border border-amber-200/70 shadow-2xs flex items-center justify-between">
-                                    <div>
-                                        <div class="flex items-center gap-2">
-                                            <span class="font-bold text-xs text-noir"><?= htmlspecialchars($cp['numero_orden']); ?></span>
-                                            <span class="text-[9px] uppercase font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Pendiente</span>
+                        <?php if (!empty($lista_creditos_alerta)): ?>
+                            <?php foreach ($lista_creditos_alerta as $ca):
+                                $esVenc = (!empty($ca['fecha_proximo_pago']) && $ca['fecha_proximo_pago'] < $hoy);
+                                $telWa  = preg_replace('/\D+/', '', $ca['cliente_telefono'] ?? '');
+                                if (strlen($telWa) === 8) $telWa = '505' . $telWa;
+                                $msgWa  = rawurlencode("Hola {$ca['cliente_nombre']}, le saludamos de Perfumería Garagon. Le recordamos su saldo pendiente de C$ " . number_format(floatval($ca['saldo_pendiente']), 2) . " de la factura #{$ca['numero_factura']}. ¡Gracias!");
+                            ?>
+                                <div class="p-3 rounded-2xl bg-white border <?= $esVenc ? 'border-red-200 bg-red-50/20' : 'border-amber-200/70' ?> shadow-2xs flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-bold text-xs text-noir truncate"><?= htmlspecialchars($ca['cliente_nombre']); ?></span>
+                                            <?php if ($esVenc): ?>
+                                                <span class="text-[9px] uppercase font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">Atrasado</span>
+                                            <?php endif; ?>
                                         </div>
-                                        <p class="text-[11px] text-zinc-400 mt-0.5">Prov: <?= htmlspecialchars($cp['proveedor_nombre'] ?: 'Proveedor General'); ?></p>
+                                        <p class="text-[10px] text-zinc-500 mt-0.5">
+                                            #<?= htmlspecialchars($ca['numero_factura']); ?> · Pago: <?= !empty($ca['fecha_proximo_pago']) ? date('d/m/Y', strtotime($ca['fecha_proximo_pago'])) : 'Flexible'; ?>
+                                        </p>
                                     </div>
-                                    <div class="text-right">
-                                        <span class="font-black text-xs text-noir">$<?= number_format($cp['total'], 2); ?></span>
-                                        <span class="text-[10px] text-zinc-400 block"><?= date('d/m/Y', strtotime($cp['fecha'])); ?></span>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <span class="font-black text-xs text-rose-700">C$ <?= number_format(floatval($ca['saldo_pendiente']), 2); ?></span>
+                                        <?php if ($telWa !== ''): ?>
+                                            <a href="https://wa.me/<?= $telWa ?>?text=<?= $msgWa ?>" target="_blank" title="Enviar recordatorio por WhatsApp" class="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 flex items-center justify-center transition-all">
+                                                <i class="ph-bold ph-whatsapp-logo text-xs"></i>
+                                            </a>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <div class="p-5 text-center text-xs text-emerald-700 bg-emerald-50/50 rounded-2xl border border-emerald-100">
-                                <i class="ph-bold ph-check-circle mr-1"></i> No hay órdenes de compra pendientes de entrega.
+                                <i class="ph-bold ph-check-circle mr-1"></i> No hay cuentas al crédito pendientes en este momento.
                             </div>
                         <?php endif; ?>
                     </div>
-                </div>
-            </div>
 
-            <!-- Auditoría y Logs de Acciones Críticas (7 cols) -->
-            <div class="lg:col-span-7 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl">
-                                <i class="ph-duotone ph-shield-check"></i>
+                    <?php if (!empty($compras_pendientes)): ?>
+                        <div class="mt-4 pt-3 border-t border-rose-100">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-[10px] uppercase font-extrabold text-zinc-500 tracking-wider">Compras Pendientes (<?= count($compras_pendientes) ?>)</span>
+                                <a href="compras.php" class="text-[11px] font-bold text-rose-600 hover:underline">Ver compras</a>
                             </div>
-                            <div>
-                                <h3 class="font-serif text-lg font-bold text-noir">Auditoría del Sistema</h3>
-                                <p class="text-xs text-rose-700 font-medium">Registro de acciones críticas y trazabilidad</p>
+                            <div class="space-y-1.5">
+                                <?php foreach ($compras_pendientes as $cp): ?>
+                                    <div class="p-2 rounded-xl bg-rose-50/40 border border-rose-100 flex items-center justify-between text-[11px]">
+                                        <span class="font-bold text-noir"><?= htmlspecialchars($cp['numero_orden']); ?> · <?= htmlspecialchars($cp['proveedor_nombre'] ?: 'Proveedor'); ?></span>
+                                        <span class="font-black text-noir">C$ <?= number_format($cp['total'], 2); ?></span>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
                         </div>
-                        <a href="auditoria.php" class="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline">Ver auditoría completa</a>
-                    </div>
-
-                    <div class="space-y-2">
-                        <?php if (!empty($logs_auditoria)): ?>
-                            <?php foreach ($logs_auditoria as $log): 
-                                $fecha_log = date('d/m h:i A', strtotime($log['fecha']));
-                            ?>
-                                <div class="p-2.5 rounded-xl bg-white border border-rose-100 shadow-2xs flex items-center justify-between text-xs">
-                                    <div class="flex items-center gap-2.5 min-w-0">
-                                        <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
-                                        <div class="min-w-0">
-                                            <span class="font-bold text-noir block truncate"><?= htmlspecialchars($log['campo_modificado'] ?: 'Modificación general'); ?></span>
-                                            <span class="text-[10px] text-zinc-400 block truncate">
-                                                Tabla: <b class="uppercase text-rose-700"><?= htmlspecialchars($log['tabla_afectada']); ?></b> · Por: <b><?= htmlspecialchars($log['usuario_nombre'] ?: 'Sistema'); ?></b>
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <span class="text-[10px] text-zinc-400 font-mono shrink-0 ml-2"><?= $fecha_log; ?></span>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <div class="p-5 text-center text-xs text-zinc-400 bg-white rounded-2xl border border-rose-100">
-                                Sin registros de auditoría recientes.
-                            </div>
-                        <?php endif; ?>
-                    </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -764,7 +786,7 @@ if ($es_admin) {
                     <div>
                         <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Mis Ventas de Hoy</span>
                         <h3 class="text-2xl font-black text-noir mt-1"><?= $moneda . number_format($vendedor_total_hoy, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: C$ <?= number_format($vendedor_total_hoy * $tasa_cambio, 2); ?></p>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($vendedor_total_hoy / $tasa_cambio, 2); ?> USD</p>
                         <div class="flex items-center gap-1.5 mt-2">
                             <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $vendedor_crecimiento >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $vendedor_crecimiento >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
@@ -785,7 +807,7 @@ if ($es_admin) {
                     <div>
                         <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Tickets Emitidos</span>
                         <h3 class="text-2xl font-black text-rose-700 mt-1"><?= $vendedor_tickets_hoy; ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Promedio: $<?= number_format($vendedor_ticket_prom, 2); ?> / ticket</p>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Promedio: C$ <?= number_format($vendedor_ticket_prom, 2); ?> / ticket</p>
                         <div class="flex items-center gap-1.5 mt-2">
                             <span class="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
                                 Facturación activa
@@ -807,7 +829,7 @@ if ($es_admin) {
                             <?= $caja_activa ? ($moneda . number_format($caja_saldo_actual, 2)) : 'Sin Caja'; ?>
                         </h3>
                         <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">
-                            <?= $caja_activa ? ('C$ ' . number_format($caja_saldo_actual * $tasa_cambio, 2)) : 'Turno no iniciado'; ?>
+                            <?= $caja_activa ? ('≈ $' . number_format($caja_saldo_actual / $tasa_cambio, 2) . ' USD') : 'Turno no iniciado'; ?>
                         </p>
                         <div class="flex items-center gap-1.5 mt-2">
                             <?php if ($caja_activa): ?>
@@ -885,24 +907,24 @@ if ($es_admin) {
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
                                 <div class="p-3 rounded-xl bg-rose-50/50 border border-rose-100">
                                     <span class="block text-[10px] uppercase font-bold text-zinc-400">Monto Inicial</span>
-                                    <span class="block text-sm font-black text-noir mt-0.5">$<?= number_format($caja_monto_inicial, 2); ?></span>
+                                    <span class="block text-sm font-black text-noir mt-0.5">C$ <?= number_format($caja_monto_inicial, 2); ?></span>
                                 </div>
                                 <div class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100">
                                     <span class="block text-[10px] uppercase font-bold text-emerald-700">Cobrado en Efectivo</span>
-                                    <span class="block text-sm font-black text-emerald-700 mt-0.5">+$<?= number_format($caja_ventas_efectivo, 2); ?></span>
+                                    <span class="block text-sm font-black text-emerald-700 mt-0.5">+C$ <?= number_format($caja_ventas_efectivo, 2); ?></span>
                                 </div>
                                 <div class="p-3 rounded-xl bg-pink-50/50 border border-pink-100">
                                     <span class="block text-[10px] uppercase font-bold text-pink-700">Tarjetas / Otros</span>
-                                    <span class="block text-sm font-black text-pink-700 mt-0.5">+$<?= number_format($caja_ventas_otros, 2); ?></span>
+                                    <span class="block text-sm font-black text-pink-700 mt-0.5">+C$ <?= number_format($caja_ventas_otros, 2); ?></span>
                                 </div>
                             </div>
 
                             <div class="p-3.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white flex items-center justify-between shadow-md shadow-rose-300">
                                 <div>
                                     <span class="block text-[10px] uppercase font-bold tracking-wider text-rose-100">Total Efectivo en Gaveta</span>
-                                    <span class="text-xl font-black">$<?= number_format($caja_saldo_actual, 2); ?></span>
+                                    <span class="text-xl font-black">C$ <?= number_format($caja_saldo_actual, 2); ?></span>
                                 </div>
-                                <span class="text-xs font-bold text-rose-100">C$ <?= number_format($caja_saldo_actual * $tasa_cambio, 2); ?></span>
+                                <span class="text-xs font-bold text-rose-100">≈ $<?= number_format($caja_saldo_actual / $tasa_cambio, 2); ?> USD</span>
                             </div>
                         </div>
                     <?php else: ?>
@@ -965,12 +987,21 @@ if ($es_admin) {
                             </div>
                         </a>
 
-                        <!-- Promociones & Descuentos -->
-                        <a href="descuentos.php" class="p-4 rounded-2xl bg-white border border-rose-200/80 hover:border-rose-300 hover:bg-rose-50/50 shadow-2xs transition-all active:scale-95 flex flex-col justify-between group">
-                            <i class="ph-duotone ph-tag-chevron text-2xl text-rose-600 mb-2 group-hover:scale-110 transition-transform"></i>
+                        <!-- Créditos y Abonos -->
+                        <a href="creditos.php" class="p-4 rounded-2xl bg-white border border-rose-200/80 hover:border-rose-300 hover:bg-rose-50/50 shadow-2xs transition-all active:scale-95 flex flex-col justify-between group">
+                            <i class="ph-duotone ph-hand-coins text-2xl text-amber-600 mb-2 group-hover:scale-110 transition-transform"></i>
                             <div>
-                                <h4 class="font-bold text-noir text-sm">Promociones Activas</h4>
-                                <p class="text-[10px] text-zinc-400 mt-0.5">Consultar ofertas vigentes</p>
+                                <h4 class="font-bold text-noir text-sm">Créditos y Abonos</h4>
+                                <p class="text-[10px] text-zinc-400 mt-0.5">Registrar abonos y saldos</p>
+                            </div>
+                        </a>
+
+                        <!-- Directorio de Clientes -->
+                        <a href="clientes.php" class="p-4 rounded-2xl bg-white border border-rose-200/80 hover:border-rose-300 hover:bg-rose-50/50 shadow-2xs transition-all active:scale-95 flex flex-col justify-between group">
+                            <i class="ph-duotone ph-address-book text-2xl text-rose-600 mb-2 group-hover:scale-110 transition-transform"></i>
+                            <div>
+                                <h4 class="font-bold text-noir text-sm">Clientes</h4>
+                                <p class="text-[10px] text-zinc-400 mt-0.5">Directorio y estados de cuenta</p>
                             </div>
                         </a>
                     </div>
@@ -1015,7 +1046,7 @@ if ($es_admin) {
                                         </div>
                                         <div class="min-w-0">
                                             <h4 class="font-bold text-noir text-xs truncate" title="<?= htmlspecialchars($sc['nombre']); ?>"><?= htmlspecialchars($sc['nombre']); ?></h4>
-                                            <p class="text-[10px] text-zinc-400 mt-0.5">SKU: <?= htmlspecialchars($sc['sku'] ?: 'S/N'); ?> · $<?= number_format($sc['precio_venta'], 2); ?></p>
+                                            <p class="text-[10px] text-zinc-400 mt-0.5">SKU: <?= htmlspecialchars($sc['sku'] ?: 'S/N'); ?> · C$ <?= number_format($sc['precio_venta'], 2); ?></p>
                                         </div>
                                     </div>
                                     <div class="text-right shrink-0 ml-2">
@@ -1075,7 +1106,7 @@ if ($es_admin) {
                                     </div>
                                     <div class="text-right shrink-0 ml-2">
                                         <span class="font-black text-sm <?= $es_anulada ? 'text-zinc-400 line-through' : 'text-rose-700'; ?>">
-                                            $<?= number_format($mv['total'], 2); ?>
+                                            C$ <?= number_format($mv['total'], 2); ?>
                                         </span>
                                     </div>
                                 </div>
@@ -1096,7 +1127,7 @@ if ($es_admin) {
 
 </main>
 
-<!-- SweetAlert2 para bienvenida -->
+<!-- SweetAlert2 para bienvenida + Panel Interactivo de Ganancias (Admin) -->
 <script>
     document.addEventListener("DOMContentLoaded", function() {
         const success = document.body.dataset.success;
@@ -1114,7 +1145,238 @@ if ($es_admin) {
                 }
             });
         }
+        <?php if ($es_admin): ?>
+        renderizarGananciasDashboard(<?= json_encode($ganancias_inicial, JSON_UNESCAPED_UNICODE) ?>);
+        <?php endif; ?>
     });
+
+    <?php if ($es_admin): ?>
+    let ganPeriodoActual = 'mensual';
+    const GAN_TASA_CAMBIO = <?= json_encode(floatval($tasa_cambio)) ?>;
+
+    function fmtCordobas(n) {
+        return 'C$ ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escaparHtmlGan(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function cambiarPeriodoGanancias(periodo) {
+        ganPeriodoActual = periodo;
+        document.querySelectorAll('.gan-tab-btn').forEach(btn => {
+            const activo = btn.dataset.ganTab === periodo;
+            btn.className = activo
+                ? 'gan-tab-btn px-3 py-1.5 rounded-lg bg-rose-600 text-white shadow-xs transition-all cursor-pointer'
+                : 'gan-tab-btn px-3 py-1.5 rounded-lg text-zinc-600 hover:text-rose-700 transition-all cursor-pointer';
+        });
+
+        document.getElementById('gan-picker-fecha')?.classList.toggle('hidden', periodo !== 'diario');
+        document.getElementById('gan-picker-mes')?.classList.toggle('hidden', periodo !== 'mensual');
+        document.getElementById('gan-picker-anio')?.classList.toggle('hidden', periodo !== 'anual');
+
+        cargarGananciasDashboard();
+    }
+
+    function construirQueryGanancias(accion = 'resumen') {
+        const params = new URLSearchParams({
+            accion: accion,
+            periodo: ganPeriodoActual,
+            fecha: document.getElementById('gan-picker-fecha')?.value || '',
+            mes: document.getElementById('gan-picker-mes')?.value || '',
+            anio: document.getElementById('gan-picker-anio')?.value || ''
+        });
+        return `${window.APP_BASE || ''}/controllers/dashboard_ganancias.php?${params.toString()}`;
+    }
+
+    async function cargarGananciasDashboard() {
+        const panel = document.getElementById('panel-ganancias-admin');
+        if (panel) panel.classList.add('opacity-70');
+        try {
+            const res = await fetch(construirQueryGanancias('resumen'));
+            const json = await res.json();
+            if (json && json.status === 'success' && json.data) {
+                renderizarGananciasDashboard(json.data);
+            }
+        } catch (err) {
+            console.error('Error cargando ganancias:', err);
+        } finally {
+            if (panel) panel.classList.remove('opacity-70');
+        }
+    }
+
+    function seleccionarBarraGanancia(clave) {
+        if (!clave) return;
+        if (ganPeriodoActual === 'diario') {
+            const el = document.getElementById('gan-picker-fecha');
+            if (el) { el.value = clave; cargarGananciasDashboard(); }
+        } else if (ganPeriodoActual === 'mensual') {
+            const el = document.getElementById('gan-picker-mes');
+            if (el) { el.value = clave; cargarGananciasDashboard(); }
+        } else if (ganPeriodoActual === 'anual') {
+            const elMes = document.getElementById('gan-picker-mes');
+            if (elMes) elMes.value = clave;
+            cambiarPeriodoGanancias('mensual');
+        }
+    }
+
+    function renderizarGananciasDashboard(d) {
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+        setTxt('gan-etiqueta-periodo', d.etiqueta_periodo || '');
+        setTxt('gan-subtitulo-grafica', d.subtitulo_grafica || '');
+        setTxt('gan-kpi-ingresos', fmtCordobas(d.ingresos));
+        setTxt('gan-kpi-tickets', `${d.tickets || 0} factura(s) · ${d.unidades_totales || 0} uds`);
+        setTxt('gan-kpi-costo', '- ' + fmtCordobas(d.costo_mercaderia));
+        setTxt('gan-kpi-compras', `Compras: ${fmtCordobas(d.inversion_compras)}`);
+
+        setTxt('gan-kpi-regalias', '- ' + fmtCordobas(d.costo_regalias || 0));
+        setTxt('gan-kpi-regalias-det', `${d.regalias_unidades || 0} uds (${d.regalias_en_venta || 0} venta · ${d.regalias_sin_venta || 0} directo)`);
+
+        setTxt('gan-kpi-mermas', '- ' + fmtCordobas(d.costo_mermas || 0));
+        setTxt('gan-kpi-mermas-det', `${d.mermas_unidades || 0} uds (daño / probador)`);
+
+        const elNeta = document.getElementById('gan-kpi-neta');
+        if (elNeta) {
+            elNeta.textContent = fmtCordobas(d.ganancia_neta);
+            elNeta.className = `text-lg font-black mt-0.5 ${(d.ganancia_neta || 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`;
+        }
+        const usd = GAN_TASA_CAMBIO > 0 ? ((d.ganancia_neta || 0) / GAN_TASA_CAMBIO) : 0;
+        setTxt('gan-kpi-neta-usd', `Equiv: $${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`);
+        setTxt('gan-kpi-margen', `${Number(d.margen_pct || 0).toFixed(1)}%`);
+
+        const aviso = document.getElementById('gan-aviso-sin-costo');
+        const avisoTxt = document.getElementById('gan-aviso-sin-costo-txt');
+        if (aviso && avisoTxt) {
+            if ((d.items_sin_costo || 0) > 0) {
+                aviso.classList.remove('hidden');
+                avisoTxt.innerHTML = `Hay <strong>${d.items_sin_costo}</strong> producto(s) vendido(s) en este período sin costo de compra registrado; al surtirlos en Compras el margen será 100% exacto.`;
+            } else {
+                aviso.classList.add('hidden');
+            }
+        }
+
+        // Gráfica de barras dobles (Ventas vs Ganancia)
+        const contGraf = document.getElementById('gan-grafica-barras');
+        if (contGraf) {
+            const maxVal = Math.max(Number(d.max_barra || 1), 1);
+            const serie = Array.isArray(d.serie) ? d.serie : [];
+            contGraf.innerHTML = serie.map(p => {
+                const hV = p.ventas > 0 ? Math.max(8, Math.round((p.ventas / maxVal) * 100)) : 4;
+                const hG = p.ganancia > 0 ? Math.max(8, Math.round((p.ganancia / maxVal) * 100)) : 4;
+                const clsDest = p.destacado ? 'font-black text-rose-700' : 'font-semibold text-zinc-500';
+                return `
+                    <div onclick="seleccionarBarraGanancia('${escaparHtmlGan(p.clave)}')" title="Clic para ver ${escaparHtmlGan(p.etiqueta)}"
+                         class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group cursor-pointer relative min-w-0">
+                        <div class="w-full flex items-end justify-center gap-0.5 sm:gap-1 h-full">
+                            <div class="w-1/2 max-w-[16px] ${p.destacado ? 'bg-rose-500' : 'bg-rose-300/80 group-hover:bg-rose-400'} rounded-t-md transition-all" style="height:${hV}%;"></div>
+                            <div class="w-1/2 max-w-[16px] ${p.destacado ? 'bg-emerald-600' : 'bg-emerald-400/85 group-hover:bg-emerald-500'} rounded-t-md transition-all" style="height:${hG}%;"></div>
+                        </div>
+                        <span class="text-[9px] sm:text-[10px] ${clsDest} truncate w-full text-center">${escaparHtmlGan(p.etiqueta)}</span>
+                        <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-20 bg-noir text-white rounded-xl px-2.5 py-1.5 text-[10px] whitespace-nowrap shadow-lg">
+                            <p class="font-bold text-rose-200">${escaparHtmlGan(p.etiqueta)}</p>
+                            <p>Ventas: <b>${fmtCordobas(p.ventas)}</b></p>
+                            ${(p.perdidas || 0) > 0 ? `<p>Regalías/Mermas: <b class="text-amber-300">-${fmtCordobas(p.perdidas)}</b></p>` : ''}
+                            <p>Ganancia: <b class="text-emerald-300">${fmtCordobas(p.ganancia)}</b></p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Tabla de detalle por perfume
+        const tbody = document.getElementById('gan-tbody-productos');
+        if (tbody) {
+            const lista = Array.isArray(d.detalle_productos) ? d.detalle_productos : [];
+            if (lista.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-10 text-center text-zinc-400 text-xs">
+                            No hay ventas completadas registradas en este período.
+                        </td>
+                    </tr>`;
+            } else {
+                tbody.innerHTML = lista.map(it => `
+                    <tr class="hover:bg-rose-50/35 transition-colors">
+                        <td class="py-2 px-3">
+                            <p class="font-bold text-noir truncate max-w-[175px]" title="${escaparHtmlGan(it.nombre)}">${escaparHtmlGan(it.nombre)}</p>
+                            <span class="text-[9px] font-mono text-zinc-400">${escaparHtmlGan(it.sku)}${it.sin_costo ? ' · <span class="text-amber-700 font-sans font-bold">Sin costo</span>' : ''}</span>
+                        </td>
+                        <td class="py-2 px-2 text-center font-bold text-zinc-700">${it.unidades}</td>
+                        <td class="py-2 px-2 text-right font-semibold text-zinc-700 whitespace-nowrap">${fmtCordobas(it.ventas)}</td>
+                        <td class="py-2 px-2 text-right text-zinc-500 whitespace-nowrap">${fmtCordobas(it.costo)}</td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap">
+                            <span class="font-black ${it.ganancia >= 0 ? 'text-emerald-700' : 'text-red-600'}">${fmtCordobas(it.ganancia)}</span>
+                            <span class="block text-[9px] font-bold text-zinc-400">${Number(it.margen || 0).toFixed(1)}%</span>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        // Subtabla de Mermas, Daños y Probadores
+        const listaMermas = Array.isArray(d.detalle_mermas) ? d.detalle_mermas : [];
+        const badgeMermas = document.getElementById('gan-badge-count-mermas');
+        if (badgeMermas) badgeMermas.textContent = String(listaMermas.length);
+
+        const tbodyMermas = document.getElementById('gan-tbody-mermas');
+        if (tbodyMermas) {
+            if (listaMermas.length === 0) {
+                tbodyMermas.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="py-10 text-center text-zinc-400 text-xs">
+                            Sin productos dañados, probadores ni vencidos en este período.
+                        </td>
+                    </tr>`;
+            } else {
+                tbodyMermas.innerHTML = listaMermas.map(m => {
+                    const clsBadge = m.tipo_clave === 'CONSUMO_PROPIO'
+                        ? 'bg-amber-100 text-amber-900'
+                        : (m.tipo_clave === 'VENCIMIENTO' ? 'bg-zinc-200 text-zinc-800' : 'bg-red-100 text-red-700');
+                    return `
+                        <tr class="hover:bg-red-50/30 transition-colors">
+                            <td class="py-2 px-3">
+                                <p class="font-bold text-noir truncate max-w-[190px]" title="${escaparHtmlGan(m.nombre)}">${escaparHtmlGan(m.nombre)}</p>
+                                <p class="text-[9px] text-zinc-500 truncate max-w-[190px]" title="${escaparHtmlGan(m.motivo)}">${escaparHtmlGan(m.motivo)} · ${escaparHtmlGan(m.fecha)}</p>
+                            </td>
+                            <td class="py-2 px-2 text-center whitespace-nowrap">
+                                <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase ${clsBadge}">${escaparHtmlGan(m.tipo_label)}</span>
+                            </td>
+                            <td class="py-2 px-2 text-center font-bold text-zinc-700">${m.unidades}</td>
+                            <td class="py-2 px-3 text-right whitespace-nowrap">
+                                <span class="font-black text-red-700">- ${fmtCordobas(m.costo_total)}</span>
+                                <span class="block text-[9px] text-zinc-400">${escaparHtmlGan(m.usuario)}</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+    }
+
+    function cambiarSubtabGanancias(tab) {
+        const esMermas = (tab === 'mermas');
+        document.getElementById('gan-panel-subtab-prods')?.classList.toggle('hidden', esMermas);
+        document.getElementById('gan-panel-subtab-mermas')?.classList.toggle('hidden', !esMermas);
+
+        const btnP = document.getElementById('gan-subtab-btn-prods');
+        const btnM = document.getElementById('gan-subtab-btn-mermas');
+        if (btnP) {
+            btnP.className = !esMermas
+                ? 'px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-2xs transition-all cursor-pointer'
+                : 'px-2.5 py-1 rounded-lg text-zinc-600 hover:text-rose-700 transition-all cursor-pointer';
+        }
+        if (btnM) {
+            btnM.className = esMermas
+                ? 'px-2.5 py-1 rounded-lg bg-red-600 text-white shadow-2xs transition-all cursor-pointer flex items-center gap-1'
+                : 'px-2.5 py-1 rounded-lg text-zinc-600 hover:text-red-700 transition-all cursor-pointer flex items-center gap-1';
+        }
+    }
+
+    function exportarGananciasExcel() {
+        window.location.href = construirQueryGanancias('exportar');
+    }
+    <?php endif; ?>
 </script>
 
 <?php include 'includes/footer.php'; ?>

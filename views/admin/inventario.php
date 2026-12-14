@@ -121,11 +121,11 @@ $resultado = $stmt->get_result();
     <div class="w-full space-y-6">
 
         <!-- ======================= CONTROLES DE BÚSQUEDA, FILTROS Y ACCIONES ======================= -->
-        <div class="frosted-card px-4 py-2.5 rounded-2xl shadow-sm bg-white/75 backdrop-blur-md border border-rose-200/85 overflow-x-auto">
-            <div class="flex flex-nowrap items-center justify-between gap-3 min-w-max">
+        <div class="frosted-card px-4 py-2.5 rounded-2xl shadow-sm bg-white/75 backdrop-blur-md border border-rose-200/85">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
 
                 <!-- Lado Izquierdo: Buscador, Categorías, Marcas, Estado y Paginación -->
-                <div class="flex items-center gap-2 shrink-0 flex-nowrap">
+                <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
 
                     <!-- Buscador -->
                     <div class="relative w-44 sm:w-52 shrink-0">
@@ -189,8 +189,14 @@ $resultado = $stmt->get_result();
 
                 </div>
 
-                <!-- Lado Derecho: Botón Exportar y Botón Registrar -->
+                <!-- Lado Derecho: Botón Merma/Daño, Exportar y Registrar -->
                 <div class="flex items-center gap-2 shrink-0">
+                    <?php if (!empty($es_admin)): ?>
+                    <button type="button" onclick="abrirModalMerma()" title="Registrar perfume dañado, quebrado, vencido o abierto como probador" class="whitespace-nowrap px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer">
+                        <i class="ph-bold ph-warning-circle text-sm text-amber-600"></i>
+                        <span>Merma / Daño</span>
+                    </button>
+                    <?php endif; ?>
                     <button type="button" onclick="exportarInventarioExcel()" class="whitespace-nowrap px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer">
                         <i class="ph-bold ph-file-xls text-sm text-rose-600"></i>
                         <span>Exportar</span>
@@ -222,7 +228,7 @@ $resultado = $stmt->get_result();
                     <tbody id="cuerpo-inventario" class="divide-y divide-rose-100 text-noir">
                         <?php while ($producto = $resultado->fetch_assoc()) :
                             $imagen = !empty($producto['imagen_url'])
-                                ? '/Tienda_perfumenes/' . $producto['imagen_url']
+                                ? BASE_PATH . '/' . $producto['imagen_url']
                                 : 'https://via.placeholder.com/150';
 
                             $precio_compra = (!empty($producto['precio_compra']) && floatval($producto['precio_compra']) > 0)
@@ -234,6 +240,34 @@ $resultado = $stmt->get_result();
                             $stockMaximo = intval($producto['stock_maximo'] ?? 0);
                             $esExcesoStock = ($stockMaximo > 0 && $stockActual > $stockMaximo);
                             $esBajoStock   = ($stockActual <= $stockMinimo);
+
+                            // Cálculo de barra visual de control de stock (debajo de la mitad: rojo | en la mitad: naranja | arriba de la mitad: verde)
+                            if ($stockMaximo > 0) {
+                                $stockRefMax = $stockMaximo;
+                            } elseif ($stockMinimo > 0) {
+                                $stockRefMax = $stockMinimo * 2;
+                            } else {
+                                $stockRefMax = max(10, $stockActual);
+                            }
+                            $porcStock = ($stockRefMax > 0) ? min(100, max(0, (int) round(($stockActual / $stockRefMax) * 100))) : 0;
+
+                            if ($porcStock < 45) {
+                                $barraFillClass  = 'bg-red-500';
+                                $barraTrackClass = 'bg-red-100 border-red-200/80';
+                                $numStockClass   = 'text-red-600';
+                                $stockEstadoTxt  = 'Bajo';
+                            } elseif ($porcStock <= 55) {
+                                $barraFillClass  = 'bg-orange-500';
+                                $barraTrackClass = 'bg-orange-100 border-orange-200/80';
+                                $numStockClass   = 'text-orange-600';
+                                $stockEstadoTxt  = 'Medio';
+                            } else {
+                                $barraFillClass  = 'bg-emerald-500';
+                                $barraTrackClass = 'bg-emerald-100 border-emerald-200/80';
+                                $numStockClass   = $esExcesoStock ? 'text-amber-700' : 'text-emerald-700';
+                                $stockEstadoTxt  = $esExcesoStock ? 'Sobrestock' : 'Óptimo';
+                            }
+                            $stockTooltip = "Stock {$stockEstadoTxt}: {$stockActual} / {$stockRefMax} ({$porcStock}%)";
                         ?>
                             <tr class="<?= $esExcesoStock ? 'bg-amber-50/70 hover:bg-amber-100/80 border-l-4 border-l-amber-500 shadow-2xs' : 'hover:bg-rose-50/40' ?> transition-colors cursor-pointer"
                                 onclick="abrirModalVer(this)"
@@ -307,12 +341,15 @@ $resultado = $stmt->get_result();
                                 </td>
 
                                 <!-- STOCK -->
-                                <td class="py-4 px-6 text-center">
-                                    <div class="font-black text-base <?= $esExcesoStock ? 'text-amber-700 font-black' : ($esBajoStock ? 'text-red-600 font-extrabold' : 'text-noir font-extrabold') ?>">
+                                <td class="py-4 px-6 text-center" title="<?= htmlspecialchars($stockTooltip) ?>">
+                                    <div class="font-black text-base leading-none <?= $numStockClass ?>">
                                         <?= $stockActual ?>
                                     </div>
+                                    <div class="barra-stock-visual w-20 mx-auto mt-1.5 h-2 rounded-full overflow-hidden border <?= $barraTrackClass ?>" title="<?= htmlspecialchars($stockTooltip) ?>">
+                                        <div class="h-full rounded-full transition-all duration-300 <?= $barraFillClass ?>" style="width: <?= $porcStock ?>%;"></div>
+                                    </div>
                                     <?php if ($esExcesoStock): ?>
-                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-950 bg-amber-200/90 border border-amber-300 px-1.5 py-0.2 rounded-full uppercase tracking-wider mt-0.5" title="Máximo permitido: <?= $stockMaximo ?>">
+                                        <span class="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-950 bg-amber-200/90 border border-amber-300 px-1.5 py-0.2 rounded-full uppercase tracking-wider mt-1" title="Máximo permitido: <?= $stockMaximo ?>">
                                             Máx: <?= $stockMaximo ?>
                                         </span>
                                     <?php endif; ?>
@@ -584,12 +621,23 @@ $resultado = $stmt->get_result();
                         <input id="add_nombre" type="text" placeholder="Ej: Dior Sauvage" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">SKU</label>
-                        <input id="add_sku" type="text" placeholder="Ej: DIOR-SAU-01" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>SKU</span>
+                            <span class="text-emerald-700 font-bold normal-case text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Automático</span>
+                        </label>
+                        <div class="relative mt-1">
+                            <input id="add_sku" type="text" placeholder="Se genera automáticamente..." class="w-full pl-3.5 pr-9 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-rose-700 uppercase focus:outline-none focus:ring-2 focus:ring-rose-400">
+                            <button type="button" onclick="generarSkuProductoAuto(true)" title="Regenerar SKU automático" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer">
+                                <i class="ph-bold ph-arrows-clockwise text-xs"></i>
+                            </button>
+                        </div>
                     </div>
                     <div>
-                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Precio de Venta (C$)</label>
-                        <input id="add_precio" type="number" step="0.01" placeholder="Ej: 900.00" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
+                        <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
+                            <span>Precio de Venta (C$)</span>
+                            <span class="text-amber-700 font-semibold normal-case text-[9px]">0.00 para Regalías</span>
+                        </label>
+                        <input id="add_precio" type="number" step="0.01" min="0" placeholder="Ej: 900.00 (ó 0.00 si es Muestra)" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400">
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider flex items-center justify-between">
@@ -605,7 +653,6 @@ $resultado = $stmt->get_result();
                             <option value="Hombre">Caballeros / Hombre</option>
                             <option value="Niño">Niños</option>
                             <option value="Niña">Niñas</option>
-                            <option value="Unisex">Unisex</option>
                         </select>
                     </div>
                     <div>
@@ -618,7 +665,7 @@ $resultado = $stmt->get_result();
                     <div>
                         <label class="text-[10px] font-bold text-rose-800 uppercase tracking-wider">Categoría / Familia</label>
                         <?php if ($resultado_categorias) $resultado_categorias->data_seek(0); ?>
-                        <select id="add_categoria" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
+                        <select id="add_categoria" onchange="(function(sel){ const txt=(sel.options[sel.selectedIndex]?.text||'').toLowerCase(); const p=document.getElementById('add_precio'); if(p && (txt==='regalías'||txt==='regalias'||txt==='muestras'||txt==='muestra') && p.value===''){ p.value='0.00'; } })(this)" class="mt-1 w-full px-3.5 py-2 rounded-xl bg-rose-50/40 border border-rose-100 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
                             <option value="">Seleccione categoría</option>
                             <?php while ($cat = $resultado_categorias->fetch_assoc()): ?>
                                 <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
@@ -762,8 +809,16 @@ $resultado = $stmt->get_result();
             </div>
 
             <div>
-                <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">SKU de la Variante</label>
-                <input id="sub_var_sku" type="text" placeholder="Ej: DIOR-SAU-100M" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                <label class="flex items-center justify-between text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">
+                    <span>SKU de la Variante</span>
+                    <span class="text-emerald-700 font-bold normal-case text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Automático</span>
+                </label>
+                <div class="relative">
+                    <input id="sub_var_sku" type="text" placeholder="Se genera automáticamente..." class="w-full pl-3 pr-9 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 uppercase focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    <button type="button" onclick="generarSkuVarianteAuto('add', true)" title="Regenerar SKU de variante" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer">
+                        <i class="ph-bold ph-arrows-clockwise text-xs"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -875,7 +930,6 @@ $resultado = $stmt->get_result();
                             <option value="Hombre">Caballeros / Hombre</option>
                             <option value="Niño">Niños</option>
                             <option value="Niña">Niñas</option>
-                            <option value="Unisex">Unisex</option>
                         </select>
                     </div>
                     <div>
@@ -1027,8 +1081,16 @@ $resultado = $stmt->get_result();
             </div>
 
             <div>
-                <label class="block text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">SKU de la Variante</label>
-                <input id="edit_sub_var_sku" type="text" placeholder="Ej: SKU-VAR-01" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                <label class="flex items-center justify-between text-[10px] font-bold text-rose-800 uppercase tracking-wider mb-1">
+                    <span>SKU de la Variante</span>
+                    <span class="text-emerald-700 font-bold normal-case text-[9px] bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Automático</span>
+                </label>
+                <div class="relative">
+                    <input id="edit_sub_var_sku" type="text" placeholder="Se genera automáticamente..." class="w-full pl-3 pr-9 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 uppercase focus:outline-none focus:ring-2 focus:ring-rose-400">
+                    <button type="button" onclick="generarSkuVarianteAuto('edit', true)" title="Regenerar SKU de variante" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-white hover:bg-rose-100 border border-rose-200 text-rose-600 flex items-center justify-center transition-all active:scale-90 cursor-pointer">
+                        <i class="ph-bold ph-arrows-clockwise text-xs"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
@@ -1088,6 +1150,123 @@ $resultado = $stmt->get_result();
         </div>
     </div>
 </div>
+
+<?php if (!empty($es_admin)): ?>
+<!-- ======================= MODAL REGISTRAR MERMA / DAÑO / PROBADOR ======================= -->
+<div id="modalRegistrarMerma" class="fixed inset-0 bg-noir/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-amber-200 rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+        <div class="flex items-center justify-between border-b border-amber-100 px-5 py-3.5 bg-gradient-to-r from-amber-50 to-rose-50 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shadow-2xs">
+                    <i class="ph-duotone ph-warning-circle"></i>
+                </div>
+                <div>
+                    <h3 class="font-serif font-bold text-base text-noir leading-tight">Mermas, Daños y Probadores</h3>
+                    <p class="text-[11px] text-amber-900/80 font-medium">Registra bajas y consulta qué perfumes fueron dañados o usados</p>
+                </div>
+            </div>
+            <button type="button" onclick="cerrarModalMerma()" class="w-8 h-8 rounded-full hover:bg-amber-100 text-amber-800 flex items-center justify-center cursor-pointer">
+                <i class="ph-bold ph-x text-base"></i>
+            </button>
+        </div>
+
+        <!-- Pestañas: Registrar / Historial -->
+        <div class="px-5 pt-3 pb-2 border-b border-rose-100 bg-white flex items-center gap-2 shrink-0 text-xs font-bold">
+            <button type="button" id="tab-merma-btn-form" onclick="cambiarTabModalMerma('form')" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white shadow-xs transition-all cursor-pointer">
+                Registrar Baja
+            </button>
+            <button type="button" id="tab-merma-btn-hist" onclick="cambiarTabModalMerma('historial')" class="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex items-center gap-1.5">
+                <span>Historial Registrado</span>
+                <span id="merma-hist-count-badge" class="px-1.5 py-0.2 rounded-full bg-white text-rose-700 border border-rose-200 text-[10px] font-black">0</span>
+            </button>
+        </div>
+
+        <form id="form-registrar-merma" class="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+            <input type="hidden" id="merma_producto_id" value="">
+            <input type="hidden" id="merma_variante_id" value="">
+            <input type="hidden" id="merma_stock_max" value="0">
+            <input type="hidden" id="merma_costo_unit" value="0">
+
+            <!-- Buscador y lista visual con imagen -->
+            <div class="space-y-2">
+                <label class="block font-bold text-rose-900">Perfume o Variante afectado (con stock) <span class="text-rose-600">*</span></label>
+                <div class="relative">
+                    <i class="ph-bold ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-amber-600 text-sm pointer-events-none"></i>
+                    <input type="text" id="merma_buscar" autocomplete="off" oninput="filtrarListaMerma(this.value)" placeholder="Buscar perfume, variante o SKU..." class="w-full pl-9 pr-3 py-2 bg-amber-50/40 border border-amber-300 rounded-xl text-xs font-semibold text-noir focus:outline-none focus:ring-2 focus:ring-amber-400">
+                </div>
+                <div id="merma_seleccionado_card" class="hidden p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-300 flex items-center justify-between gap-2.5"></div>
+                <div id="merma_lista_items" class="max-h-44 overflow-y-auto rounded-2xl border border-amber-200 bg-white divide-y divide-rose-100/70"></div>
+            </div>
+
+            <!-- Tipo de Merma -->
+            <div>
+                <label class="block font-bold text-rose-900 mb-1.5">Tipo de Baja / Pérdida <span class="text-rose-600">*</span></label>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="tipo_merma" value="DAÑO" checked class="peer sr-only">
+                        <div class="p-2.5 rounded-xl border border-rose-200 bg-white peer-checked:bg-red-50 peer-checked:border-red-400 peer-checked:text-red-800 text-center transition-all">
+                            <i class="ph-bold ph-heart-break text-base block mb-0.5"></i>
+                            <span class="font-bold text-[11px] block leading-tight">Daño / Quiebre</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="tipo_merma" value="CONSUMO_PROPIO" class="peer sr-only">
+                        <div class="p-2.5 rounded-xl border border-rose-200 bg-white peer-checked:bg-amber-50 peer-checked:border-amber-400 peer-checked:text-amber-900 text-center transition-all">
+                            <i class="ph-bold ph-spray-bottle text-base block mb-0.5"></i>
+                            <span class="font-bold text-[11px] block leading-tight">Probador / Uso</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="tipo_merma" value="VENCIMIENTO" class="peer sr-only">
+                        <div class="p-2.5 rounded-xl border border-rose-200 bg-white peer-checked:bg-zinc-100 peer-checked:border-zinc-400 peer-checked:text-zinc-900 text-center transition-all">
+                            <i class="ph-bold ph-calendar-x text-base block mb-0.5"></i>
+                            <span class="font-bold text-[11px] block leading-tight">Vencimiento</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Cantidad + Impacto en Costo -->
+            <div class="grid grid-cols-12 gap-3 items-end">
+                <div class="col-span-4">
+                    <label class="block font-bold text-rose-900 mb-1">Cantidad</label>
+                    <input type="number" id="merma_cantidad" min="1" value="1" oninput="actualizarCalculoMerma()" class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl font-extrabold text-center text-noir focus:outline-none focus:ring-2 focus:ring-amber-400">
+                </div>
+                <div class="col-span-8 p-2.5 rounded-xl bg-red-50/70 border border-red-200 flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-red-900">Pérdida al costo:</span>
+                    <span id="merma_perdida_total" class="font-serif font-black text-base text-red-700">C$ 0.00</span>
+                </div>
+            </div>
+
+            <div>
+                <label class="block font-bold text-rose-900 mb-1">Motivo / Detalle <span class="text-zinc-400 font-normal">(Opcional)</span></label>
+                <input type="text" id="merma_motivo" placeholder="Ej: Se quebró el frasco en vitrina / Abierto como probador..." class="w-full px-3 py-2 bg-rose-50/40 border border-rose-200 rounded-xl text-noir focus:outline-none focus:ring-2 focus:ring-amber-400">
+            </div>
+
+            <div class="pt-2 border-t border-amber-100 flex items-center justify-end gap-2">
+                <button type="button" onclick="cerrarModalMerma()" class="px-4 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-800 font-bold cursor-pointer">Cancelar</button>
+                <button type="submit" id="btn-guardar-merma" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-sm cursor-pointer flex items-center gap-1.5">
+                    <i class="ph-bold ph-check-circle text-sm"></i>
+                    <span>Confirmar Baja</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Panel Historial de Mermas / Daños / Probadores -->
+        <div id="panel-historial-mermas" class="hidden p-5 space-y-3 text-xs overflow-y-auto flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-fmerma="TODOS" onclick="filtrarHistorialMerma('TODOS')" class="btn-filtro-merma px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px] cursor-pointer">Todos</button>
+                <button type="button" data-fmerma="DAÑO" onclick="filtrarHistorialMerma('DAÑO')" class="btn-filtro-merma px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold text-[11px] cursor-pointer">Daño / Quiebre</button>
+                <button type="button" data-fmerma="CONSUMO_PROPIO" onclick="filtrarHistorialMerma('CONSUMO_PROPIO')" class="btn-filtro-merma px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-bold text-[11px] cursor-pointer">Probador / Uso</button>
+                <button type="button" data-fmerma="VENCIMIENTO" onclick="filtrarHistorialMerma('VENCIMIENTO')" class="btn-filtro-merma px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-700 border border-zinc-200 font-bold text-[11px] cursor-pointer">Vencimiento</button>
+            </div>
+            <div id="lista-historial-mermas" class="space-y-2">
+                <div class="p-6 text-center text-zinc-400">Cargando historial...</div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="../../assets/js/producto.js?v=<?= time() ?>"></script>
@@ -1247,8 +1426,8 @@ $resultado = $stmt->get_result();
         // Clonamos la tabla para filtrar sin alterar la vista principal
         let tablaClon = tabla.cloneNode(true);
 
-        // Limpiar botones desplegables de variantes y quitar la columna "Acciones" (última columna)
-        $(tablaClon).find('.btn-toggle-variantes').remove();
+        // Limpiar botones desplegables de variantes, barras visuales y quitar la columna "Acciones" (última columna)
+        $(tablaClon).find('.btn-toggle-variantes, .barra-stock-visual').remove();
         $(tablaClon).find('tr').each(function() {
             $(this).find('th:last-child, td:last-child').remove();
         });
@@ -1291,6 +1470,247 @@ $resultado = $stmt->get_result();
             }
         });
     }
+
+    // ==================== GESTIÓN DE MERMA / DAÑO / PROBADOR ====================
+    let _itemsMermaCache = [];
+    let _historialMermasCache = [];
+    let _filtroMermaTipo = 'TODOS';
+
+    function cambiarTabModalMerma(tab) {
+        const esHist = (tab === 'historial');
+        document.getElementById('form-registrar-merma')?.classList.toggle('hidden', esHist);
+        document.getElementById('panel-historial-mermas')?.classList.toggle('hidden', !esHist);
+
+        const btnF = document.getElementById('tab-merma-btn-form');
+        const btnH = document.getElementById('tab-merma-btn-hist');
+        if (btnF) {
+            btnF.className = !esHist
+                ? 'px-3.5 py-1.5 rounded-xl bg-rose-600 text-white shadow-xs transition-all cursor-pointer'
+                : 'px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer';
+        }
+        if (btnH) {
+            btnH.className = esHist
+                ? 'px-3.5 py-1.5 rounded-xl bg-rose-600 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5'
+                : 'px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 hover:bg-rose-100 transition-all cursor-pointer flex items-center gap-1.5';
+        }
+    }
+
+    async function cargarHistorialMermas() {
+        const cont = document.getElementById('lista-historial-mermas');
+        try {
+            const res = await fetch(`${window.APP_BASE || ''}/controllers/productos.php?accion=obtener_historial_mermas`);
+            const data = await res.json();
+            _historialMermasCache = (data && data.historial) ? data.historial : [];
+            const badge = document.getElementById('merma-hist-count-badge');
+            if (badge) badge.textContent = String(_historialMermasCache.length);
+            filtrarHistorialMerma(_filtroMermaTipo);
+        } catch (e) {
+            if (cont) cont.innerHTML = '<div class="p-4 text-center text-red-500">Error al cargar historial.</div>';
+        }
+    }
+
+    function filtrarHistorialMerma(tipo) {
+        _filtroMermaTipo = tipo || 'TODOS';
+        document.querySelectorAll('.btn-filtro-merma').forEach(b => {
+            const act = b.dataset.fmerma === _filtroMermaTipo;
+            b.classList.toggle('ring-2', act);
+            b.classList.toggle('ring-rose-400', act);
+        });
+        const cont = document.getElementById('lista-historial-mermas');
+        if (!cont) return;
+        const lista = _historialMermasCache.filter(m => _filtroMermaTipo === 'TODOS' || m.tipo_clave === _filtroMermaTipo);
+        if (lista.length === 0) {
+            cont.innerHTML = '<div class="p-8 text-center text-zinc-400 bg-rose-50/30 rounded-2xl border border-rose-100">No hay registros en esta categoría.</div>';
+            return;
+        }
+        cont.innerHTML = lista.map(m => {
+            const clsBadge = m.tipo_clave === 'CONSUMO_PROPIO'
+                ? 'bg-amber-100 text-amber-900 border-amber-200'
+                : (m.tipo_clave === 'VENCIMIENTO' ? 'bg-zinc-200 text-zinc-800 border-zinc-300' : 'bg-red-100 text-red-700 border-red-200');
+            return `
+                <div class="p-3 rounded-2xl bg-white border border-rose-100 flex items-center justify-between gap-3 shadow-2xs">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 overflow-hidden flex items-center justify-center shrink-0">
+                            ${m.imagen ? `<img src="${m.imagen}" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<i class="ph-duotone ph-drop text-rose-400"></i>'}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <p class="font-bold text-noir text-xs truncate">${m.nombre}</p>
+                                <span class="px-1.5 py-0.2 rounded border text-[9px] font-extrabold uppercase ${clsBadge}">${m.tipo_label}</span>
+                            </div>
+                            <p class="text-[10px] text-zinc-600 mt-0.5 truncate" title="${m.motivo}">${m.motivo}</p>
+                            <p class="text-[9px] text-zinc-400 mt-0.5">${m.fecha} · Por: <b>${m.usuario}</b> · SKU: ${m.sku}</p>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="block font-black text-red-700 text-xs">- C$ ${Number(m.costo_total || 0).toFixed(2)}</span>
+                        <span class="block text-[10px] font-bold text-zinc-500">-${m.cantidad} ud(s)</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function abrirModalMerma(tabInicial = 'form') {
+        const modal = document.getElementById('modalRegistrarMerma');
+        if (!modal) return;
+        cambiarTabModalMerma(tabInicial);
+        document.getElementById('merma_producto_id').value = '';
+        document.getElementById('merma_variante_id').value = '';
+        document.getElementById('merma_stock_max').value = '0';
+        document.getElementById('merma_costo_unit').value = '0';
+        document.getElementById('merma_cantidad').value = '1';
+        document.getElementById('merma_motivo').value = '';
+        document.getElementById('merma_buscar').value = '';
+        document.getElementById('merma_seleccionado_card').classList.add('hidden');
+        document.getElementById('merma_lista_items').classList.remove('hidden');
+        document.getElementById('merma_lista_items').innerHTML = '<div class="p-4 text-center text-zinc-400 text-xs">Cargando perfumes con stock...</div>';
+        actualizarCalculoMerma();
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        cargarHistorialMermas();
+
+        try {
+            const res = await fetch(`${window.APP_BASE || ''}/controllers/productos.php?accion=obtener_items_merma`);
+            const data = await res.json();
+            _itemsMermaCache = (data && data.items) ? data.items : [];
+            filtrarListaMerma('');
+        } catch (e) {
+            document.getElementById('merma_lista_items').innerHTML = '<div class="p-4 text-center text-red-500 text-xs">Error al cargar productos.</div>';
+        }
+    }
+
+    function cerrarModalMerma() {
+        const modal = document.getElementById('modalRegistrarMerma');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function filtrarListaMerma(q) {
+        const cont = document.getElementById('merma_lista_items');
+        if (!cont) return;
+        const term = (q || '').toLowerCase().trim();
+        const lista = _itemsMermaCache.filter(it =>
+            !term || it.nombre.toLowerCase().includes(term) || it.sku.toLowerCase().includes(term)
+        );
+        if (lista.length === 0) {
+            cont.innerHTML = '<div class="p-4 text-center text-zinc-400 text-xs">No hay perfumes con stock que coincidan.</div>';
+            return;
+        }
+        cont.innerHTML = lista.map(it => `
+            <button type="button" onclick="seleccionarItemMerma('${it.key}')" class="w-full p-2.5 flex items-center justify-between gap-2.5 hover:bg-amber-50/70 text-left transition-colors cursor-pointer">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-lg bg-rose-50 border border-rose-100 overflow-hidden flex items-center justify-center shrink-0">
+                        ${it.imagen ? `<img src="${it.imagen}" class="w-full h-full object-cover" onerror="this.style.display='none'">` : '<i class="ph-duotone ph-drop text-rose-400"></i>'}
+                    </div>
+                    <div class="min-w-0">
+                        <p class="font-bold text-noir text-xs truncate">${it.nombre}</p>
+                        <p class="text-[10px] text-zinc-500 font-mono">SKU: ${it.sku} · Costo: C$ ${Number(it.costo_unitario || 0).toFixed(2)}</p>
+                    </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[10px] shrink-0">Stock: ${it.stock}</span>
+            </button>
+        `).join('');
+    }
+
+    function seleccionarItemMerma(key) {
+        const it = _itemsMermaCache.find(x => x.key === key);
+        if (!it) return;
+        document.getElementById('merma_producto_id').value = it.producto_id;
+        document.getElementById('merma_variante_id').value = it.variante_id || '';
+        document.getElementById('merma_stock_max').value = it.stock;
+        document.getElementById('merma_costo_unit').value = it.costo_unitario;
+        document.getElementById('merma_cantidad').max = it.stock;
+        document.getElementById('merma_cantidad').value = '1';
+
+        const card = document.getElementById('merma_seleccionado_card');
+        card.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-white border border-emerald-200 overflow-hidden flex items-center justify-center shrink-0">
+                    ${it.imagen ? `<img src="${it.imagen}" class="w-full h-full object-cover">` : '<i class="ph-duotone ph-drop text-emerald-600"></i>'}
+                </div>
+                <div class="min-w-0">
+                    <p class="font-bold text-emerald-950 text-xs truncate">${it.nombre}</p>
+                    <p class="text-[10px] text-emerald-800">Stock disp: <b>${it.stock}</b> · Costo: <b>C$ ${Number(it.costo_unitario || 0).toFixed(2)}</b></p>
+                </div>
+            </div>
+            <button type="button" onclick="limpiarSeleccionMerma()" class="px-2 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-[10px] font-bold cursor-pointer shrink-0">Cambiar</button>
+        `;
+        card.classList.remove('hidden');
+        document.getElementById('merma_lista_items').classList.add('hidden');
+        actualizarCalculoMerma();
+    }
+
+    function limpiarSeleccionMerma() {
+        document.getElementById('merma_producto_id').value = '';
+        document.getElementById('merma_variante_id').value = '';
+        document.getElementById('merma_costo_unit').value = '0';
+        document.getElementById('merma_seleccionado_card').classList.add('hidden');
+        document.getElementById('merma_lista_items').classList.remove('hidden');
+        actualizarCalculoMerma();
+    }
+
+    function actualizarCalculoMerma() {
+        const cant = Math.max(0, parseInt(document.getElementById('merma_cantidad')?.value || '0') || 0);
+        const unit = parseFloat(document.getElementById('merma_costo_unit')?.value || '0') || 0;
+        const el = document.getElementById('merma_perdida_total');
+        if (el) el.textContent = 'C$ ' + (cant * unit).toFixed(2);
+    }
+
+    document.getElementById('form-registrar-merma')?.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const prodId = document.getElementById('merma_producto_id').value;
+        const varId  = document.getElementById('merma_variante_id').value;
+        const cant   = parseInt(document.getElementById('merma_cantidad').value || '0') || 0;
+        const maxStk = parseInt(document.getElementById('merma_stock_max').value || '0') || 0;
+        const tipo   = document.querySelector('input[name="tipo_merma"]:checked')?.value || 'DAÑO';
+        const motivo = document.getElementById('merma_motivo').value.trim();
+
+        if (!prodId) {
+            Swal.fire({ icon: 'warning', title: 'Selecciona un perfume', text: 'Elige primero el perfume o variante afectado.', confirmButtonColor: '#e11d48' });
+            return;
+        }
+        if (cant <= 0 || cant > maxStk) {
+            Swal.fire({ icon: 'warning', title: 'Cantidad inválida', text: `Ingresa una cantidad entre 1 y ${maxStk}.`, confirmButtonColor: '#e11d48' });
+            return;
+        }
+
+        const btn = document.getElementById('btn-guardar-merma');
+        btn.disabled = true;
+        try {
+            const fd = new FormData();
+            fd.append('accion', 'registrar_merma');
+            fd.append('producto_id', prodId);
+            fd.append('variante_id', varId);
+            fd.append('cantidad', cant);
+            fd.append('tipo_merma', tipo);
+            fd.append('motivo', motivo);
+
+            const res = await fetch(`${window.APP_BASE || ''}/controllers/productos.php`, { method: 'POST', body: fd });
+            const data = await res.json();
+            if (data.estado === 'ok') {
+                cerrarModalMerma();
+                await Swal.fire({ icon: 'success', title: '¡Merma registrada!', text: data.mensaje, confirmButtonColor: '#e11d48' });
+                location.reload();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.mensaje || 'No se pudo registrar la merma.', confirmButtonColor: '#dc2626' });
+            }
+        } catch (err) {
+            Swal.fire({ icon: 'error', title: 'Error de conexión', text: 'No fue posible comunicarse con el servidor.', confirmButtonColor: '#dc2626' });
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const paramsUrl = new URLSearchParams(window.location.search);
+        if (paramsUrl.get('merma') === '1' && typeof abrirModalMerma === 'function') {
+            abrirModalMerma();
+        }
+    });
 </script>
 
 <?php include 'includes/footer.php'; ?>

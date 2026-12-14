@@ -1,4 +1,4 @@
-const TASA_CAMBIO = 36.65; // C$ por cada $1 USD
+const TASA_CAMBIO = 36.62; // C$ por cada $1 USD
 let esperadoNIOCalculado = 0;
 
 // Utilidades para normalización a centavos enteros (evita errores de coma flotante)
@@ -10,6 +10,66 @@ function aCentavos(val) {
 function redondearComercialArribaNIO(montoNIO) {
     const val = parseFloat(montoNIO) || 0;
     return Math.ceil(parseFloat((val * 20).toFixed(6))) / 20;
+}
+
+// ============================================================================
+// 0. INTERRUPTOR: EXIGIR CAJA ABIERTA A ADMINISTRADORES (OPCIONAL VS OBLIGATORIA)
+// ============================================================================
+async function cambiarExigirCajaAdmin(activo) {
+    const chk = document.getElementById("toggle-exigir-caja-admin");
+    const fd = new FormData();
+    fd.append("accion", "cambiar_config_caja_admin");
+    fd.append("exigir_caja_admin", activo ? "1" : "0");
+
+    try {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, {
+            method: "POST",
+            body: fd
+        });
+        const data = await res.json();
+
+        if (data.status === "success") {
+            const badge = document.getElementById("badge-modo-caja-admin");
+            const desc = document.getElementById("desc-modo-caja-admin");
+            const icono = document.getElementById("icono-modo-caja-admin");
+
+            if (badge) {
+                badge.textContent = activo ? "Obligatoria" : "Opcional (Venta Directa)";
+                badge.className = activo
+                    ? "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-900 border border-amber-200"
+                    : "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 border border-emerald-200";
+            }
+            if (desc) {
+                desc.textContent = activo
+                    ? "Modo estricto activo: los administradores también deben abrir turno antes de facturar o recibir abonos. Vendedores siempre obligados."
+                    : "Los administradores pueden facturar y recibir abonos directamente sin abrir caja (o abrir turno cuando quieran hacer arqueo). Vendedores siempre obligados.";
+            }
+            if (icono) {
+                icono.className = activo
+                    ? "w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 text-lg"
+                    : "w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 text-lg";
+                icono.innerHTML = activo
+                    ? '<i class="ph-duotone ph-lock-key"></i>'
+                    : '<i class="ph-duotone ph-lock-key-open"></i>';
+            }
+
+            Swal.fire({
+                toast: true,
+                position: "top-end",
+                icon: "success",
+                title: activo ? "Caja obligatoria para Admins" : "Modo libre activo para Admins",
+                showConfirmButton: false,
+                timer: 2200,
+                timerProgressBar: true
+            });
+        } else {
+            if (chk) chk.checked = !activo;
+            Swal.fire({ icon: "error", title: "Error", text: data.message, confirmButtonColor: "#e11d48" });
+        }
+    } catch (err) {
+        if (chk) chk.checked = !activo;
+        Swal.fire({ icon: "error", title: "Error de conexión", text: "No se pudo guardar la configuración.", confirmButtonColor: "#e11d48" });
+    }
 }
 
 // ============================================================================
@@ -119,7 +179,7 @@ document.getElementById("form-abrir-caja")?.addEventListener("submit", async fun
         datos.append("desglose_json", JSON.stringify(desglose));
         datos.append("notas", notas);
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", { method: "POST", body: datos });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, { method: "POST", body: datos });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -273,7 +333,7 @@ document.getElementById("form-movimiento-caja")?.addEventListener("submit", asyn
         datos.append("monto", montoNIO.toFixed(2));
         datos.append("concepto", conceptoFinal);
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", {
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, {
             method: "POST",
             body: datos
         });
@@ -334,7 +394,7 @@ async function abrirModalCierreCaja(cajaId) {
     }
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_caja_arqueo.php?accion=obtener_resumen_caja&caja_id=${id}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php?accion=obtener_resumen_caja&caja_id=${id}`);
         const data = await res.json();
 
         if (data.status === "success") {
@@ -342,6 +402,8 @@ async function abrirModalCierreCaja(cajaId) {
             esperadoNIOCalculado = Math.round((parseFloat(data.esperado_nio || data.esperado_efectivo) || 0) * 100) / 100;
             const esperadoUSD = Math.round((esperadoNIOCalculado / TASA_CAMBIO) * 100) / 100;
             const ventasTurno = Math.round((parseFloat(data.total_efectivo) || 0) * 100) / 100;
+            const abonosTurno = Math.round((parseFloat(data.total_abonos_credito) || 0) * 100) / 100;
+            const totalVentasYAbonos = Math.round((ventasTurno + abonosTurno) * 100) / 100;
             const entradasExtra = Math.round((parseFloat(data.total_entradas) || 0) * 100) / 100;
             const egresosTotales = Math.round((parseFloat(data.total_egresos) || 0) * 100) / 100;
 
@@ -353,7 +415,7 @@ async function abrirModalCierreCaja(cajaId) {
             const lblEspUsd = document.getElementById("cierre_txt_esperado_usd") || document.getElementById("cierre_txt_esperado_nio");
 
             if (lblBase) lblBase.textContent = `C$ ${data.monto_inicial.toFixed(2)}`;
-            if (lblEfec) lblEfec.textContent = `+C$ ${ventasTurno.toFixed(2)}`;
+            if (lblEfec) lblEfec.textContent = `+C$ ${totalVentasYAbonos.toFixed(2)}`;
             if (lblEnt) lblEnt.textContent = `+C$ ${entradasExtra.toFixed(2)}`;
             if (lblEgr) lblEgr.textContent = `-C$ ${egresosTotales.toFixed(2)}`;
             if (lblEsp) lblEsp.textContent = `C$ ${esperadoNIOCalculado.toFixed(2)}`;
@@ -602,7 +664,7 @@ document.getElementById("form-cerrar-caja")?.addEventListener("submit", async fu
         datos.append("desglose_json", JSON.stringify(desglose));
         datos.append("notas", notas);
 
-        const res = await fetch("/Tienda_perfumenes/controllers/crud_caja_arqueo.php", { method: "POST", body: datos });
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php`, { method: "POST", body: datos });
         const data = await res.json();
 
         if (data.status === "success") {
@@ -721,7 +783,7 @@ async function abrirModalDetalleTurno(cajaId) {
     if (cuerpo) cuerpo.classList.add("hidden");
 
     try {
-        const res = await fetch(`/Tienda_perfumenes/controllers/crud_caja_arqueo.php?accion=obtener_detalle_caja&caja_id=${cajaId}`);
+        const res = await fetch(`${window.APP_BASE || ''}/controllers/crud_caja_arqueo.php?accion=obtener_detalle_caja&caja_id=${cajaId}`);
         const data = await res.json();
 
         if (data.status !== "success" || !data.caja) {
@@ -795,8 +857,8 @@ async function abrirModalDetalleTurno(cajaId) {
                     </div>
                     <div class="sm:text-right shrink-0 bg-white/70 p-2 sm:p-2.5 rounded-xl border border-red-200/60 w-full sm:w-auto">
                         <span class="text-[10px] font-bold text-red-800 uppercase block tracking-wider">Monto Faltante:</span>
-                        <b class="text-base font-black text-red-600">-$${Math.abs(dif).toFixed(2)} USD</b>
-                        <span class="block text-xs font-black text-red-500">Faltó: -C$ ${difNIO.toFixed(2)} NIO</span>
+                        <b class="text-base font-black text-red-600 font-mono">-C$ ${Math.abs(dif).toFixed(2)}</b>
+                        <span class="block text-xs font-bold text-red-500 font-mono">≈ -$${(Math.abs(dif) / TASA_CAMBIO).toFixed(2)} USD</span>
                     </div>
                 `;
             } else if (dif > 0.01) {
@@ -890,7 +952,8 @@ async function abrirModalDetalleTurno(cajaId) {
         }
 
         // 5. Flujo de Caja
-        document.getElementById("det_ventas_efectivo").textContent = `+C$ ${caja.ventas_efectivo.toFixed(2)}`;
+        const totalEfecYAbonos = (parseFloat(caja.ventas_efectivo) || 0) + (parseFloat(caja.abonos_credito) || 0);
+        document.getElementById("det_ventas_efectivo").textContent = `+C$ ${totalEfecYAbonos.toFixed(2)}`;
         const totalBancos = (caja.ventas_transferencia || 0) + (caja.ventas_tarjeta || 0);
         document.getElementById("det_ventas_bancos").textContent = `C$ ${totalBancos.toFixed(2)}`;
         document.getElementById("det_ventas_bancos_desc").textContent = `Transf: C$ ${(caja.ventas_transferencia||0).toFixed(2)} • Tarj: C$ ${(caja.ventas_tarjeta||0).toFixed(2)}`;

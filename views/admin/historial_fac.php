@@ -6,9 +6,10 @@ require_once __DIR__ . '/../../config/conexion.php';
 
 $usuarioId   = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1));
 $nombreUser  = $_SESSION['nombre_usuario'] ?? 'Usuario';
-$rol_id      = intval($_SESSION['rol_id'] ?? 1);
+$rol_id      = intval($_SESSION['rol_id'] ?? 2);
 $rol_nombre  = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
-$es_admin    = ($rol_id === 1 || $rol_nombre === 'administrador');
+$es_admin    = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
+$tasaCambio  = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
 
 // ==========================================
 // PARÁMETROS DE FILTRADO Y PAGINACIÓN
@@ -34,11 +35,15 @@ if (!$es_admin) {
     $types   .= "i";
 }
 
-// Filtro por Caja / Turno
+// Filtro por Caja / Turno (o Ventas Directas sin caja)
 if (!empty($filtroCaja) && $filtroCaja !== 'todas') {
-    $whereClauses[] = "v.caja_id = ?";
-    $params[] = intval($filtroCaja);
-    $types   .= "i";
+    if ($filtroCaja === 'directa') {
+        $whereClauses[] = "v.caja_id IS NULL";
+    } else {
+        $whereClauses[] = "v.caja_id = ?";
+        $params[] = intval($filtroCaja);
+        $types   .= "i";
+    }
 }
 
 // Filtro por Fecha (Solo Administrador)
@@ -48,10 +53,12 @@ if (!empty($filtroFecha)) {
     $types   .= "s";
 }
 
-// Filtro por Estado (Completada / Anulada)
+// Filtro por Estado (Completada / Crédito / Anulada)
 if (!empty($filtroEstado) && $filtroEstado !== 'todos') {
     if (strtoupper($filtroEstado) === 'ANULADO') {
         $whereClauses[] = "v.status IN ('ANULADO', 'CANCELADO')";
+    } elseif (strtoupper($filtroEstado) === 'CREDITO') {
+        $whereClauses[] = "v.tipo_venta = 'CREDITO' AND v.status NOT IN ('ANULADO', 'CANCELADO')";
     } else {
         $whereClauses[] = "v.status NOT IN ('ANULADO', 'CANCELADO')";
     }
@@ -124,7 +131,8 @@ if ($porPagina !== "todos") {
 }
 
 $sqlVentas = "
-    SELECT v.id, v.numero_factura, v.fecha, v.total, v.subtotal, v.metodo_pago, v.status, v.caja_id, v.usuario_id,
+    SELECT v.id, v.numero_factura, v.fecha, v.total, v.subtotal, v.metodo_pago,
+           v.tipo_venta, v.estado_pago, v.monto_pagado, v.saldo_pendiente, v.status, v.caja_id, v.usuario_id,
            COALESCE(c.nombre, v.cliente_nombre, 'Cliente General') AS nombre_cliente,
            COALESCE(u.nombre, 'Cajero') AS nombre_cajero
     FROM ventas v
@@ -184,6 +192,11 @@ if ($es_admin) {
                 <option value="todas">
                   <?= $es_admin ? 'Todas las Cajas / Turnos' : 'Todos mis turnos acumulados' ?>
                 </option>
+                <?php if ($es_admin): ?>
+                  <option value="directa" <?= (string)$filtroCaja === 'directa' ? 'selected' : '' ?>>
+                    Ventas Directas (Sin Caja)
+                  </option>
+                <?php endif; ?>
                 <?php if ($resCajasFiltro && $resCajasFiltro->num_rows > 0): ?>
                   <?php while ($cj = $resCajasFiltro->fetch_assoc()): ?>
                     <option value="<?= $cj['id'] ?>" <?= (string)$filtroCaja === (string)$cj['id'] ? 'selected' : '' ?>>
@@ -208,6 +221,7 @@ if ($es_admin) {
               <select name="estado" id="filtro-estado-select" onchange="this.form.submit()" class="w-full bg-white border border-rose-200 rounded-xl px-3 py-2 text-xs text-noir font-semibold focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
                 <option value="todos" <?= $filtroEstado === 'todos' ? 'selected' : '' ?>>Todos los estados</option>
                 <option value="COMPLETADO" <?= strtoupper($filtroEstado) === 'COMPLETADO' ? 'selected' : '' ?>>Completadas</option>
+                <option value="CREDITO" <?= strtoupper($filtroEstado) === 'CREDITO' ? 'selected' : '' ?>>Ventas al Crédito</option>
                 <option value="ANULADO" <?= strtoupper($filtroEstado) === 'ANULADO' ? 'selected' : '' ?>>Anuladas</option>
               </select>
             </div>
@@ -257,15 +271,17 @@ if ($es_admin) {
                       $numeroFila = ($porPagina === "todos") ? ($idx + 1) : (($pagina - 1) * (int)$porPagina) + $idx + 1;
                       $idx++;
                       $esAnulada = in_array(strtoupper(trim($fac['status'] ?? '')), ['ANULADO', 'CANCELADO']);
-                      $metodo = strtoupper(trim($fac['metodo_pago'] ?? 'EFECTIVO'));
-                      $totalUSD = floatval($fac['total']);
+                      $esCredito = (strtoupper(trim($fac['tipo_venta'] ?? 'CONTADO')) === 'CREDITO');
+                      $saldoFac  = round(floatval($fac['saldo_pendiente'] ?? 0), 2);
+                      $metodo    = strtoupper(trim($fac['metodo_pago'] ?? 'EFECTIVO'));
+                      $totalNIO  = floatval($fac['total']);
                       $cajaIdRow = !empty($fac['caja_id']) ? $fac['caja_id'] : '';
                   ?>
                     <tr class="hover:bg-white/60 transition-colors fila-factura <?= $esAnulada ? 'opacity-65 bg-rose-50/20' : '' ?>"
                         data-caja="<?= $cajaIdRow ?>"
                         data-cajero="<?= htmlspecialchars($fac['nombre_cajero']) ?>"
                         data-fecha="<?= date('Y-m-d', strtotime($fac['fecha'])) ?>"
-                        data-total="<?= number_format($totalUSD, 2, '.', '') ?>"
+                        data-total="<?= number_format($totalNIO, 2, '.', '') ?>"
                         data-anulada="<?= $esAnulada ? '1' : '0' ?>">
                       <!-- Columna # (Numeración) -->
                       <td class="py-3.5 px-3 text-center font-bold text-zinc-500 text-xs whitespace-nowrap">
@@ -280,6 +296,8 @@ if ($es_admin) {
                         <div class="flex items-center gap-1.5 mt-0.5">
                           <?php if (!empty($fac['caja_id'])): ?>
                             <span class="text-[10px] font-bold text-zinc-500 bg-zinc-100 px-1.5 py-0.2 rounded">Caja #<?= $fac['caja_id'] ?></span>
+                          <?php else: ?>
+                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">Venta Directa</span>
                           <?php endif; ?>
                           <?php if ($es_admin): ?>
                             <span class="text-[10px] font-semibold text-rose-800" title="Vendedor responsable">
@@ -301,18 +319,27 @@ if ($es_admin) {
 
                       <!-- Método -->
                       <td class="py-3.5 px-4 col-metodo">
-                        <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-700 border border-zinc-200/80">
-                          <?= htmlspecialchars($metodo) ?>
-                        </span>
+                        <?php if ($esCredito): ?>
+                          <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
+                            CRÉDITO / FIADO
+                          </span>
+                          <?php if (!$esAnulada && $saldoFac > 0): ?>
+                            <span class="block text-[10px] font-bold text-rose-700 mt-1">Saldo: C$ <?= number_format($saldoFac, 2) ?></span>
+                          <?php endif; ?>
+                        <?php else: ?>
+                          <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-700 border border-zinc-200/80">
+                            <?= htmlspecialchars($metodo) ?>
+                          </span>
+                        <?php endif; ?>
                       </td>
 
-                      <!-- Total (Con número grande y destacado) -->
+                      <!-- Total (En Córdobas como moneda base) -->
                       <td class="py-3.5 px-4 text-right whitespace-nowrap col-total">
                         <span class="font-serif font-black text-lg sm:text-xl text-noir block leading-tight">
-                          $<?= number_format($totalUSD, 2) ?>
+                          C$ <?= number_format($totalNIO, 2) ?>
                         </span>
                         <span class="text-[10px] text-rose-700 font-bold block mt-0.5">
-                          C$ <?= number_format($totalUSD * 36.65, 2) ?>
+                          ≈ $<?= number_format($totalNIO / $tasaCambio, 2) ?> USD
                         </span>
                       </td>
 
@@ -322,9 +349,13 @@ if ($es_admin) {
                           <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-red-100 text-red-700 border border-red-200">
                             Anulada
                           </span>
+                        <?php elseif ($esCredito && $saldoFac > 0): ?>
+                          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
+                            <?= strtoupper($fac['estado_pago'] ?? 'PENDIENTE') ?>
+                          </span>
                         <?php else: ?>
                           <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            Completada
+                            <?= $esCredito ? 'Pagado (Créd.)' : 'Completada' ?>
                           </span>
                         <?php endif; ?>
                       </td>
@@ -388,10 +419,10 @@ if ($es_admin) {
                   </td>
                   <td class="py-3.5 px-4 text-right whitespace-nowrap col-suma-total">
                     <span class="font-serif font-black text-lg sm:text-xl text-rose-700 block leading-tight">
-                      $<?= number_format($sumaTotalValidaUSD, 2) ?>
+                      C$ <?= number_format($sumaTotalValidaUSD, 2) ?>
                     </span>
                     <span class="text-[10px] text-zinc-600 font-bold block mt-0.5">
-                      C$ <?= number_format($sumaTotalValidaUSD * 36.65, 2) ?>
+                      ≈ $<?= number_format($sumaTotalValidaUSD / $tasaCambio, 2) ?> USD
                     </span>
                   </td>
                   <td colspan="2" class="py-3.5 px-4 text-center">
@@ -531,10 +562,11 @@ if ($es_admin) {
       <div class="p-4 rounded-2xl bg-gradient-to-r from-rose-50 to-pink-50 border border-rose-200 flex justify-between items-center">
         <div>
           <span class="text-[10px] font-bold text-rose-800 uppercase tracking-wider block">Total Facturado</span>
-          <span id="modal-fac-total-nio" class="text-xs font-bold text-rose-700">C$ 0.00</span>
+          <span id="modal-fac-total-nio" class="text-xs font-bold text-zinc-600">≈ $0.00 USD</span>
+          <span id="modal-fac-credito-resumen" class="hidden text-[11px] font-bold text-amber-800 block mt-1"></span>
         </div>
         <div class="text-right">
-          <span id="modal-fac-total-usd" class="font-serif font-black text-2xl text-rose-600">$0.00</span>
+          <span id="modal-fac-total-usd" class="font-serif font-black text-2xl text-rose-600">C$ 0.00</span>
         </div>
       </div>
     </div>
@@ -567,4 +599,4 @@ if ($es_admin) {
 </script>
 
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/facturas_ventas.js"></script>
+<script src="<?= BASE_PATH ?>/assets/js/facturas_ventas.js"></script>

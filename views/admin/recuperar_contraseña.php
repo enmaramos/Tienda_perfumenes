@@ -1,10 +1,18 @@
 <?php
 session_start();
 
-// EVITAR CACHE DEL NAVEGADOR
-header("Cache-Control: no-cache, no-store, must-revalidate");
+// EVITAR CACHE OBSOLETA
+header("Cache-Control: no-cache, must-revalidate");
 header("Pragma: no-cache");
-header("Expires: 0");
+
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')
+    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+    || (($_SERVER['SERVER_PORT'] ?? '') == 443);
+$pwaOrigin = ($isHttps ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+$pwaBase = preg_replace('#/views/admin$#', '', rtrim($scriptDir, '/'));
+if ($pwaBase === '/') $pwaBase = '';
+$pwaFullBase = $pwaOrigin . $pwaBase;
 ?>
 <!DOCTYPE html>
 <html class="light" lang="es">
@@ -14,8 +22,29 @@ header("Expires: 0");
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
     <title>SIGOP – Perfumería Garagon | Recuperar Contraseña</title>
 
-    <!-- Favicon -->
-    <link rel="icon" type="image/png" href="../../assets/img/logo_sin _fondo.png">
+    <!-- PWA & Favicon -->
+    <link rel="manifest" href="<?= $pwaFullBase ?>/manifest.json" crossorigin="use-credentials" data-sw="<?= $pwaFullBase ?>/sw.js">
+    <meta name="theme-color" content="#4c0519">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Garagon SIGOP">
+    <link rel="apple-touch-icon" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
+    <link rel="icon" type="image/png" href="<?= $pwaFullBase ?>/assets/img/pwa-icon-192.png">
+    <script>
+        window.PWA_BASE_PATH = <?= json_encode($pwaBase) ?>;
+        window.__pwaDeferredPrompt = null;
+        window.__pwaPromptListenerBound = true;
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__pwaDeferredPrompt = e;
+            if (typeof window.__onPwaPromptReady === 'function') window.__onPwaPromptReady();
+        });
+        if ('serviceWorker' in navigator) {
+            window.__pwaSwRegistered = true;
+            navigator.serviceWorker.register('<?= $pwaFullBase ?>/sw.js', { scope: '<?= $pwaFullBase ?>/' }).catch(function () {});
+        }
+    </script>
 
     <!-- Fonts: Inter & Playfair Display -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,10 +99,10 @@ header("Expires: 0");
     <!-- CONTENEDOR PRINCIPAL PANTALLA COMPLETA -->
     <main class="w-full flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
         
-        <div class="w-full max-w-5xl bg-white rounded-3xl shadow-2xl shadow-rose-900/10 border border-rose-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
+        <div class="w-full max-w-md lg:max-w-5xl bg-white rounded-3xl shadow-2xl shadow-rose-900/10 border border-rose-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[600px]">
 
-            <!-- SECCIÓN IZQUIERDA: BRANDING CORPORATIVO & COMPOSICIÓN DE PERFUMERÍA -->
-            <div class="lg:col-span-5 bg-gradient-to-br from-rose-950 via-noir to-rose-900 text-white p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+            <!-- SECCIÓN IZQUIERDA: BRANDING CORPORATIVO & COMPOSICIÓN DE PERFUMERÍA (Solo Escritorio) -->
+            <div class="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-rose-950 via-noir to-rose-900 text-white p-8 sm:p-10 flex-col justify-between relative overflow-hidden">
                 
                 <!-- DESTELLOS Y PATRÓN DE ICONOS DE PERFUMERÍA FLOTANTES -->
                 <div class="absolute -top-20 -left-20 w-64 h-64 bg-rose-600/30 rounded-full blur-3xl pointer-events-none"></div>
@@ -87,8 +116,8 @@ header("Expires: 0");
                 <!-- Header de Marca (Logo Prominente) -->
                 <div class="relative z-10 space-y-4">
                     <div class="flex items-center gap-4">
-                        <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 p-1.5 flex items-center justify-center shrink-0 shadow-lg shadow-rose-950/50">
-                            <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain filter drop-shadow">
+                        <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-amber-300/30 p-1.5 flex items-center justify-center shrink-0 shadow-lg shadow-rose-950/50">
+                            <img src="../../assets/img/logo_GG_transparente.png" alt="Perfumería Garagon" class="w-full h-full object-contain filter drop-shadow">
                         </div>
                         <div>
                             <span class="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight block leading-none text-white">
@@ -130,23 +159,24 @@ header("Expires: 0");
                 <!-- Footer Izquierdo -->
                 <div class="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-white/60 font-medium">
                     <span>SIGOP v2.4</span>
-                    <span class="flex items-center gap-2 text-emerald-400 font-semibold">
-                       
                 </div>
             </div>
 
             <!-- SECCIÓN DERECHA: FORMULARIO DE RECUPERACIÓN -->
-            <div class="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center bg-white">
+            <div class="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-center bg-white">
                 
                 <div class="max-w-md w-full mx-auto space-y-6">
                     
                     <!-- Encabezado del Formulario -->
-                    <div>
-                        <div class="flex items-center gap-2 mb-1 lg:hidden">
-                            <div class="w-8 h-8 rounded-lg bg-rose-100 p-1 flex items-center justify-center">
-                                <img src="../../assets/img/logo_sin _fondo.png" alt="Perfumería Garagon" class="w-full h-full object-contain">
+                    <div class="text-center lg:text-left">
+                        <!-- Logo compacto centrado solo para móvil -->
+                        <div class="flex flex-col items-center justify-center mb-4 lg:hidden">
+                            <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-rose-950 via-noir to-rose-900 border border-amber-300/40 p-2 flex items-center justify-center shadow-lg shadow-rose-950/20 mb-2.5">
+                                <img src="../../assets/img/logo_GG_transparente.png" alt="Perfumería Garagon" class="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(251,191,36,0.35)]">
                             </div>
-                            <span class="font-serif text-lg font-bold text-noir">Perfumería Garagon</span>
+                            <span class="font-serif text-lg font-bold tracking-tight text-noir leading-none">
+                                Perfumería <span class="text-rose-600">Garagon</span>
+                            </span>
                         </div>
                         <h2 class="font-serif text-2xl sm:text-3xl font-bold text-noir">Recuperar Acceso</h2>
                         <p class="text-xs sm:text-sm text-rose-700 font-medium mt-1">
@@ -185,10 +215,9 @@ header("Expires: 0");
                     </div>
 
                     <!-- Pie Informativo -->
-                    <div class="pt-4 border-t border-rose-100 flex items-center justify-between text-xs text-noir/50">
+                    <div class="pt-4 border-t border-rose-100 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-noir/50 text-center sm:text-left">
                         <span class="font-medium">Perfumería Garagon © <?= date('Y'); ?></span>
                         <span class="font-medium">Todos los derechos reservados.</span>
-                       
                     </div>
 
                 </div>
@@ -199,8 +228,7 @@ header("Expires: 0");
 
     </main>
 
-   
-
+    <script src="<?= $pwaFullBase ?>/assets/js/pwa.js?v=5"></script>
 </body>
 
 </html>

@@ -1,0 +1,40 @@
+{
+  "name": "SIGOP – Perfumería Garagon",
+  "short_name": "Garagon SIGOP",
+  "description": "Sistema de Gestión Operativa, Punto de Venta e Inventario para Perfumería Garagon.",
+  "start_url": "./views/admin/login.php",
+  "scope": "./",
+  "id": "./views/admin/login.php",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#181114",
+  "theme_color": "#4c0519",
+  "lang": "es",
+  "categories": ["business", "productivity", "shopping"],
+  "icons": [
+    {
+      "src": "./assets/img/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/img/pwa-icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/img/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/img/pwa-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

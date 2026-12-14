@@ -19,9 +19,10 @@ $conn->query("
 ");
 
 $usuarioId  = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1));
-$rol_id     = intval($_SESSION['rol_id'] ?? 1);
+$rol_id     = intval($_SESSION['rol_id'] ?? 2);
 $rol_nombre = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
-$es_admin   = ($rol_id === 1 || $rol_nombre === 'administrador');
+$es_admin   = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
+$exigirCajaAdmin = obtenerExigirCajaAdmin($conn);
 
 // 1. Verificar si existe una caja ABIERTA
 // - Administrador: ve cualquier turno abierto de la tienda
@@ -65,6 +66,7 @@ $desgloseAperturaArr  = ($hayCajaAbierta && !empty($cajaAbierta['desglose_apertu
 $aperturaCordobas     = floatval($desgloseAperturaArr['subtotal_nio'] ?? 0.00);
 $aperturaDolares      = floatval($desgloseAperturaArr['subtotal_usd'] ?? 0.00);
 $ingresosVentasTurno  = 0.00;
+$abonosCreditoTurno   = 0.00;
 $entradasExtraTurno   = 0.00;
 $salidasGastosTurno   = 0.00;
 $movimientosDelDia    = [];
@@ -82,7 +84,7 @@ if ($hayCajaAbierta) {
         'monto_class' => 'text-noir'
     ];
 
-    // B) Ventas completadas en este turno
+    // B) Ventas de CONTADO en efectivo completadas en este turno
     $stmtVentas = $conn->prepare("
         SELECT v.id, v.numero_factura, v.total, v.fecha,
                COALESCE(u.nombre, 'Cajero') AS cajero_nombre,
@@ -94,7 +96,7 @@ if ($hayCajaAbierta) {
                ) AS detalle_productos
         FROM ventas v
         LEFT JOIN usuarios u ON v.usuario_id = u.id
-        WHERE v.caja_id = ? AND v.status = 'COMPLETADO'
+        WHERE v.caja_id = ? AND v.status = 'COMPLETADO' AND v.tipo_venta = 'CONTADO' AND v.metodo_pago = 'EFECTIVO'
         ORDER BY v.fecha ASC
     ");
     $stmtVentas->bind_param("i", $cajaIdActual);
@@ -117,6 +119,41 @@ if ($hayCajaAbierta) {
         ];
     }
     $stmtVentas->close();
+
+    // B.2) Primas iniciales y Abonos de Crédito cobrados en efectivo en este turno
+    $stmtAbonos = $conn->prepare("
+        SELECT a.id, a.monto, a.es_prima, a.fecha, v.numero_factura,
+               COALESCE(c.nombre, 'Cliente') AS cliente_nombre,
+               COALESCE(u.nombre, 'Cajero') AS cajero_nombre
+        FROM abonos_credito a
+        INNER JOIN ventas v ON a.venta_id = v.id
+        LEFT JOIN clientes c ON a.cliente_id = c.id
+        LEFT JOIN usuarios u ON a.usuario_id = u.id
+        WHERE a.caja_id = ? AND a.status = 'ACTIVO' AND a.metodo_pago = 'EFECTIVO'
+        ORDER BY a.fecha ASC
+    ");
+    if ($stmtAbonos) {
+        $stmtAbonos->bind_param("i", $cajaIdActual);
+        $stmtAbonos->execute();
+        $resAb = $stmtAbonos->get_result();
+        while ($aRow = $resAb->fetch_assoc()) {
+            $montoA = floatval($aRow['monto']);
+            $abonosCreditoTurno += $montoA;
+            $esPrima = intval($aRow['es_prima']) === 1;
+
+            $movimientosDelDia[] = [
+                'fecha_raw'   => $aRow['fecha'],
+                'hora'        => date('h:i A', strtotime($aRow['fecha'])),
+                'tipo'        => $esPrima ? 'Prima Crédito' : 'Abono Crédito',
+                'badge_class' => 'bg-amber-100 text-amber-900',
+                'concepto'    => ($esPrima ? 'Prima' : 'Abono #' . $aRow['id']) . ' · ' . $aRow['cliente_nombre'] . ' (Fac #' . $aRow['numero_factura'] . ')',
+                'responsable' => $aRow['cajero_nombre'],
+                'monto_texto' => '+C$ ' . number_format($montoA, 2),
+                'monto_class' => 'text-emerald-700'
+            ];
+        }
+        $stmtAbonos->close();
+    }
 
     // C) Entradas y Retiros manuales de caja
     $stmtMovs = $conn->prepare("
@@ -158,9 +195,9 @@ if ($hayCajaAbierta) {
     });
 }
 
-$ingresosTotalesTurno   = round($ingresosVentasTurno + $entradasExtraTurno, 2);
+$ingresosTotalesTurno   = round($ingresosVentasTurno + $abonosCreditoTurno + $entradasExtraTurno, 2);
 $totalEfectivoGavetaNIO = round($saldoInicialApertura + $ingresosTotalesTurno - $salidasGastosTurno, 2);
-$tasaCambio             = 36.65;
+$tasaCambio             = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
 $totalEfectivoGavetaUSD = round($totalEfectivoGavetaNIO / $tasaCambio, 2);
 $totalEfectivoGaveta    = $totalEfectivoGavetaUSD;
 
@@ -201,6 +238,34 @@ if ($resHistorialCajas) {
 
 <main class="pt-24 pb-24 px-4 sm:px-6 md:px-8 w-full transition-all">
 
+      <?php if ($es_admin): ?>
+      <!-- Interruptor compacto de Modo de Caja para Administradores -->
+      <div class="mb-5 frosted-card rounded-2xl px-4 py-3 shadow-xs border border-rose-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl <?= $exigirCajaAdmin ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700' ?> flex items-center justify-center shrink-0 text-lg" id="icono-modo-caja-admin">
+            <i class="ph-duotone <?= $exigirCajaAdmin ? 'ph-lock-key' : 'ph-lock-key-open' ?>"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h4 class="font-bold text-xs text-noir">Apertura de Caja para Administradores</h4>
+              <span id="badge-modo-caja-admin" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase <?= $exigirCajaAdmin ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200' ?>">
+                <?= $exigirCajaAdmin ? 'Obligatoria' : 'Opcional (Venta Directa)' ?>
+              </span>
+            </div>
+            <p id="desc-modo-caja-admin" class="text-[11px] text-zinc-600 mt-0.5">
+              <?= $exigirCajaAdmin
+                ? 'Modo estricto activo: los administradores también deben abrir turno antes de facturar o recibir abonos. Vendedores siempre obligados.'
+                : 'Los administradores pueden facturar y recibir abonos directamente sin abrir caja (o abrir turno cuando quieran hacer arqueo). Vendedores siempre obligados.' ?>
+            </p>
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2.5 shrink-0 cursor-pointer bg-white px-3 py-2 rounded-xl border border-rose-200 hover:bg-rose-50/50 transition-all">
+          <input type="checkbox" id="toggle-exigir-caja-admin" <?= $exigirCajaAdmin ? 'checked' : '' ?> onchange="cambiarExigirCajaAdmin(this.checked)" class="w-4 h-4 rounded text-rose-600 border-rose-300 focus:ring-rose-500 cursor-pointer">
+          <span class="text-xs font-bold text-noir whitespace-nowrap">Exigir caja a Admins</span>
+        </label>
+      </div>
+      <?php endif; ?>
+
       <?php if ($hayCajaAbierta): ?>
       <!-- ======================= 2. VISTA: CAJA ABIERTA (DISEÑO SOLICITADO) ======================= -->
       <div id="vista-caja" class="space-y-6">
@@ -212,7 +277,7 @@ if ($resHistorialCajas) {
                 <span class="text-[10px] font-bold text-rose-600 uppercase tracking-widest">Turno en Curso (#<?= $cajaIdActual ?>)</span>
                 <h2 class="font-serif text-xl font-bold text-noir mt-0.5">Control de Caja Registradora</h2>
               </div>
-              <a href="/Tienda_perfumenes/views/admin/pos.php" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition-colors flex items-center gap-1">
+              <a href="<?= BASE_PATH ?>/views/admin/pos.php" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition-colors flex items-center gap-1">
                 <i class="ph-bold ph-shopping-bag"></i>
                 <span>Ir al POS</span>
               </a>
@@ -224,8 +289,12 @@ if ($resHistorialCajas) {
                 <span class="font-bold text-noir" id="caja-saldo-inicial">C$ <?= number_format($saldoInicialApertura, 2) ?></span>
               </div>
               <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100 flex justify-between items-center">
-                <span class="text-xs text-emerald-800 font-semibold">Ingresos por Ventas</span>
+                <span class="text-xs text-emerald-800 font-semibold">Ingresos por Ventas (Contado)</span>
                 <span class="font-bold text-emerald-700" id="caja-ingresos">+C$ <?= number_format($ingresosVentasTurno, 2) ?></span>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200/80 flex justify-between items-center">
+                <span class="text-xs text-amber-900 font-semibold">Abonos y Primas de Crédito</span>
+                <span class="font-bold text-amber-800" id="caja-abonos-credito">+C$ <?= number_format($abonosCreditoTurno, 2) ?></span>
               </div>
               <div class="p-3 rounded-xl bg-teal-50 border border-teal-100 flex justify-between items-center">
                 <span class="text-xs text-teal-800 font-semibold">Entradas / Otros ingresos</span>
@@ -363,10 +432,10 @@ if ($resHistorialCajas) {
                       $desgloseC = !empty($hCaja['desglose_cierre_json']) ? json_decode($hCaja['desglose_cierre_json'], true) : [];
                       
                       $apertNIO = floatval($desgloseA['subtotal_nio'] ?? $hCaja['monto_inicial']);
-                      $apertUSD = floatval($desgloseA['subtotal_usd'] ?? round($apertNIO / 36.65, 2));
+                      $apertUSD = floatval($desgloseA['subtotal_usd'] ?? round($apertNIO / $tasaCambio, 2));
                       $cierreNIO = floatval($desgloseC['subtotal_nio'] ?? ($hCaja['monto_final'] ?? 0));
-                      $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? round($cierreNIO / 36.65, 2));
-                      $difUSD = round(abs($dif) / 36.65, 2);
+                      $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? round($cierreNIO / $tasaCambio, 2));
+                      $difUSD = round(abs($dif) / $tasaCambio, 2);
                     ?>
                     <tr class="hover:bg-white/60 transition-colors <?= $estaAbierta ? 'bg-emerald-50/40 font-medium' : '' ?>">
                       <td class="py-3 px-3 font-bold text-rose-700 whitespace-nowrap">#<?= intval($hCaja['id']) ?></td>
@@ -531,10 +600,10 @@ if ($resHistorialCajas) {
                         $desgloseC = !empty($hCaja['desglose_cierre_json']) ? json_decode($hCaja['desglose_cierre_json'], true) : [];
                         
                         $apertNIO = floatval($desgloseA['subtotal_nio'] ?? $hCaja['monto_inicial']);
-                        $apertUSD = floatval($desgloseA['subtotal_usd'] ?? round($apertNIO / 36.65, 2));
+                        $apertUSD = floatval($desgloseA['subtotal_usd'] ?? round($apertNIO / $tasaCambio, 2));
                         $cierreNIO = floatval($desgloseC['subtotal_nio'] ?? ($hCaja['monto_final'] ?? 0));
-                        $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? round($cierreNIO / 36.65, 2));
-                        $difUSD = round(abs($dif) / 36.65, 2);
+                        $cierreUSD = floatval($desgloseC['subtotal_usd'] ?? round($cierreNIO / $tasaCambio, 2));
+                        $difUSD = round(abs($dif) / $tasaCambio, 2);
                       ?>
                       <tr class="hover:bg-white/60 transition-colors <?= $estaAbierta ? 'bg-emerald-50/40 font-medium' : '' ?>">
                         <td class="py-3 px-3 font-bold text-rose-700 whitespace-nowrap">#<?= intval($hCaja['id']) ?></td>
@@ -688,7 +757,7 @@ if ($resHistorialCajas) {
       <div class="bg-gradient-to-r from-rose-50 via-pink-50 to-rose-50 border border-rose-200 p-4 rounded-2xl flex justify-between items-center shadow-2xs">
         <div>
           <span class="text-[10px] font-bold text-rose-800 uppercase tracking-wider block">Saldo Inicial Consolidado en Gaveta</span>
-          <span class="text-xs font-semibold text-rose-700 font-mono" id="apertura_txt_desglose_resumen">C$ 0.00 + $ 0.00 (T.C. 36.65)</span>
+          <span class="text-xs font-semibold text-rose-700 font-mono" id="apertura_txt_desglose_resumen">C$ 0.00 + $ 0.00 (T.C. <?= number_format($tasaCambio, 2) ?>)</span>
         </div>
         <div class="text-right">
           <span id="apertura_total_general_nio" class="text-2xl font-serif font-black text-rose-600 block">C$ 0.00</span>
@@ -805,7 +874,7 @@ if ($resHistorialCajas) {
           <b id="cierre_txt_base" class="text-noir text-sm font-extrabold font-mono">C$ 0.00</b>
         </div>
         <div>
-          <span class="text-emerald-800 text-[10px] uppercase font-bold block">Ingresos Ventas:</span>
+          <span class="text-emerald-800 text-[10px] uppercase font-bold block">Ventas + Abonos:</span>
           <b id="cierre_txt_efectivo" class="text-emerald-700 text-sm font-extrabold font-mono">+C$ 0.00</b>
         </div>
         <div>
@@ -1086,4 +1155,4 @@ if ($resHistorialCajas) {
     window.cajaIdActiva = <?= json_encode($cajaIdActual) ?>;
 </script>
 <?php include 'includes/footer.php'; ?>
-<script src="/Tienda_perfumenes/assets/js/caja_arqueo.js?v=<?= time() ?>"></script>
+<script src="<?= BASE_PATH ?>/assets/js/caja_arqueo.js?v=<?= time() ?>"></script>

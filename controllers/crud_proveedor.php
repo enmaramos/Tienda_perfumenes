@@ -105,8 +105,7 @@ if ($accion === "guardar") {
     ) {
 
         $carpeta =
-            $_SERVER["DOCUMENT_ROOT"] .
-            "/Tienda_perfumenes/uploads/proveedores/";
+            ROOT_PATH . '/uploads/proveedores/';
 
         if (!file_exists($carpeta)) {
             mkdir($carpeta, 0777, true);
@@ -356,8 +355,7 @@ if ($accion === "editar") {
     ) {
 
         $carpeta =
-            $_SERVER["DOCUMENT_ROOT"] .
-            "/Tienda_perfumenes/uploads/proveedores/";
+            ROOT_PATH . '/uploads/proveedores/';
 
         if (!file_exists($carpeta)) {
 

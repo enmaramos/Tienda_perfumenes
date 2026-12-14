@@ -4,6 +4,7 @@ include 'includes/head.php';
 include 'includes/menu.php';
 include("../../config/conexion.php");
 require_once("../../controllers/backup_helper.php");
+require_once("../../controllers/limpiar_imagenes.php");
 
 // Proteger acceso exclusivo para Administrador
 if (!$es_admin) {
@@ -15,6 +16,13 @@ if (!$es_admin) {
 $filtroFecha = isset($_GET['fecha']) ? trim($_GET['fecha']) : '';
 $filtroTipo  = isset($_GET['tipo']) ? trim($_GET['tipo']) : '';
 $filtroBusqueda = isset($_GET['busqueda']) ? trim($_GET['busqueda']) : '';
+
+// Verificar y ejecutar respaldo automático si ya llegó la hora programada hoy
+$autoCheckInicio = verificarYEjecutarRespaldoAutomatico($conn, false);
+$cfgAuto         = obtenerConfigRespaldoAuto();
+$horaAuto24      = $cfgAuto['hora'];
+$horaAutoFmt     = formatearHoraRespaldo($horaAuto24);
+$autoActivo      = !empty($cfgAuto['activo']);
 
 // Obtener lista completa y filtrada desde backups/automaticos y backups/manuales
 $todosRespaldos = obtenerTodosLosRespaldos();
@@ -30,13 +38,21 @@ foreach ($todosRespaldos as $r) {
 }
 $espacioTotalFormateado = formatearTamanoBytes($totalBytes);
 
-// Próximo respaldo programado (11:50 PM todos los días)
-$timestampHoy2350 = strtotime(date('Y-m-d 23:50:00'));
-if (time() < $timestampHoy2350) {
-    $proximoRespaldoTexto = "Hoy a las 11:50 PM (" . date('d/m/Y') . ")";
+// Próximo respaldo programado según hora configurada
+$hoyAutoExiste = file_exists(BACKUP_AUTO_DIR . DIRECTORY_SEPARATOR . 'auto_bd_' . date('Y-m-d') . '.sql.gz');
+$timestampHoyProg = strtotime(date('Y-m-d') . ' ' . $horaAuto24 . ':00');
+if (!$autoActivo) {
+    $proximoRespaldoTexto = "Pausado manualmente";
+} elseif ($hoyAutoExiste) {
+    $proximoRespaldoTexto = "Hoy completado · Mañana {$horaAutoFmt}";
+} elseif (time() < $timestampHoyProg) {
+    $proximoRespaldoTexto = "Hoy a las {$horaAutoFmt} (" . date('d/m/Y') . ")";
 } else {
-    $proximoRespaldoTexto = "Mañana a las 11:50 PM (" . date('d/m/Y', strtotime('+1 day')) . ")";
+    $proximoRespaldoTexto = "Pendiente hoy ({$horaAutoFmt})";
 }
+
+// Resumen de imágenes en uploads/ (en uso vs huérfanas)
+$resumenImagenes = escanearImagenesHuerfanas($conn);
 ?>
 
 <!-- ======================= CONTENEDOR PRINCIPAL ======================= -->
@@ -51,12 +67,18 @@ if (time() < $timestampHoy2350) {
                 </span>
                 <div>
                     <h2 class="font-serif text-2xl font-bold text-noir">Respaldos Comprimidos (.sql.gz)</h2>
-                    <p class="text-xs text-zinc-500 font-medium">Copias de seguridad MySQL completas. Respaldo diario a las 11:50 PM con depuración semanal los lunes.</p>
+                    <p class="text-xs text-zinc-500 font-medium">
+                        Copias de seguridad MySQL completas. Respaldo automático diario a las <strong class="text-rose-700"><?= htmlspecialchars($horaAutoFmt) ?></strong> con depuración semanal los lunes.
+                    </p>
                 </div>
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" onclick="abrirConfigHoraRespaldo()" class="px-4 py-2.5 rounded-2xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs shadow-2xs flex items-center gap-2 active:scale-95 transition-all cursor-pointer">
+                <i class="ph-bold ph-clock-clockwise text-base"></i>
+                <span>Hora Automática (<?= htmlspecialchars($horaAutoFmt) ?>)</span>
+            </button>
             <button type="button" onclick="generarRespaldoManual()" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white font-bold text-xs shadow-md shadow-rose-500/20 flex items-center gap-2 active:scale-95 transition-all cursor-pointer">
                 <i class="ph-bold ph-cloud-arrow-up text-base"></i>
                 <span>Generar Respaldo Manual</span>
@@ -107,14 +129,14 @@ if (time() < $timestampHoy2350) {
         </div>
 
         <!-- Próximo Respaldo Programado -->
-        <div class="bg-white/80 backdrop-blur-xs p-5 rounded-3xl border border-rose-200/70 shadow-xs flex items-center gap-4">
+        <div onclick="abrirConfigHoraRespaldo()" title="Clic para cambiar la hora automática" class="bg-white/80 backdrop-blur-xs p-5 rounded-3xl border border-rose-200/70 hover:border-indigo-300 shadow-xs flex items-center gap-4 cursor-pointer transition-all">
             <div class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
                 <i class="ph-duotone ph-clock-countdown text-2xl"></i>
             </div>
             <div class="min-w-0">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block">Cron Automático</span>
-                <span class="text-xs font-bold text-noir block">11:50 PM (23:50)</span>
-                <span class="text-[10px] text-indigo-600 font-semibold block truncate"><?= $proximoRespaldoTexto ?></span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block">Respaldo Automático</span>
+                <span class="text-xs font-bold text-noir block"><?= htmlspecialchars($horaAutoFmt) ?> (<?= htmlspecialchars($horaAuto24) ?>)</span>
+                <span class="text-[10px] <?= $autoActivo ? 'text-indigo-600' : 'text-amber-600' ?> font-semibold block truncate"><?= htmlspecialchars($proximoRespaldoTexto) ?></span>
             </div>
         </div>
     </div>
@@ -135,7 +157,7 @@ if (time() < $timestampHoy2350) {
             <div class="bg-white px-3 py-2 rounded-2xl border border-rose-200 shadow-2xs">
                 <select name="tipo" onchange="this.form.submit()" class="text-xs font-bold text-noir focus:outline-none bg-transparent cursor-pointer">
                     <option value="">Todos los tipos</option>
-                    <option value="auto" <?= $filtroTipo === 'auto' ? 'selected' : '' ?>>Automáticos (11:50 PM)</option>
+                    <option value="auto" <?= $filtroTipo === 'auto' ? 'selected' : '' ?>>Automáticos (<?= htmlspecialchars($horaAutoFmt) ?>)</option>
                     <option value="manual" <?= $filtroTipo === 'manual' ? 'selected' : '' ?>>Manuales (A demanda)</option>
                 </select>
             </div>
@@ -215,7 +237,7 @@ if (time() < $timestampHoy2350) {
                                     <?php if ($r['es_auto']): ?>
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
                                             <i class="ph-bold ph-alarm"></i>
-                                            <span>Automático (11:50 PM)</span>
+                                            <span>Automático (<?= htmlspecialchars($horaAutoFmt) ?>)</span>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
@@ -260,15 +282,49 @@ if (time() < $timestampHoy2350) {
         </div>
     </div>
 
+    <!-- ======================= MANTENIMIENTO DE IMÁGENES SIN USO (uploads/) ======================= -->
+    <div class="bg-white/80 backdrop-blur-md p-5 rounded-3xl border border-rose-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+            <div class="w-11 h-11 rounded-2xl <?= $resumenImagenes['huerfanas_count'] > 0 ? 'bg-amber-50 border-amber-200 text-amber-600' : 'bg-emerald-50 border-emerald-200 text-emerald-600' ?> border flex items-center justify-center shrink-0">
+                <i class="ph-duotone ph-images text-2xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="font-serif text-base font-bold text-noir">Mantenimiento de Imágenes (<code class="font-mono text-xs text-rose-700">uploads/</code>)</h3>
+                    <?php if ($resumenImagenes['huerfanas_count'] > 0): ?>
+                        <span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-extrabold uppercase">
+                            <?= $resumenImagenes['huerfanas_count'] ?> sin uso · <?= htmlspecialchars($resumenImagenes['huerfanas_formateado']) ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold uppercase">
+                            Almacenamiento limpio
+                        </span>
+                    <?php endif; ?>
+                </div>
+                <p class="text-xs text-zinc-500 mt-0.5">
+                    Total en disco: <strong class="text-noir"><?= $resumenImagenes['total_archivos'] ?> archivos (<?= htmlspecialchars($resumenImagenes['total_formateado']) ?>)</strong>
+                    &bull; En uso: <strong class="text-emerald-700"><?= $resumenImagenes['en_uso_count'] ?></strong>
+                    &bull; Sin vincular: <strong class="<?= $resumenImagenes['huerfanas_count'] > 0 ? 'text-amber-700' : 'text-zinc-600' ?>"><?= $resumenImagenes['huerfanas_count'] ?></strong>.
+                    Las fotos de productos, variantes, promociones, proveedores, usuarios y tienda web activas nunca se eliminan.
+                </p>
+            </div>
+        </div>
+
+        <button type="button" onclick="abrirLimpiezaImagenes()" class="px-4 py-2.5 rounded-2xl <?= $resumenImagenes['huerfanas_count'] > 0 ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-md shadow-amber-500/20' : 'bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs' ?> font-bold text-xs flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer shrink-0 whitespace-nowrap">
+            <i class="ph-bold ph-broom text-base"></i>
+            <span><?= $resumenImagenes['huerfanas_count'] > 0 ? 'Limpiar Imágenes sin Uso' : 'Escanear Imágenes' ?></span>
+        </button>
+    </div>
+
     <!-- ======================= NOTA INFORMATIVA DE SEGURIDAD ======================= -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- Tarjeta de Reglas de Limpieza -->
         <div class="p-5 rounded-3xl bg-indigo-50/60 border border-indigo-200/80 flex items-start gap-3.5">
             <i class="ph-duotone ph-calendar-check text-2xl text-indigo-700 shrink-0 mt-0.5"></i>
             <div class="text-xs text-indigo-950 space-y-1">
-                <h4 class="font-bold text-indigo-900">Política de Limpieza Semanal (Solo Lunes)</h4>
+                <h4 class="font-bold text-indigo-900">Política de Respaldo Automático y Limpieza (Solo Lunes)</h4>
                 <p class="leading-relaxed">
-                    Los respaldos automáticos se ejecutan a diario a las <strong>11:50 PM</strong>.
+                    Los respaldos automáticos se ejecutan a diario a partir de las <strong><?= htmlspecialchars($horaAutoFmt) ?></strong> tanto en local como en hosting web (sin requerir Cron del servidor).
                     De martes a domingo se conservan todos los archivos. <strong>Únicamente los lunes</strong>, tras validar que el respaldo nuevo pese más de 1 KB, se depuran los automáticos de la semana anterior.
                     <strong>Los respaldos manuales nunca se eliminan automáticamente.</strong>
                 </p>
@@ -413,6 +469,167 @@ function eliminarRespaldo(archivo) {
             });
         }
     });
+}
+
+// Configurar hora del respaldo automático diario
+function abrirConfigHoraRespaldo() {
+    Swal.fire({
+        title: 'Programar Respaldo Automático',
+        html: `
+            <div class="text-left space-y-3 pt-2 text-xs">
+                <p class="text-zinc-500">Elige la hora diaria en la que el sistema generará automáticamente tu copia comprimida <strong>.sql.gz</strong> (funciona en local y en hosting).</p>
+                <div>
+                    <label class="block font-bold text-rose-900 mb-1">Hora diaria (zona horaria Nicaragua):</label>
+                    <input type="time" id="swal_hora_auto" value="<?= htmlspecialchars($horaAuto24) ?>" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40 font-extrabold text-noir text-sm text-center focus:outline-none focus:ring-2 focus:ring-rose-400">
+                </div>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 cursor-pointer">
+                    <input type="checkbox" id="swal_auto_activo" <?= $autoActivo ? 'checked' : '' ?> class="w-4 h-4 rounded accent-rose-600 cursor-pointer">
+                    <span class="font-bold text-indigo-950">Activar respaldo automático diario</span>
+                </label>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Guardar Horario',
+        cancelButtonText: 'Cancelar',
+        confirmButtonColor: '#e11d48',
+        cancelButtonColor: '#71717a',
+        customClass: { popup: 'rounded-3xl' },
+        preConfirm: () => {
+            const hora = document.getElementById('swal_hora_auto')?.value || '';
+            const activo = document.getElementById('swal_auto_activo')?.checked ? 1 : 0;
+            if (!/^\d{2}:\d{2}$/.test(hora)) {
+                Swal.showValidationMessage('Selecciona una hora válida.');
+                return false;
+            }
+            return { hora, activo };
+        }
+    }).then((result) => {
+        if (!result.isConfirmed || !result.value) return;
+        const fd = new URLSearchParams();
+        fd.append('accion', 'guardar_config_auto');
+        fd.append('hora', result.value.hora);
+        fd.append('activo', result.value.activo);
+
+        fetch('../../controllers/respaldos.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: fd.toString()
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.estado === 'ok') {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Horario guardado',
+                    text: data.mensaje,
+                    confirmButtonColor: '#e11d48'
+                }).then(() => location.reload());
+            } else {
+                Swal.fire({ icon: 'error', title: 'Error', text: data.mensaje || 'No se pudo guardar.', confirmButtonColor: '#e11d48' });
+            }
+        })
+        .catch(() => {
+            Swal.fire({ icon: 'error', title: 'Error', text: 'Error de conexión con el servidor.', confirmButtonColor: '#e11d48' });
+        });
+    });
+}
+
+// Escanear, previsualizar y eliminar imágenes huérfanas de uploads/
+async function abrirLimpiezaImagenes() {
+    Swal.fire({
+        title: 'Escaneando imágenes...',
+        text: 'Verificando referencias en productos, variantes, promociones, proveedores y usuarios...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+    });
+
+    try {
+        const res = await fetch('../../controllers/limpiar_imagenes.php?accion=escanear');
+        const data = await res.json();
+
+        if (data.status !== 'success' || !data.resumen) {
+            Swal.fire({ icon: 'error', title: 'Error', text: data.message || 'No se pudo escanear uploads/.', confirmButtonColor: '#e11d48' });
+            return;
+        }
+
+        const r = data.resumen;
+
+        if (!r.huerfanas || r.huerfanas.length === 0) {
+            Swal.fire({
+                icon: 'success',
+                title: '¡Todo limpio!',
+                html: `<p class="text-xs text-zinc-600">Se analizaron <strong>${r.total_archivos} imagen(es)</strong> (${r.total_formateado}) en <code class="font-mono text-rose-700">uploads/</code> y todas están vinculadas al sistema.</p>`,
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: 'Entendido',
+                customClass: { popup: 'rounded-3xl' }
+            });
+            return;
+        }
+
+        const itemsHtml = r.huerfanas.map(img => `
+            <div class="flex items-center gap-2.5 p-2 rounded-xl bg-rose-50/40 border border-rose-100 text-left">
+                <img src="../../${img.ruta}" class="w-9 h-9 rounded-lg object-cover border border-rose-200 shrink-0 bg-white" onerror="this.style.display='none'">
+                <div class="min-w-0 flex-1">
+                    <p class="font-mono text-[11px] font-bold text-noir truncate" title="${img.ruta}">${img.nombre}</p>
+                    <p class="text-[10px] text-zinc-500">uploads/${img.carpeta}/ &bull; ${img.tamano_formateado} &bull; ${img.fecha}</p>
+                </div>
+            </div>
+        `).join('');
+
+        const confirm = await Swal.fire({
+            title: `¿Eliminar ${r.huerfanas_count} imagen(es) sin uso?`,
+            html: `
+                <div class="text-left space-y-3 text-xs">
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                        Se liberarán <strong>${r.huerfanas_formateado}</strong> de espacio. Ninguno de estos archivos está vinculado a productos, variantes, promociones, proveedores, usuarios ni configuración web.
+                    </div>
+                    <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                        ${itemsHtml}
+                    </div>
+                </div>
+            `,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#71717a',
+            confirmButtonText: `Sí, eliminar (${r.huerfanas_count})`,
+            cancelButtonText: 'Cancelar',
+            reverseButtons: true,
+            customClass: { popup: 'rounded-3xl' }
+        });
+
+        if (!confirm.isConfirmed) return;
+
+        Swal.fire({
+            title: 'Limpiando imágenes...',
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading()
+        });
+
+        const resDel = await fetch('../../controllers/limpiar_imagenes.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'accion=limpiar'
+        });
+        const dataDel = await resDel.json();
+
+        if (dataDel.status === 'success') {
+            await Swal.fire({
+                icon: 'success',
+                title: '¡Limpieza completada!',
+                text: dataDel.message,
+                confirmButtonColor: '#e11d48',
+                confirmButtonText: 'Aceptar',
+                customClass: { popup: 'rounded-3xl' }
+            });
+            location.reload();
+        } else {
+            Swal.fire({ icon: 'error', title: 'Error', text: dataDel.message || 'No se pudo completar la limpieza.', confirmButtonColor: '#e11d48' });
+        }
+    } catch (err) {
+        console.error(err);
+        Swal.fire({ icon: 'error', title: 'Error de conexión', text: 'No se pudo contactar con el servidor.', confirmButtonColor: '#e11d48' });
+    }
 }
 </script>
 
