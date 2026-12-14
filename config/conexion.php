@@ -21,12 +21,12 @@ if ($esCliWindows || strpos($hostActual, 'localhost') !== false || strpos($hostA
     $conn = new mysqli($servidor, $usuario, $clave, $base_datos, $puerto);
 } else {
     // ------------------------------------------------------------------------
-    // ENTORNO NUBE (INFINITYFREE)
+    // ENTORNO NUBE (IFASTNET / CPANEL)
     // ------------------------------------------------------------------------
-    $servidor   = "sql308.infinityfree.com";
-    $usuario    = "if0_43374146";
-    $clave      = "HlRoIpqmKKW"; // Tu contraseña exacta de MySQL en InfinityFree
-    $base_datos = "if0_43374146_tienda";
+    $servidor   = "localhost";
+    $usuario    = "permeria_EnmaRamos";
+    $clave      = "Elaine29*";
+    $base_datos = "permeria_tienda";
     $puerto     = 3306;
 
     $conn = new mysqli($servidor, $usuario, $clave, $base_datos, $puerto);
