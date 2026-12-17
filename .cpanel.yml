@@ -1,5 +1,8 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/permeria/public_html/
+    - export BRANCH=$(git rev-parse --abbrev-ref HEAD)
+    - if [ "$BRANCH" = "main" ]; then export DEPLOYPATH=/home/permeria/public_html/; else export DEPLOYPATH=/home/permeria/pruebas.permeriagaragon.com/; fi
+    - /bin/mkdir -p $DEPLOYPATH
     - /bin/cp -Rf assets config controllers uploads views index.php manifest.json offline.html sw.js .htaccess $DEPLOYPATH
+    - if [ "$BRANCH" != "main" ] && [ -d /home/permeria/public_html/uploads ]; then /bin/cp -Rn /home/permeria/public_html/uploads/. ${DEPLOYPATH}uploads/ 2>/dev/null || true; fi

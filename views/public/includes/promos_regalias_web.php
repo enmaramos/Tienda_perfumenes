@@ -6,7 +6,7 @@
  */
 
 if (!function_exists('obtenerPromosRegaliasWeb')) {
-    function obtenerPromosRegaliasWeb($conn, callable $resolverImgFn = null) {
+    function obtenerPromosRegaliasWeb($conn, ?callable $resolverImgFn = null) {
         $resultado = [
             'promos'       => [],
             'por_producto' => []
@@ -47,6 +47,21 @@ if (!function_exists('obtenerPromosRegaliasWeb')) {
             INNER JOIN productos p ON prp.producto_id = p.id AND p.activo = 1
             LEFT JOIN variantes_producto vp2 ON prp.variante_id = vp2.id AND vp2.activo = 1
             WHERE prp.promocion_regalia_id = ?
+              AND (
+                  (prp.variante_id IS NOT NULL AND COALESCE(vp2.stock_actual, 0) > 0)
+                  OR (
+                      prp.variante_id IS NULL
+                      AND (
+                          COALESCE(p.stock_actual, 0) > 0
+                          OR EXISTS (
+                              SELECT 1 FROM variantes_producto vp3
+                              WHERE vp3.producto_id = p.id
+                                AND vp3.activo = 1
+                                AND COALESCE(vp3.stock_actual, 0) > 0
+                          )
+                      )
+                  )
+              )
             ORDER BY prod_nombre ASC
         ");
 

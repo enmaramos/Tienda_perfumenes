@@ -1,10 +1,14 @@
 <?php
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+error_reporting(E_ALL);
+@ini_set('display_errors', 0);
+header('Content-Type: application/json; charset=utf-8');
 
 include("../config/conexion.php");
-
-header('Content-Type: application/json');
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
@@ -20,10 +24,10 @@ $accion = $_POST["accion"] ?? "";
 
 if ($accion === "guardar") {
 
-    $nombre  = trim($_POST["nombre"] ?? "");
-    $email   = trim($_POST["email"] ?? "");
+    $nombre   = trim($_POST["nombre"] ?? "");
+    $email    = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
-    $rol_id  = $_POST["rol_id"] ?? "";
+    $rol_id   = intval($_POST["rol_id"] ?? 0);
 
     if (
         empty($nombre) ||
@@ -154,57 +158,53 @@ if ($accion === "guardar") {
         ==========================
         */
 
-        $usuarioSesion =
-            $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
+        try {
+            $sqlAuditoria = "
+                INSERT INTO auditoria_cambios
+                (
+                    tabla_afectada,
+                    registro_id,
+                    campo_modificado,
+                    valor_anterior,
+                    valor_nuevo,
+                    usuario_id,
+                    fecha
+                )
+                VALUES
+                (?, ?, ?, ?, ?, ?, NOW())
+            ";
 
-        $sqlAuditoria = "
-            INSERT INTO auditoria_cambios
-            (
-                tabla_afectada,
-                registro_id,
-                campo_modificado,
-                valor_anterior,
-                valor_nuevo,
-                usuario_id
-            )
-            VALUES
-            (?, ?, ?, ?, ?, ?)
-        ";
+            $stmtAuditoria = $conn->prepare($sqlAuditoria);
+            if ($stmtAuditoria) {
+                $tabla = "usuarios";
+                $campo = "Ingreso de nuevo usuario";
+                $valorAnterior = null;
+                $nombreFoto = $foto_url ? basename($foto_url) : "Sin foto";
+                $valorNuevo =
+                    "Usuario: {$nombre} ({$email}) | "
+                    . "Rol ID: {$rol_id} | "
+                    . "Foto: {$nombreFoto}";
 
-        $stmtAuditoria =
-            $conn->prepare($sqlAuditoria);
-
-        $tabla = "usuarios";
-
-        $campo = "Ingreso de nuevo usuario";
-
-        $valorAnterior = null;
-
-        $nombreFoto = $foto_url
-            ? basename($foto_url)
-            : "Sin foto";
-
-        $valorNuevo =
-            "Usuario: {$nombre} ({$email}) | "
-            . "Rol ID: {$rol_id} | "
-            . "Foto: {$nombreFoto}";
-
-        $stmtAuditoria->bind_param(
-            "sisssi",
-            $tabla,
-            $idUsuarioNuevo,
-            $campo,
-            $valorAnterior,
-            $valorNuevo,
-            $usuarioSesion
-        );
-
-        $stmtAuditoria->execute();
+                $stmtAuditoria->bind_param(
+                    "sisssi",
+                    $tabla,
+                    $idUsuarioNuevo,
+                    $campo,
+                    $valorAnterior,
+                    $valorNuevo,
+                    $usuarioSesion
+                );
+                $stmtAuditoria->execute();
+                $stmtAuditoria->close();
+            }
+        } catch (\Throwable $e) {
+            error_log("Error auditoría (guardar usuario): " . $e->getMessage());
+        }
 
         echo json_encode([
             "success" => true,
             "ok" => true,
-            "titulo" => ($activo == 1) ? "Usuario reactivado" : "Usuario dado de baja",
+            "titulo" => "¡Usuario Registrado!",
             "mensaje" => "Usuario registrado correctamente"
         ]);
     } else {
@@ -236,7 +236,7 @@ if ($accion === "editar") {
     $nombre   = trim($_POST["nombre"] ?? "");
     $email    = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
-    $rol_id   = $_POST["rol_id"] ?? "";
+    $rol_id   = intval($_POST["rol_id"] ?? 0);
 
     if (
         empty($id) ||
@@ -456,6 +456,13 @@ if ($accion === "editar") {
 
         $usuarioSesion = $_SESSION["id_usuario"] ?? $_SESSION["usuario_id"] ?? 1;
 
+        // Sincronizar sesión si el usuario editó su propia cuenta
+        if ($id === intval($usuarioSesion)) {
+            $_SESSION["nombre_usuario"] = $nombre;
+            $_SESSION["email"] = $email;
+            $_SESSION["rol_id"] = $rol_id;
+        }
+
         /*
         =====================================
         AUDITORÍA
@@ -549,67 +556,53 @@ FOTO
             !empty($valorAnteriorArray) ||
             !empty($valorNuevoArray)
         ) {
+            try {
+                $sqlAuditoria = "
+                    INSERT INTO auditoria_cambios
+                    (
+                        tabla_afectada,
+                        registro_id,
+                        campo_modificado,
+                        valor_anterior,
+                        valor_nuevo,
+                        usuario_id,
+                        fecha
+                    )
+                    VALUES
+                    (?, ?, ?, ?, ?, ?, NOW())
+                ";
 
-            $sqlAuditoria = "
-        INSERT INTO auditoria_cambios
-        (
-            tabla_afectada,
-            registro_id,
-            campo_modificado,
-            valor_anterior,
-            valor_nuevo,
-            usuario_id
-        )
-        VALUES
-        (?, ?, ?, ?, ?, ?)
-    ";
+                $stmtAuditoria = $conn->prepare($sqlAuditoria);
+                if ($stmtAuditoria) {
+                    $tabla = "usuarios";
+                    $campo = "Edición de usuario";
+                    $valorAnterior = implode(" | ", $valorAnteriorArray);
+                    $valorNuevo = implode(" | ", $valorNuevoArray);
 
-            $stmtAuditoria =
-                $conn->prepare(
-                    $sqlAuditoria
-                );
+                    $stmtAuditoria->bind_param(
+                        "sisssi",
+                        $tabla,
+                        $id,
+                        $campo,
+                        $valorAnterior,
+                        $valorNuevo,
+                        $usuarioSesion
+                    );
 
-            $tabla = "usuarios";
-
-            $campo = "Edición de usuario";
-
-            $valorAnterior =
-                implode(
-                    " | ",
-                    $valorAnteriorArray
-                );
-
-            $valorNuevo =
-                implode(
-                    " | ",
-                    $valorNuevoArray
-                );
-
-            $stmtAuditoria->bind_param(
-                "sisssi",
-                $tabla,
-                $id,
-                $campo,
-                $valorAnterior,
-                $valorNuevo,
-                $usuarioSesion
-            );
-
-
-            // Para depurar si falla
-            if (!$stmtAuditoria->execute()) {
-
-                error_log(
-                    "Error auditoría: "
-                        . $stmtAuditoria->error
-                );
+                    if (!$stmtAuditoria->execute()) {
+                        error_log("Error auditoría (editar usuario): " . $stmtAuditoria->error);
+                    }
+                    $stmtAuditoria->close();
+                }
+            } catch (\Throwable $e) {
+                error_log("Error auditoría (editar usuario): " . $e->getMessage());
             }
         }
 
         echo json_encode([
             "success" => true,
             "ok" => true,
-            "titulo" => ($activo == 1) ? "Usuario reactivado" : "Usuario dado de baja",
+            "titulo" => "¡Usuario Actualizado!",
             "mensaje" => "Usuario actualizado correctamente."
         ]);
     } else {

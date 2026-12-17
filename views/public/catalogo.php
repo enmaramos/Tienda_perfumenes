@@ -82,10 +82,10 @@ if (isset($conn) && !$conn->connect_error) {
     }
 }
 
-// 2. Variantes activas agrupadas por producto
+// 2. Variantes activas con stock disponible agrupadas por producto
 $variantes_por_producto = [];
 if (isset($conn) && !$conn->connect_error) {
-    $sql_v = "SELECT * FROM variantes_producto WHERE activo = 1 ORDER BY precio_venta ASC";
+    $sql_v = "SELECT * FROM variantes_producto WHERE activo = 1 AND COALESCE(stock_actual, 0) > 0 ORDER BY precio_venta ASC";
     $res_v = $conn->query($sql_v);
     if ($res_v) {
         while ($v = $res_v->fetch_assoc()) {
@@ -124,7 +124,16 @@ if (isset($conn) && !$conn->connect_error) {
                  LEFT JOIN categorias c ON p.categoria_id = c.id 
                  LEFT JOIN marcas m ON p.marca_id = m.id 
                  WHERE p.activo = 1
-                   AND p.precio_venta > 0";
+                   AND p.precio_venta > 0
+                   AND (
+                       COALESCE(p.stock_actual, 0) > 0
+                       OR EXISTS (
+                           SELECT 1 FROM variantes_producto vp
+                           WHERE vp.producto_id = p.id
+                             AND vp.activo = 1
+                             AND COALESCE(vp.stock_actual, 0) > 0
+                       )
+                   )";
     if (!empty($productos_ocultos_web)) {
         $ids_ocultos_str = implode(',', array_map('intval', $productos_ocultos_web));
         $sql_prod .= " AND p.id NOT IN ($ids_ocultos_str)";
@@ -264,6 +273,11 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Catálogo Completo — <?= htmlspecialchars(ucfirst($categoria_activa)) ?> | <?= htmlspecialchars($nombre_tienda_web) ?></title>
+
+  <!-- Favicon del sistema -->
+  <link rel="icon" type="image/png" sizes="192x192" href="<?= BASE_PATH ?>/assets/img/pwa-icon-192.png" />
+  <link rel="shortcut icon" type="image/png" href="<?= BASE_PATH ?>/assets/img/pwa-icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="<?= BASE_PATH ?>/assets/img/apple-touch-icon.png" />
 
   <!-- Fuentes Tipográficas Editoriales de Lujo -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -215,9 +215,10 @@ if (!function_exists('escanearImagenesHuerfanas')) {
 
 if (!function_exists('limpiarImagenesHuerfanas')) {
     /**
-     * Elimina todas las imágenes huérfanas detectadas dentro de uploads/ y deja registro en auditoría.
+     * Elimina las imágenes huérfanas detectadas dentro de uploads/ (todas, o solo las indicadas en $rutasSeleccionadas)
+     * y deja registro en auditoría.
      */
-    function limpiarImagenesHuerfanas($conn, $usuarioId = null, $margenSegundos = 60) {
+    function limpiarImagenesHuerfanas($conn, $usuarioId = null, $margenSegundos = 60, $rutasSeleccionadas = null) {
         $baseProyecto = realpath(__DIR__ . '/..');
         $uploadsReal  = realpath(__DIR__ . '/../uploads');
         if (!$baseProyecto || !$uploadsReal) {
@@ -234,11 +235,29 @@ if (!function_exists('limpiarImagenesHuerfanas')) {
         $escaneo = escanearImagenesHuerfanas($conn, $margenSegundos);
         $uploadsPrefix = rtrim($uploadsReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
 
+        $filtroRutas = null;
+        if (is_array($rutasSeleccionadas)) {
+            $filtroRutas = [];
+            foreach ($rutasSeleccionadas as $rSel) {
+                $norm = normalizarRutaUpload($rSel);
+                if ($norm !== '') {
+                    $filtroRutas[$norm] = true;
+                }
+            }
+        }
+
         $eliminadas = 0;
         $bytesLiberados = 0;
         $errores = [];
 
         foreach ($escaneo['huerfanas'] as $img) {
+            if ($filtroRutas !== null) {
+                $claveImg = normalizarRutaUpload($img['ruta']);
+                if (!isset($filtroRutas[$claveImg])) {
+                    continue;
+                }
+            }
+
             $rutaFisica = realpath($baseProyecto . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $img['ruta']));
             if (!$rutaFisica || !is_file($rutaFisica)) continue;
 
@@ -296,6 +315,8 @@ if (
     isset($_SERVER['SCRIPT_FILENAME'])
     && realpath($_SERVER['SCRIPT_FILENAME']) === realpath(__FILE__)
 ) {
+    error_reporting(E_ALL);
+    @ini_set('display_errors', 0);
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }
@@ -311,11 +332,9 @@ if (
         exit;
     }
 
-    $rolId  = intval($_SESSION['rol_id'] ?? 0);
-    $rolTxt = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
-    if ($rolId !== 1 && $rolTxt !== 'administrador') {
+    if (!esSuperAdmin($conn)) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Solo un administrador puede ejecutar la limpieza de imágenes.']);
+        echo json_encode(['status' => 'error', 'message' => 'Acceso denegado. Solo el responsable técnico autorizado puede ejecutar la limpieza de imágenes.']);
         exit;
     }
 
@@ -332,7 +351,27 @@ if (
 
     if ($accion === 'limpiar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $usuarioId = intval($_SESSION['id_usuario']);
-        $resultado = limpiarImagenesHuerfanas($conn, $usuarioId);
+        $rutasSeleccionadas = null;
+
+        if (isset($_POST['rutas'])) {
+            if (is_array($_POST['rutas'])) {
+                $rutasSeleccionadas = $_POST['rutas'];
+            } else {
+                $dec = json_decode((string)$_POST['rutas'], true);
+                if (is_array($dec)) {
+                    $rutasSeleccionadas = $dec;
+                }
+            }
+            if (is_array($rutasSeleccionadas) && empty($rutasSeleccionadas)) {
+                echo json_encode([
+                    'status'  => 'error',
+                    'message' => 'Selecciona al menos una imagen huérfana para eliminar.'
+                ]);
+                exit;
+            }
+        }
+
+        $resultado = limpiarImagenesHuerfanas($conn, $usuarioId, 60, $rutasSeleccionadas);
         echo json_encode($resultado);
         exit;
     }
