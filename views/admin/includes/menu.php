@@ -21,8 +21,9 @@ $titulos_paginas = [
     'proveedor'     => 'Directorio de Proveedores',
     'confi_web'     => 'Personalizar Tienda Web',
     'usuarios'      => 'Control de Usuarios',
-    'auditoria'     => 'Historial de Actividades',
-    'respaldos'     => 'Respaldos del Sistema'
+    'auditoria'          => 'Historial de Actividades',
+    'respaldos'          => 'Respaldos del Sistema',
+    'optimizar_imagenes' => 'Control de Imágenes'
 ];
 
 $titulo_seccion = $titulos_paginas[$pagina_actual] ?? 'Panel de Control';
@@ -40,6 +41,9 @@ if (isset($_SESSION['rol_usuario'])) {
 }
 
 $es_admin = ($rol_id == 1 || strtolower($rol_usuario) === 'administrador');
+$es_super_admin = function_exists('esSuperAdmin')
+    ? esSuperAdmin(isset($conn) ? $conn : null)
+    : (strtolower(trim((string)$email_usuario)) === 'mcdavo1309@gmail.com');
 
 // Generar Iniciales para el Avatar (Ej: "Enmanuel Serrano" -> "ES")
 $palabras = explode(' ', trim($nombre_usuario));
@@ -277,12 +281,33 @@ if (count($palabras) >= 2) {
                         <i class="ph-duotone ph-shield-check text-lg <?= ($pagina_actual == 'auditoria') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
                         <span>Historial de Actividades</span>
                     </a>
+                </div>
+            <?php endif; ?>
+
+            <!-- ==========================================
+                 GRUPO 5: MANTENIMIENTO Y SERVIDOR (Exclusivo Super Admin)
+                 ========================================== -->
+            <?php if ($es_super_admin): ?>
+                <div class="space-y-1">
+                    <div class="px-3 pt-1 pb-1 flex items-center gap-2">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-rose-900/60">
+                            Mantenimiento y Servidor
+                        </span>
+                        <div class="h-px bg-rose-200/70 flex-1"></div>
+                    </div>
 
                     <!-- RESPALDOS DE BASE DE DATOS -->
                     <a href="respaldos.php"
                         class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'respaldos') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
                         <i class="ph-duotone ph-database text-lg <?= ($pagina_actual == 'respaldos') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
                         <span>Respaldos del Sistema</span>
+                    </a>
+
+                    <!-- CONTROL Y OPTIMIZACIÓN DE IMÁGENES -->
+                    <a href="optimizar_imagenes.php"
+                        class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all font-medium <?= ($pagina_actual == 'optimizar_imagenes') ? 'text-rose-700 bg-white shadow-xs border border-rose-200 font-bold' : 'text-zinc-700 hover:text-rose-600 hover:bg-white/60' ?>">
+                        <i class="ph-duotone ph-images text-lg <?= ($pagina_actual == 'optimizar_imagenes') ? 'text-rose-600' : 'text-zinc-500' ?>"></i>
+                        <span>Control de Imágenes</span>
                     </a>
                 </div>
             <?php endif; ?>

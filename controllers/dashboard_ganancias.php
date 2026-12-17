@@ -527,6 +527,8 @@ if (
     isset($_SERVER['SCRIPT_FILENAME'])
     && realpath($_SERVER['SCRIPT_FILENAME']) === realpath(__FILE__)
 ) {
+    error_reporting(E_ALL);
+    @ini_set('display_errors', 0);
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }

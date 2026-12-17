@@ -1,7 +1,7 @@
 <?php
 header('Content-Type: text/html; charset=UTF-8');
 // Conexión a la base de datos
-include 'config/conexion.php';
+include_once __DIR__ . '/../../config/conexion.php';
 ?>
 <!DOCTYPE html>
 <html class="dark" lang="es">
@@ -10,6 +10,10 @@ include 'config/conexion.php';
     <meta charset="utf-8" />
     <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport" />
     <title>Contacto & Filosofía | Perfumería Garagon</title>
+    <!-- Favicon del sistema -->
+    <link rel="icon" type="image/png" sizes="192x192" href="<?= BASE_PATH ?>/assets/img/pwa-icon-192.png" />
+    <link rel="shortcut icon" type="image/png" href="<?= BASE_PATH ?>/assets/img/pwa-icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="<?= BASE_PATH ?>/assets/img/apple-touch-icon.png" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Noto+Serif:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />

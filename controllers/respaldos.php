@@ -3,6 +3,9 @@
 // CONTROLADOR DE RESPALDOS COMPRIMIDOS (.SQL.GZ) - PERFUMERÍA GARAGON
 // ============================================================================
 
+error_reporting(E_ALL);
+@ini_set('display_errors', 0);
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -45,6 +48,17 @@ if ($usuarioId <= 0) {
     }
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['estado' => 'error', 'mensaje' => 'Sesión expirada. Por favor inicie sesión nuevamente.']);
+    exit;
+}
+
+// Restringir operaciones de respaldo únicamente al Super Administrador
+if (!esSuperAdmin($conn)) {
+    http_response_code(403);
+    if (isset($_GET['accion']) && $_GET['accion'] === 'descargar') {
+        die("Acceso denegado. Módulo restringido al responsable técnico.");
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['estado' => 'error', 'mensaje' => 'Acceso denegado. Solo el responsable técnico autorizado puede administrar respaldos.']);
     exit;
 }
 

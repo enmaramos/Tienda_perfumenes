@@ -1,7 +1,10 @@
 <?php
 
+error_reporting(E_ALL);
+@ini_set('display_errors', 0);
 
 include("../config/conexion.php");
+require_once __DIR__ . "/imagen_helper.php";
 
 /*
 |--------------------------------------------------------------------------
@@ -534,7 +537,9 @@ if (isset($_GET['accion']) && $_GET['accion'] == 'obtener_variantes') {
 
 if (isset($_GET['accion']) && $_GET['accion'] == 'cambiar_estado') {
 
-    session_start();
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
 
     $id = $_GET['id'] ?? 0;
     $activo = $_GET['activo'] ?? 0;
@@ -642,8 +647,10 @@ if (
     $_POST['accion'] === 'guardar_producto'
 ) {
 
-    session_start();
-    header('Content-Type: application/json');
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    header('Content-Type: application/json; charset=UTF-8');
 
     // Iniciar transacción de base de datos
     global $conn;
@@ -652,13 +659,13 @@ if (
     try {
 
         $usuario = $_SESSION['id_usuario'] ?? null;
-        $nombre = trim($_POST['nombre']);
-        $sku = trim($_POST['sku']);
-        $precio = floatval($_POST['precio']);
-        $stock_minimo = intval($_POST['stock_minimo']);
-        $stock_maximo = intval($_POST['stock_maximo']);
-        $descripcion = trim($_POST['descripcion']);
-        $categoria = intval($_POST['categoria']);
+        $nombre = trim((string)($_POST['nombre'] ?? ''));
+        $sku = trim((string)($_POST['sku'] ?? ''));
+        $precio = floatval($_POST['precio'] ?? 0);
+        $stock_minimo = intval($_POST['stock_minimo'] ?? 0);
+        $stock_maximo = intval($_POST['stock_maximo'] ?? 0);
+        $descripcion = trim((string)($_POST['descripcion'] ?? ''));
+        $categoria = intval($_POST['categoria'] ?? 0);
         $marca_id = !empty($_POST['marca_id']) ? intval($_POST['marca_id']) : null;
         $proveedor_id = !empty($_POST['proveedor_id']) ? intval($_POST['proveedor_id']) : null;
         $precio_mayorista = (isset($_POST['precio_mayorista']) && $_POST['precio_mayorista'] !== '') ? floatval($_POST['precio_mayorista']) : null;
@@ -703,16 +710,14 @@ if (
             &&
             $_FILES['imagen']['error'] === UPLOAD_ERR_OK
         ) {
-            if (!is_dir($directorio)) {
-                mkdir($directorio, 0777, true);
-            }
-
-            $extension = strtolower(pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION));
-            $nombreArchivo = 'producto_' . time() . '_' . uniqid() . '.' . $extension;
-            $rutaFisica = $directorio . $nombreArchivo;
-
-            if (move_uploaded_file($_FILES['imagen']['tmp_name'], $rutaFisica)) {
-                $imagen = 'uploads/productos/' . $nombreArchivo;
+            $rutaOptProd = guardarYOptimizarImagenSubida(
+                $_FILES['imagen'],
+                $directorio,
+                'producto_',
+                'uploads/productos/'
+            );
+            if ($rutaOptProd) {
+                $imagen = $rutaOptProd;
                 $nombreImagen = basename($imagen);
             }
         }
@@ -790,10 +795,10 @@ if (
             $skusUsadosEnLote = [$sku];
 
             foreach ($variantes as $v) {
-                $v_nombre = trim($v['nombre'] ?? '');
-                $v_color = trim($v['color'] ?? null);
-                $v_medida = trim($v['medida'] ?? '');
-                $v_sku = trim($v['sku'] ?? '');
+                $v_nombre = trim((string)($v['nombre'] ?? ''));
+                $v_color = !empty($v['color']) ? trim((string)$v['color']) : null;
+                $v_medida = trim((string)($v['medida'] ?? ''));
+                $v_sku = trim((string)($v['sku'] ?? ''));
                 $v_pventa = floatval($v['precio_venta'] ?? 0);
                 $v_pmayorista = (isset($v['precio_mayorista']) && $v['precio_mayorista'] !== '' && $v['precio_mayorista'] !== null) ? floatval($v['precio_mayorista']) : null;
                 $v_stock = intval($v['stock_actual'] ?? 0);
@@ -809,18 +814,16 @@ if (
                     $skusUsadosEnLote[] = $v_sku;
                 }
 
-                // Procesar la imagen de la variante si fue adjuntada desde el JS
+                // Procesar la imagen de la variante si fue adjuntada desde el JS (auto-optimizada silenciosamente)
                 if ($idxImg !== null && isset($_FILES["variante_imagen_{$idxImg}"]) && $_FILES["variante_imagen_{$idxImg}"]["error"] === UPLOAD_ERR_OK) {
-                    if (!is_dir($directorio)) {
-                        mkdir($directorio, 0777, true);
-                    }
-
-                    $extVar = strtolower(pathinfo($_FILES["variante_imagen_{$idxImg}"]['name'], PATHINFO_EXTENSION));
-                    $nombreArchivoVar = 'variante_' . time() . '_' . uniqid() . '.' . $extVar;
-                    $rutaFisicaVar = $directorio . $nombreArchivoVar;
-
-                    if (move_uploaded_file($_FILES["variante_imagen_{$idxImg}"]['tmp_name'], $rutaFisicaVar)) {
-                        $v_imagen_url = 'uploads/productos/' . $nombreArchivoVar;
+                    $rutaOptVar = guardarYOptimizarImagenSubida(
+                        $_FILES["variante_imagen_{$idxImg}"],
+                        $directorio,
+                        'variante_',
+                        'uploads/productos/'
+                    );
+                    if ($rutaOptVar) {
+                        $v_imagen_url = $rutaOptVar;
                     }
                 }
 
@@ -939,11 +942,13 @@ if (
 ) {
 
     // Evitar que advertencias o errores de PHP rompan el JSON de respuesta
-    error_reporting(0);
+    error_reporting(E_ALL);
     @ini_set('display_errors', 0);
 
-    session_start();
-    header('Content-Type: application/json');
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+    header('Content-Type: application/json; charset=UTF-8');
 
     // Iniciar transacción para asegurar que todo se guarde correctamente o nada
     global $conn;
@@ -1024,25 +1029,19 @@ if (
             $_FILES['imagen']['error'] === UPLOAD_ERR_OK
         ) {
             $directorio = ROOT_PATH . '/uploads/productos/';
-
-            if (!is_dir($directorio)) {
-                mkdir($directorio, 0777, true);
-            }
-
-            $extension = strtolower(
-                pathinfo($_FILES['imagen']['name'], PATHINFO_EXTENSION)
+            $rutaBD = guardarYOptimizarImagenSubida(
+                $_FILES['imagen'],
+                $directorio,
+                'producto_',
+                'uploads/productos/'
             );
 
-            $nombreArchivo = 'producto_' . time() . '_' . uniqid() . '.' . $extension;
-            $rutaFisica = $directorio . $nombreArchivo;
-            $rutaBD = 'uploads/productos/' . $nombreArchivo;
-
-            if (move_uploaded_file($_FILES['imagen']['tmp_name'], $rutaFisica)) {
+            if ($rutaBD) {
                 if (!empty($anterior['imagen_url']) && $anterior['imagen_url'] !== $rutaBD) {
                     $imagenesARemover[] = $anterior['imagen_url'];
                 }
                 $imagen = $rutaBD;
-                $imagenAuditoria = $nombreArchivo;
+                $imagenAuditoria = basename($rutaBD);
             } else {
                 throw new Exception('No se pudo guardar la imagen principal');
             }
@@ -1136,16 +1135,14 @@ if (
                 $var_imagen_url = $variantes_db[$var_id] ?? null;
 
                 if ($idxImg !== null && isset($_FILES["variante_imagen_edit_{$idxImg}"]) && $_FILES["variante_imagen_edit_{$idxImg}"]["error"] === UPLOAD_ERR_OK) {
-                    if (!is_dir($directorioVar)) {
-                        mkdir($directorioVar, 0777, true);
-                    }
+                    $nuevaRutaVar = guardarYOptimizarImagenSubida(
+                        $_FILES["variante_imagen_edit_{$idxImg}"],
+                        $directorioVar,
+                        'variante_',
+                        'uploads/productos/'
+                    );
 
-                    $extVar = strtolower(pathinfo($_FILES["variante_imagen_edit_{$idxImg}"]['name'], PATHINFO_EXTENSION));
-                    $nombreArchivoVar = 'variante_' . time() . '_' . uniqid() . '.' . $extVar;
-                    $rutaFisicaVar = $directorioVar . $nombreArchivoVar;
-
-                    if (move_uploaded_file($_FILES["variante_imagen_edit_{$idxImg}"]['tmp_name'], $rutaFisicaVar)) {
-                        $nuevaRutaVar = 'uploads/productos/' . $nombreArchivoVar;
+                    if ($nuevaRutaVar) {
                         if (!empty($var_imagen_url) && $var_imagen_url !== $nuevaRutaVar) {
                             $imagenesARemover[] = $var_imagen_url;
                         }
@@ -1396,15 +1393,15 @@ while ($producto = $resultado->fetch_assoc()) :
     onclick="abrirModalVer(this)"
 
     data-imagen="<?= $imagen ?>"
-    data-nombre="<?= htmlspecialchars($producto['nombre']) ?>"
-    data-sku="<?= htmlspecialchars($producto['sku']) ?>"
-    data-precio="<?= number_format($producto['precio_venta'], 2) ?>"
-    data-categoria="<?= htmlspecialchars($producto['categoria'] ?? 'Sin categoría') ?>"
+    data-nombre="<?= htmlspecialchars((string)($producto['nombre'] ?? '')) ?>"
+    data-sku="<?= htmlspecialchars((string)($producto['sku'] ?? '')) ?>"
+    data-precio="<?= number_format((float)($producto['precio_venta'] ?? 0), 2) ?>"
+    data-categoria="<?= htmlspecialchars((string)($producto['categoria'] ?? 'Sin categoría')) ?>"
     data-stock="<?= $producto['stock_actual'] ?>"
     data-stock-minimo="<?= $producto['stock_minimo'] ?>"
     data-stock-maximo="<?= $producto['stock_maximo'] ?>"
     data-estado="<?= $producto['activo'] == 1 ? 'Activo' : 'Inactivo' ?>"
-    data-descripcion="<?= htmlspecialchars($producto['descripcion']) ?>"
+    data-descripcion="<?= htmlspecialchars((string)($producto['descripcion'] ?? '')) ?>"
 >
 
     <!-- PRODUCTO -->
@@ -1415,16 +1412,16 @@ while ($producto = $resultado->fetch_assoc()) :
                 <img
                     src="<?= $imagen ?>"
                     class="w-full h-full object-cover"
-                    alt="<?= htmlspecialchars($producto['nombre']) ?>" />
+                    alt="<?= htmlspecialchars((string)($producto['nombre'] ?? '')) ?>" />
             </div>
 
             <div>
                 <div class="font-medium text-primary">
-                    <?= htmlspecialchars($producto['nombre']) ?>
+                    <?= htmlspecialchars((string)($producto['nombre'] ?? '')) ?>
                 </div>
 
                 <div class="text-xs text-on-surface-variant">
-                    <?= htmlspecialchars($producto['descripcion']) ?>
+                    <?= htmlspecialchars((string)($producto['descripcion'] ?? '')) ?>
                 </div>
             </div>
 
@@ -1433,7 +1430,7 @@ while ($producto = $resultado->fetch_assoc()) :
 
     <!-- SKU -->
     <td class="py-4 px-6">
-        <?= htmlspecialchars($producto['sku']) ?>
+        <?= htmlspecialchars((string)($producto['sku'] ?? '')) ?>
     </td>
 
     <!-- CATEGORÍA -->

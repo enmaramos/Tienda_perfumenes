@@ -1,16 +1,17 @@
 <?php
 include 'includes/auth.php';
-include 'includes/head.php';
-include 'includes/menu.php';
 include("../../config/conexion.php");
-require_once("../../controllers/backup_helper.php");
-require_once("../../controllers/limpiar_imagenes.php");
 
-// Proteger acceso exclusivo para Administrador
-if (!$es_admin) {
+// Proteger acceso exclusivo para Super Administrador (Enmanuel Serrano)
+if (!esSuperAdmin($conn)) {
     header('Location: dashboard.php');
     exit;
 }
+
+include 'includes/head.php';
+include 'includes/menu.php';
+require_once("../../controllers/backup_helper.php");
+require_once("../../controllers/limpiar_imagenes.php");
 
 // Parámetros de filtrado
 $filtroFecha = isset($_GET['fecha']) ? trim($_GET['fecha']) : '';

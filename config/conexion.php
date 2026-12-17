@@ -62,6 +62,44 @@ if (!function_exists('obtenerExigirCajaAdmin')) {
     }
 }
 
+// 6. Helper global: Super Administrador / Soporte Técnico (acceso exclusivo a Respaldos y Optimización de Imágenes)
+if (!defined('SUPER_ADMIN_EMAIL')) {
+    define('SUPER_ADMIN_EMAIL', 'mcdavo1309@gmail.com');
+}
+
+if (!function_exists('esSuperAdmin')) {
+    function esSuperAdmin($conn = null) {
+        $uid = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
+        if ($uid <= 0) {
+            return false;
+        }
+
+        $emailSesion = strtolower(trim((string)($_SESSION['email'] ?? ($_SESSION['email_usuario'] ?? ''))));
+        if ($emailSesion === strtolower(SUPER_ADMIN_EMAIL)) {
+            return true;
+        }
+
+        // Verificar contra la base de datos por si el correo se actualizó en caliente
+        if ($conn && !$conn->connect_error) {
+            $stmtSA = @$conn->prepare("SELECT email FROM usuarios WHERE id = ? AND activo = 1 LIMIT 1");
+            if ($stmtSA) {
+                $stmtSA->bind_param("i", $uid);
+                $stmtSA->execute();
+                $resSA = $stmtSA->get_result();
+                if ($resSA && $rowSA = $resSA->fetch_assoc()) {
+                    $emailDb = strtolower(trim((string)($rowSA['email'] ?? '')));
+                    $_SESSION['email'] = $rowSA['email'];
+                    $stmtSA->close();
+                    return $emailDb === strtolower(SUPER_ADMIN_EMAIL);
+                }
+                $stmtSA->close();
+            }
+        }
+
+        return false;
+    }
+}
+
 // ============================================================================
 // CONFIGURACIÓN DE RUTAS DINÁMICAS Y PORTABILIDAD (LOCAL & PRODUCCIÓN)
 // ============================================================================

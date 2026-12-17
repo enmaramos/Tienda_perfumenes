@@ -56,7 +56,18 @@ if ($prod_id > 0) {
     $stmt = $conn->prepare("SELECT p.*, c.nombre AS categoria_nombre 
                             FROM productos p 
                             LEFT JOIN categorias c ON p.categoria_id = c.id 
-                            WHERE p.id = ? AND p.activo = 1 LIMIT 1");
+                            WHERE p.id = ?
+                              AND p.activo = 1
+                              AND (
+                                  COALESCE(p.stock_actual, 0) > 0
+                                  OR EXISTS (
+                                      SELECT 1 FROM variantes_producto vp
+                                      WHERE vp.producto_id = p.id
+                                        AND vp.activo = 1
+                                        AND COALESCE(vp.stock_actual, 0) > 0
+                                  )
+                              )
+                            LIMIT 1");
     $stmt->bind_param("i", $prod_id);
     $stmt->execute();
     $res_prod = $stmt->get_result();
@@ -103,8 +114,8 @@ if ($producto) {
 if ($producto) {
     $producto['imagen_url'] = resolverUrlImagen($producto['imagen_url']);
 
-    // 2. Cargar variantes activas del producto
-    $stmt_v = $conn->prepare("SELECT * FROM variantes_producto WHERE producto_id = ? AND activo = 1 ORDER BY precio_venta ASC");
+    // 2. Cargar variantes activas con stock disponible del producto
+    $stmt_v = $conn->prepare("SELECT * FROM variantes_producto WHERE producto_id = ? AND activo = 1 AND COALESCE(stock_actual, 0) > 0 ORDER BY precio_venta ASC");
     $stmt_v->bind_param("i", $producto['id']);
     $stmt_v->execute();
     $res_v = $stmt_v->get_result();
@@ -185,18 +196,19 @@ if ($producto) {
     }
     unset($v);
 
-    // 4. Productos recomendados de alta velocidad
+    // 4. Productos recomendados de alta velocidad (solo con stock disponible)
     $cat_id = intval($producto['categoria_id'] ?? 0);
+    $filtroStockRel = "AND p.precio_venta > 0 AND (COALESCE(p.stock_actual, 0) > 0 OR EXISTS (SELECT 1 FROM variantes_producto vp WHERE vp.producto_id = p.id AND vp.activo = 1 AND COALESCE(vp.stock_actual, 0) > 0))";
     $sql_rel = ($cat_id > 0)
         ? "SELECT p.id, p.nombre, p.precio_venta, p.imagen_url, c.nombre AS categoria_nombre 
            FROM productos p 
            LEFT JOIN categorias c ON p.categoria_id = c.id 
-           WHERE p.activo = 1 AND p.categoria_id = $cat_id AND p.id != {$producto['id']} 
+           WHERE p.activo = 1 $filtroStockRel AND p.categoria_id = $cat_id AND p.id != {$producto['id']} 
            ORDER BY p.id DESC LIMIT 4"
         : "SELECT p.id, p.nombre, p.precio_venta, p.imagen_url, c.nombre AS categoria_nombre 
            FROM productos p 
            LEFT JOIN categorias c ON p.categoria_id = c.id 
-           WHERE p.activo = 1 AND p.id != {$producto['id']} 
+           WHERE p.activo = 1 $filtroStockRel AND p.id != {$producto['id']} 
            ORDER BY p.id DESC LIMIT 4";
     $res_rel = $conn->query($sql_rel);
     if ($res_rel) {
@@ -217,6 +229,11 @@ if ($producto) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title><?= $producto ? htmlspecialchars($producto['nombre']) . ' — ' . htmlspecialchars($nombre_tienda_web) : 'Perfume no encontrado — ' . htmlspecialchars($nombre_tienda_web); ?></title>
+
+  <!-- Favicon del sistema -->
+  <link rel="icon" type="image/png" sizes="192x192" href="<?= BASE_PATH ?>/assets/img/pwa-icon-192.png" />
+  <link rel="shortcut icon" type="image/png" href="<?= BASE_PATH ?>/assets/img/pwa-icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="<?= BASE_PATH ?>/assets/img/apple-touch-icon.png" />
 
   <!-- Preconnects para optimizar velocidad de carga -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
