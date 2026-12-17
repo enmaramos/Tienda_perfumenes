@@ -184,44 +184,53 @@ if (!function_exists('optimizarImagenGD')) {
         $altoDespues  = $altoAntes;
         $maxLado = max(0, intval($maxLado));
 
-        if ($maxLado > 0 && ($anchoAntes > $maxLado || $altoAntes > $maxLado)) {
+        $necesitaResize = ($maxLado > 0 && ($anchoAntes > $maxLado || $altoAntes > $maxLado));
+        if ($necesitaResize) {
             $ratio = min($maxLado / $anchoAntes, $maxLado / $altoAntes);
             $anchoDespues = max(1, (int)round($anchoAntes * $ratio));
             $altoDespues  = max(1, (int)round($altoAntes * $ratio));
         }
 
-        $lienzo = imagecreatetruecolor($anchoDespues, $altoDespues);
-        if (!$lienzo) {
+        // Si NO se redimensiona y NO requiere fondo blanco (JPG), usar el recurso original directo
+        // para evitar un remuestreo innecesario que suavice bordes o textos finos.
+        if (!$necesitaResize && $formato !== 'jpg') {
+            $lienzo = $imgOrigen;
+            imagealphablending($lienzo, false);
+            imagesavealpha($lienzo, true);
+        } else {
+            $lienzo = imagecreatetruecolor($anchoDespues, $altoDespues);
+            if (!$lienzo) {
+                if (PHP_VERSION_ID < 80000 && function_exists('imagedestroy')) {
+                    imagedestroy($imgOrigen);
+                }
+                unset($imgOrigen);
+                return ['ok' => false, 'mensaje' => 'No se pudo crear el lienzo para optimizar la imagen.'];
+            }
+
+            if ($formato === 'jpg') {
+                // Fondo blanco limpio para evitar fondo negro si venía de PNG/WebP transparente
+                $blanco = imagecolorallocate($lienzo, 255, 255, 255);
+                imagefill($lienzo, 0, 0, $blanco);
+            } else {
+                imagealphablending($lienzo, false);
+                imagesavealpha($lienzo, true);
+                $transparente = imagecolorallocatealpha($lienzo, 0, 0, 0, 127);
+                imagefill($lienzo, 0, 0, $transparente);
+            }
+
+            imagecopyresampled(
+                $lienzo,
+                $imgOrigen,
+                0, 0, 0, 0,
+                $anchoDespues, $altoDespues,
+                $anchoAntes, $altoAntes
+            );
+
             if (PHP_VERSION_ID < 80000 && function_exists('imagedestroy')) {
                 imagedestroy($imgOrigen);
             }
             unset($imgOrigen);
-            return ['ok' => false, 'mensaje' => 'No se pudo crear el lienzo para optimizar la imagen.'];
         }
-
-        if ($formato === 'jpg') {
-            // Fondo blanco limpio para evitar fondo negro si venía de PNG/WebP transparente
-            $blanco = imagecolorallocate($lienzo, 255, 255, 255);
-            imagefill($lienzo, 0, 0, $blanco);
-        } else {
-            imagealphablending($lienzo, false);
-            imagesavealpha($lienzo, true);
-            $transparente = imagecolorallocatealpha($lienzo, 0, 0, 0, 127);
-            imagefill($lienzo, 0, 0, $transparente);
-        }
-
-        imagecopyresampled(
-            $lienzo,
-            $imgOrigen,
-            0, 0, 0, 0,
-            $anchoDespues, $altoDespues,
-            $anchoAntes, $altoAntes
-        );
-
-        if (PHP_VERSION_ID < 80000 && function_exists('imagedestroy')) {
-            imagedestroy($imgOrigen);
-        }
-        unset($imgOrigen);
 
         $calidad = max(40, min(95, intval($calidad)));
         $rutaFinal = $rutaDestinoSinExt . '.' . $formato;
@@ -233,9 +242,11 @@ if (!function_exists('optimizarImagenGD')) {
                 $guardado = @imagewebp($lienzo, $rutaTmp, $calidad);
                 break;
             case 'avif':
-                $guardado = @imageavif($lienzo, $rutaTmp, $calidad);
+                // Speed 4 logra compresión óptima en una sola pasada sin sacrificar nitidez
+                $guardado = @imageavif($lienzo, $rutaTmp, $calidad, 4);
                 break;
             case 'jpg':
+                @imageinterlace($lienzo, true);
                 $guardado = @imagejpeg($lienzo, $rutaTmp, $calidad);
                 break;
             case 'png':
@@ -320,12 +331,12 @@ if (!function_exists('guardarYOptimizarImagenSubida')) {
             return null;
         }
 
-        // Parámetros de auto-optimización silenciosa
-        $calidad = intval($opciones['calidad'] ?? 82);
+        // Parámetros de auto-optimización silenciosa (86% preserva nitidez sin pérdida visible)
+        $calidad = intval($opciones['calidad'] ?? 86);
         $maxLado = intval($opciones['max_lado'] ?? 1200);
         $soporte = obtenerSoporteImagenesServidor();
 
-        // Optimizar a WebP si el servidor soporta GD + WebP (no re-convertir GIF animados)
+        // Optimizar a WebP si el servidor soporta GD + WebP (no re-convertir GIF animados ni AVIF livianos)
         if ($soporte['gd_activo'] && $soporte['webp'] && $extOriginal !== 'gif') {
             $infoImg = @getimagesize($rutaFisOrig);
             $bytesOrig = (int)@filesize($rutaFisOrig);
@@ -334,9 +345,9 @@ if (!function_exists('guardarYOptimizarImagenSubida')) {
 
             $necesitaRedimensionar = ($maxLado > 0 && ($anchoOrig > $maxLado || $altoOrig > $maxLado));
             $esFormatoPesado       = in_array($extOriginal, ['jpg', 'jpeg', 'png'], true);
-            $esMuyPesada           = ($bytesOrig > 180 * 1024); // > 180 KB
+            $esMuyPesada           = ($bytesOrig > 220 * 1024); // > 220 KB
 
-            if ($esFormatoPesado || $necesitaRedimensionar || $esMuyPesada) {
+            if ($esFormatoPesado || $necesitaRedimensionar || ($extOriginal === 'webp' && $esMuyPesada)) {
                 $baseOpt = $baseNombre . '_opt';
                 $resOpt  = optimizarImagenGD($rutaFisOrig, $directorioFisico . $baseOpt, 'webp', $calidad, $maxLado);
 

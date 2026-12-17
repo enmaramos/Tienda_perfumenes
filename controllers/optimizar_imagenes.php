@@ -334,7 +334,7 @@ if (
     if ($accion === 'optimizar_una' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $rutaRel = normalizarRutaRelativaUpload($_POST['ruta'] ?? '');
         $formato = strtolower(trim($_POST['formato'] ?? 'webp'));
-        $calidad = max(50, min(95, intval($_POST['calidad'] ?? 82)));
+        $calidad = max(50, min(95, intval($_POST['calidad'] ?? 86)));
         $maxLado = max(0, min(3000, intval($_POST['max_lado'] ?? 1200)));
         $forzar  = !empty($_POST['forzar']);
 
@@ -361,6 +361,27 @@ if (
         $formatoNorm = ($formato === 'jpeg') ? 'jpg' : $formato;
         $mismoArchivo = ($extActual === $formatoNorm);
 
+        // Protección contra degradación por recompresión repetida (generation loss):
+        // Si ya está en el formato destino, NO excede el tamaño máximo y ya es liviana (< 150 KB),
+        // evitar recomprimirla una y otra vez para no degradar nitidez ni bajar 1-2 KB por clic.
+        $bytesAntesPre = (int)@filesize($rutaFisicaOrigen);
+        $infoPre       = @getimagesize($rutaFisicaOrigen);
+        $anchoPre      = intval($infoPre[0] ?? 0);
+        $altoPre       = intval($infoPre[1] ?? 0);
+        $requiereResizePre = ($maxLado > 0 && ($anchoPre > $maxLado || $altoPre > $maxLado));
+
+        if (!$forzar && $mismoArchivo && !$requiereResizePre && in_array($formatoNorm, ['webp', 'avif'], true) && $bytesAntesPre < 153600) {
+            echo json_encode([
+                'status'        => 'skipped',
+                'message'       => 'Esta imagen ya está optimizada al máximo en ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($bytesAntesPre) . ') sin sacrificar calidad.',
+                'bytes_antes'   => $bytesAntesPre,
+                'bytes_despues' => $bytesAntesPre,
+                'ahorro_bytes'  => 0,
+                'ahorro_pct'    => 0,
+            ]);
+            exit;
+        }
+
         // Si ya existe otro archivo distinto con el mismo nombre y la extensión destino, usar sufijo único
         $baseDestinoSinExt = $dirArchivo . DIRECTORY_SEPARATOR . $nombreSinEx;
         if (!$mismoArchivo && is_file($baseDestinoSinExt . '.' . $formatoNorm)) {
@@ -381,17 +402,35 @@ if (
         }
 
         $redimensionada = ($res['ancho_despues'] < $res['ancho_antes'] || $res['alto_despues'] < $res['alto_antes']);
+        $ahorroBytes    = (int)$res['ahorro_bytes'];
+        $ahorroPct      = (float)$res['ahorro_pct'];
 
-        // Si el archivo resultante pesa más que el original y no fue forzado ni cambió de formato/tamaño
-        if (!$forzar && $mismoArchivo && !$redimensionada && $res['bytes_despues'] >= $res['bytes_antes']) {
+        // Regla anti-recompresión repetida:
+        // 1) Si ya era el mismo formato y NO se redimensionó, exigir al menos 12% y 15 KB de ahorro real;
+        //    de lo contrario, significa que ya estaba al tope óptimo y recomprimirla solo degrada calidad.
+        if (!$forzar && $mismoArchivo && !$redimensionada && ($ahorroBytes < 15360 || $ahorroPct < 12.0)) {
             @unlink($res['ruta_final']);
             echo json_encode([
-                'status'       => 'skipped',
-                'message'      => 'La imagen ya está optimizada en este formato y tamaño.',
-                'bytes_antes'  => $res['bytes_antes'],
-                'bytes_despues'=> $res['bytes_antes'],
-                'ahorro_bytes' => 0,
-                'ahorro_pct'   => 0,
+                'status'        => 'skipped',
+                'message'       => 'La imagen ya está optimizada al tope en ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($res['bytes_antes']) . '). No se recomprimió para proteger la calidad.',
+                'bytes_antes'   => $res['bytes_antes'],
+                'bytes_despues' => $res['bytes_antes'],
+                'ahorro_bytes'  => 0,
+                'ahorro_pct'    => 0,
+            ]);
+            exit;
+        }
+
+        // 2) Si cambió de formato sin redimensionar pero el nuevo archivo pesó más que el original, conservar el original.
+        if (!$forzar && !$mismoArchivo && !$redimensionada && $res['bytes_despues'] >= $res['bytes_antes']) {
+            @unlink($res['ruta_final']);
+            echo json_encode([
+                'status'        => 'skipped',
+                'message'       => 'El archivo original (' . strtoupper($extActual) . ' · ' . formatearBytesOpt($res['bytes_antes']) . ') ya pesa menos que la versión ' . strtoupper($formatoNorm) . '. Se conservó el original para mantener la máxima calidad.',
+                'bytes_antes'   => $res['bytes_antes'],
+                'bytes_despues' => $res['bytes_antes'],
+                'ahorro_bytes'  => 0,
+                'ahorro_pct'    => 0,
             ]);
             exit;
         }

@@ -195,9 +195,9 @@ $huerfanas  = escanearImagenesHuerfanas($conn);
                         Nivel de Calidad
                     </label>
                     <select id="opt-calidad" class="w-full bg-white border border-rose-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-noir focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer">
-                        <option value="72">72% — Ultra liviano (máximo ahorro)</option>
-                        <option value="82" selected>82% — Equilibrado (Recomendado)</option>
-                        <option value="90">90% — Alta fidelidad visual</option>
+                        <option value="78">78% — Compresión fuerte (máximo ahorro)</option>
+                        <option value="86" selected>86% — Alta nitidez (Recomendado · sin pérdida visible)</option>
+                        <option value="92">92% — Máxima fidelidad visual</option>
                     </select>
                 </div>
 
@@ -301,12 +301,17 @@ $huerfanas  = escanearImagenesHuerfanas($conn);
                         ?>
                             <tr class="fila-imagen-opt hover:bg-rose-50/40 transition-colors"
                                 data-ruta="<?= htmlspecialchars($it['ruta_relativa']) ?>"
+                                data-titulo="<?= htmlspecialchars($it['nombre']) ?>"
+                                data-preview-url="<?= htmlspecialchars($urlPreview) ?>"
+                                data-info="<?= htmlspecialchars($it['formato'] . ' · ' . $it['tamano_formateado'] . ' · ' . $it['dimensiones']) ?>"
                                 data-nombre="<?= htmlspecialchars(strtolower($it['nombre'])) ?>"
                                 data-search="<?= htmlspecialchars(strtolower($it['nombre'] . ' ' . $it['sku'] . ' ' . $it['archivo'] . ' ' . $it['formato'])) ?>"
                                 data-formato="<?= htmlspecialchars($it['formato_clave']) ?>"
                                 data-moderno="<?= $it['es_moderno'] ? '1' : '0' ?>"
                                 data-nivel="<?= htmlspecialchars($it['nivel_peso']) ?>"
                                 data-bytes="<?= intval($it['tamano_bytes']) ?>"
+                                data-ancho="<?= intval($it['ancho']) ?>"
+                                data-alto="<?= intval($it['alto']) ?>"
                                 data-existe="<?= $it['existe'] ? '1' : '0' ?>">
 
                                 <td class="py-3.5 px-4 text-center">
@@ -320,7 +325,8 @@ $huerfanas  = escanearImagenesHuerfanas($conn);
 
                                 <td class="py-3.5 px-4">
                                     <div class="flex items-center gap-3">
-                                        <div onclick="verImagenAmpliada('<?= htmlspecialchars($urlPreview, ENT_QUOTES) ?>', '<?= htmlspecialchars($it['nombre'], ENT_QUOTES) ?>', '<?= htmlspecialchars($it['tamano_formateado'] . ' · ' . $it['dimensiones'], ENT_QUOTES) ?>')"
+                                        <div onclick="abrirVisorDesdeFila(this)"
+                                            title="Clic para inspeccionar con zoom"
                                             class="w-12 h-12 rounded-2xl bg-white border border-rose-200 overflow-hidden shrink-0 flex items-center justify-center p-1 cursor-zoom-in hover:ring-2 hover:ring-rose-300 transition shadow-2xs">
                                             <?php if ($it['existe']): ?>
                                                 <img src="<?= htmlspecialchars($urlPreview) ?>" alt="<?= htmlspecialchars($it['nombre']) ?>" loading="lazy" class="img-thumb-opt w-full h-full object-contain">
@@ -474,6 +480,70 @@ $huerfanas  = escanearImagenesHuerfanas($conn);
     </div>
 </div>
 
+<!-- ======================= MODAL: VISOR INTERACTIVO CON ZOOM Y ARRASTRE ======================= -->
+<div id="modal-visor-zoom" class="hidden fixed inset-0 z-[110] flex-col bg-noir/90 backdrop-blur-md select-none">
+    <!-- Barra superior -->
+    <div class="px-4 sm:px-6 py-3 bg-noir/95 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 shrink-0 text-white">
+        <div class="min-w-0 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-600/20 border border-rose-400/30 text-rose-300 flex items-center justify-center shrink-0">
+                <i class="ph-bold ph-magnifying-glass-plus text-lg"></i>
+            </div>
+            <div class="min-w-0">
+                <h4 id="visor-zoom-titulo" class="font-serif font-bold text-sm sm:text-base text-white truncate max-w-[240px] sm:max-w-md">Inspector de Imagen</h4>
+                <p id="visor-zoom-info" class="text-[11px] text-zinc-400 font-mono truncate">—</p>
+            </div>
+        </div>
+
+        <!-- Controles de Zoom y Fondo -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <!-- Controles de zoom -->
+            <div class="inline-flex items-center bg-white/10 border border-white/15 rounded-xl p-1 gap-1">
+                <button type="button" onclick="ajustarZoomVisor(-0.5)" title="Alejar (-)" class="w-7 h-7 rounded-lg hover:bg-white/15 text-white flex items-center justify-center cursor-pointer transition">
+                    <i class="ph-bold ph-minus text-xs"></i>
+                </button>
+                <span id="visor-zoom-porcentaje" class="px-2 text-[11px] font-mono font-bold text-amber-300 min-w-[48px] text-center">100%</span>
+                <button type="button" onclick="ajustarZoomVisor(0.5)" title="Acercar (+)" class="w-7 h-7 rounded-lg hover:bg-white/15 text-white flex items-center justify-center cursor-pointer transition">
+                    <i class="ph-bold ph-plus text-xs"></i>
+                </button>
+            </div>
+
+            <!-- Accesos rápidos de zoom -->
+            <div class="hidden md:inline-flex items-center bg-white/10 border border-white/15 rounded-xl p-1 gap-1 text-[10px] font-bold">
+                <button type="button" onclick="fijarZoomVisor(1)" class="px-2 py-1 rounded-lg hover:bg-white/15 text-zinc-200 cursor-pointer transition">100%</button>
+                <button type="button" onclick="fijarZoomVisor(2)" class="px-2 py-1 rounded-lg hover:bg-white/15 text-zinc-200 cursor-pointer transition">200%</button>
+                <button type="button" onclick="fijarZoomVisor(3.5)" class="px-2 py-1 rounded-lg hover:bg-white/15 text-zinc-200 cursor-pointer transition">350%</button>
+            </div>
+
+            <!-- Selector de fondo para inspeccionar bordes/transparencia -->
+            <div class="inline-flex items-center bg-white/10 border border-white/15 rounded-xl p-1 gap-1 text-[10px] font-bold">
+                <button type="button" onclick="cambiarFondoVisor('cuadricula')" id="btn-bg-cuadricula" title="Fondo cuadrícula (transparencia)" class="px-2 py-1 rounded-lg bg-rose-600 text-white cursor-pointer transition">Transp.</button>
+                <button type="button" onclick="cambiarFondoVisor('claro')" id="btn-bg-claro" title="Fondo blanco" class="px-2 py-1 rounded-lg hover:bg-white/15 text-zinc-200 cursor-pointer transition">Claro</button>
+                <button type="button" onclick="cambiarFondoVisor('oscuro')" id="btn-bg-oscuro" title="Fondo oscuro" class="px-2 py-1 rounded-lg hover:bg-white/15 text-zinc-200 cursor-pointer transition">Oscuro</button>
+            </div>
+
+            <!-- Botón cerrar -->
+            <button type="button" onclick="cerrarVisorZoom()" title="Cerrar (Esc)" class="w-9 h-9 rounded-xl bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer transition shadow-sm">
+                <i class="ph-bold ph-x text-base"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Área interactiva de zoom y arrastre -->
+    <div id="visor-zoom-stage"
+        class="flex-1 relative overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing"
+        style="touch-action: none; background-color: #f3f4f6; background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%); background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0px;">
+        <img id="visor-zoom-img" src="" alt="Vista ampliada" draggable="false"
+            class="max-w-[88vw] max-h-[76vh] object-contain pointer-events-none will-change-transform transition-transform duration-75 ease-out shadow-xl">
+    </div>
+
+    <!-- Barra inferior de ayuda -->
+    <div class="px-4 py-2 bg-noir/95 border-t border-white/10 text-center text-[11px] text-zinc-400 shrink-0">
+        Usa la <strong class="text-zinc-200">rueda del mouse</strong> o los botones <strong class="text-zinc-200">+ / −</strong> para hacer zoom (hasta 500%) ·
+        <strong class="text-zinc-200">Arrastra la imagen</strong> para revisar todos los bordes y detalles ·
+        <strong class="text-zinc-200">Doble clic</strong> para acercar o restablecer.
+    </div>
+</div>
+
 <script>
 const BASE_PATH_OPT = <?= json_encode(BASE_PATH) ?>;
 const SOPORTE_GD = <?= json_encode($soporte) ?>;
@@ -485,26 +555,235 @@ function formatearBytesJS(bytes) {
     return bytes + ' B';
 }
 
+/* ==========================================================================
+   VISOR INTERACTIVO DE IMÁGENES CON ZOOM (100%–500%) Y ARRASTRE LIBRE (PAN)
+   ========================================================================== */
+const visorState = {
+    scale: 1,
+    tx: 0,
+    ty: 0,
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    pinchDist: 0,
+    pinchScale: 1
+};
+
+function aplicarTransformVisor(conTransicion = false) {
+    const img = document.getElementById('visor-zoom-img');
+    const lbl = document.getElementById('visor-zoom-porcentaje');
+    const stage = document.getElementById('visor-zoom-stage');
+    if (!img) return;
+
+    if (visorState.scale <= 1) {
+        visorState.scale = 1;
+        visorState.tx = 0;
+        visorState.ty = 0;
+    }
+
+    img.style.transition = conTransicion ? 'transform 140ms ease-out' : 'none';
+    img.style.transform = `translate3d(${visorState.tx}px, ${visorState.ty}px, 0) scale(${visorState.scale})`;
+    if (lbl) lbl.textContent = `${Math.round(visorState.scale * 100)}%`;
+    if (stage) {
+        stage.style.cursor = visorState.scale > 1
+            ? (visorState.dragging ? 'grabbing' : 'grab')
+            : 'zoom-in';
+    }
+}
+
+function fijarZoomVisor(nuevoScale) {
+    const clamped = Math.max(1, Math.min(5, Number(nuevoScale) || 1));
+    if (clamped === 1) {
+        visorState.tx = 0;
+        visorState.ty = 0;
+    } else if (visorState.scale > 0) {
+        const factor = clamped / visorState.scale;
+        visorState.tx *= factor;
+        visorState.ty *= factor;
+    }
+    visorState.scale = clamped;
+    aplicarTransformVisor(true);
+}
+
+function ajustarZoomVisor(delta) {
+    fijarZoomVisor(Math.round((visorState.scale + delta) * 100) / 100);
+}
+
+function cambiarFondoVisor(modo) {
+    const stage = document.getElementById('visor-zoom-stage');
+    if (!stage) return;
+
+    ['cuadricula', 'claro', 'oscuro'].forEach(m => {
+        const b = document.getElementById(`btn-bg-${m}`);
+        if (!b) return;
+        b.className = (m === modo)
+            ? 'px-2 py-1 rounded-lg bg-rose-600 text-white cursor-pointer transition'
+            : 'px-2 py-1 rounded-lg hover:bg-white/15 text-zinc-200 cursor-pointer transition';
+    });
+
+    if (modo === 'claro') {
+        stage.style.backgroundImage = 'none';
+        stage.style.backgroundColor = '#ffffff';
+    } else if (modo === 'oscuro') {
+        stage.style.backgroundImage = 'none';
+        stage.style.backgroundColor = '#09090b';
+    } else {
+        stage.style.backgroundColor = '#f3f4f6';
+        stage.style.backgroundImage = 'linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)';
+        stage.style.backgroundSize = '20px 20px';
+        stage.style.backgroundPosition = '0 0, 0 10px, 10px -10px, -10px 0px';
+    }
+}
+
 function verImagenAmpliada(src, titulo, info) {
-    Swal.fire({
-        title: titulo,
-        text: info,
-        imageUrl: src,
-        imageAlt: titulo,
-        imageHeight: 360,
-        confirmButtonText: 'Cerrar',
-        confirmButtonColor: '#e11d48',
-        customClass: {
-            popup: 'rounded-3xl border border-rose-200 shadow-2xl',
-            image: 'rounded-2xl object-contain bg-rose-50/40 p-2'
+    const modal = document.getElementById('modal-visor-zoom');
+    const img   = document.getElementById('visor-zoom-img');
+    const tEl   = document.getElementById('visor-zoom-titulo');
+    const iEl   = document.getElementById('visor-zoom-info');
+    if (!modal || !img) return;
+
+    img.src = src;
+    img.alt = titulo || 'Imagen';
+    if (tEl) tEl.textContent = titulo || 'Inspector de Imagen';
+    if (iEl) iEl.textContent = info || '';
+
+    visorState.scale = 1;
+    visorState.tx = 0;
+    visorState.ty = 0;
+    visorState.dragging = false;
+    aplicarTransformVisor(false);
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function abrirVisorDesdeFila(el) {
+    const tr = el.closest('tr.fila-imagen-opt');
+    if (!tr || tr.dataset.existe !== '1') return;
+    verImagenAmpliada(tr.dataset.previewUrl, tr.dataset.titulo, tr.dataset.info);
+}
+
+function cerrarVisorZoom() {
+    const modal = document.getElementById('modal-visor-zoom');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function initEventosVisorZoom() {
+    const stage = document.getElementById('visor-zoom-stage');
+    if (!stage) return;
+
+    // Rueda del mouse para zoom suave hacia el punto donde está el cursor
+    stage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+        const nuevaEscala = Math.max(1, Math.min(5, visorState.scale * factor));
+        if (nuevaEscala === visorState.scale) return;
+
+        if (nuevaEscala === 1) {
+            visorState.tx = 0;
+            visorState.ty = 0;
+        } else {
+            const rect = stage.getBoundingClientRect();
+            const cx = e.clientX - (rect.left + rect.width / 2);
+            const cy = e.clientY - (rect.top + rect.height / 2);
+            const ratio = nuevaEscala / visorState.scale;
+            visorState.tx = cx - (cx - visorState.tx) * ratio;
+            visorState.ty = cy - (cy - visorState.ty) * ratio;
         }
+        visorState.scale = nuevaEscala;
+        aplicarTransformVisor(false);
+    }, { passive: false });
+
+    // Doble clic alterna 100% <-> 250%
+    stage.addEventListener('dblclick', (e) => {
+        if (visorState.scale > 1.1) {
+            fijarZoomVisor(1);
+        } else {
+            const rect = stage.getBoundingClientRect();
+            const cx = e.clientX - (rect.left + rect.width / 2);
+            const cy = e.clientY - (rect.top + rect.height / 2);
+            visorState.scale = 2.5;
+            visorState.tx = -cx * 1.5;
+            visorState.ty = -cy * 1.5;
+            aplicarTransformVisor(true);
+        }
+    });
+
+    // Arrastrar con mouse (pan)
+    stage.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || visorState.scale <= 1) return;
+        visorState.dragging = true;
+        visorState.startX = e.clientX - visorState.tx;
+        visorState.startY = e.clientY - visorState.ty;
+        aplicarTransformVisor(false);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!visorState.dragging) return;
+        visorState.tx = e.clientX - visorState.startX;
+        visorState.ty = e.clientY - visorState.startY;
+        aplicarTransformVisor(false);
+    });
+
+    window.addEventListener('mouseup', () => {
+        if (!visorState.dragging) return;
+        visorState.dragging = false;
+        aplicarTransformVisor(false);
+    });
+
+    // Soporte táctil (arrastre 1 dedo + pellizco 2 dedos)
+    stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1 && visorState.scale > 1) {
+            visorState.dragging = true;
+            visorState.startX = e.touches[0].clientX - visorState.tx;
+            visorState.startY = e.touches[0].clientY - visorState.ty;
+        } else if (e.touches.length === 2) {
+            visorState.dragging = false;
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            visorState.pinchDist = Math.hypot(dx, dy);
+            visorState.pinchScale = visorState.scale;
+        }
+    }, { passive: true });
+
+    stage.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && visorState.dragging) {
+            e.preventDefault();
+            visorState.tx = e.touches[0].clientX - visorState.startX;
+            visorState.ty = e.touches[0].clientY - visorState.startY;
+            aplicarTransformVisor(false);
+        } else if (e.touches.length === 2 && visorState.pinchDist > 0) {
+            e.preventDefault();
+            const dx = e.touches[0].clientX - e.touches[1].clientX;
+            const dy = e.touches[0].clientY - e.touches[1].clientY;
+            const dist = Math.hypot(dx, dy);
+            visorState.scale = Math.max(1, Math.min(5, visorState.pinchScale * (dist / visorState.pinchDist)));
+            aplicarTransformVisor(false);
+        }
+    }, { passive: false });
+
+    stage.addEventListener('touchend', () => {
+        visorState.dragging = false;
+        visorState.pinchDist = 0;
+    });
+
+    // Atajos de teclado cuando el visor está abierto
+    document.addEventListener('keydown', (e) => {
+        const modal = document.getElementById('modal-visor-zoom');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') cerrarVisorZoom();
+        else if (e.key === '+' || e.key === '=') ajustarZoomVisor(0.5);
+        else if (e.key === '-') ajustarZoomVisor(-0.5);
+        else if (e.key === '0') fijarZoomVisor(1);
     });
 }
 
 function obtenerOpcionesOpt() {
     return {
         formato: document.getElementById('opt-formato')?.value || 'webp',
-        calidad: document.getElementById('opt-calidad')?.value || '82',
+        calidad: document.getElementById('opt-calidad')?.value || '86',
         max_lado: document.getElementById('opt-max-lado')?.value || '1200'
     };
 }
@@ -613,12 +892,22 @@ function actualizarFilasPorRuta(rutaAnterior, data) {
     filas.forEach(tr => {
         if ((tr.dataset.ruta || '').toLowerCase() !== rutaAnterior.toLowerCase()) return;
 
-        tr.dataset.ruta    = rutaNueva;
-        tr.dataset.formato = fmtClave;
-        tr.dataset.moderno = esMod ? '1' : '0';
-        tr.dataset.nivel   = nivel;
-        tr.dataset.bytes   = String(bytes);
-        tr.dataset.search  = `${tr.dataset.nombre} ${archivoNuevo.toLowerCase()} ${fmtClave}`;
+        tr.dataset.ruta       = rutaNueva;
+        tr.dataset.previewUrl = urlNueva;
+        tr.dataset.info       = `${data.formato_nuevo || fmtClave.toUpperCase()} · ${data.tamano_formateado || formatearBytesJS(bytes)} · ${data.dimensiones || ''}`;
+        tr.dataset.formato    = fmtClave;
+        tr.dataset.moderno    = esMod ? '1' : '0';
+        tr.dataset.nivel      = nivel;
+        tr.dataset.bytes      = String(bytes);
+        tr.dataset.search     = `${tr.dataset.nombre} ${archivoNuevo.toLowerCase()} ${fmtClave}`;
+
+        if (data.dimensiones) {
+            const mDim = String(data.dimensiones).match(/(\d+)\s*[×x]\s*(\d+)/i);
+            if (mDim) {
+                tr.dataset.ancho = mDim[1];
+                tr.dataset.alto  = mDim[2];
+            }
+        }
 
         const chk = tr.querySelector('.check-fila-img');
         if (chk) {
@@ -656,6 +945,33 @@ function actualizarFilasPorRuta(rutaAnterior, data) {
 
     recalcularKPIsEnVista();
     actualizarContadorSeleccionadas();
+    actualizarEstadoBotonesFilas();
+}
+
+function actualizarEstadoBotonesFilas() {
+    const opts = obtenerOpcionesOpt();
+    const maxLado = parseInt(opts.max_lado || '0', 10) || 0;
+    const filas = Array.from(document.querySelectorAll('tr.fila-imagen-opt'));
+
+    filas.forEach(tr => {
+        const btn = tr.querySelector('.btn-opt-row');
+        if (!btn) return;
+        const mismoFmt = (tr.dataset.formato === opts.formato);
+        const ancho = parseInt(tr.dataset.ancho || '0', 10) || 0;
+        const alto  = parseInt(tr.dataset.alto || '0', 10) || 0;
+        const excedeDim = (maxLado > 0 && (ancho > maxLado || alto > maxLado));
+        const bytes = Number(tr.dataset.bytes || 0);
+        const esModDestino = (opts.formato === 'webp' || opts.formato === 'avif');
+        const yaOptima = (mismoFmt && !excedeDim && esModDestino && bytes < 153600);
+
+        if (yaOptima) {
+            btn.className = 'btn-opt-row px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all cursor-pointer';
+            btn.innerHTML = '<i class="ph-bold ph-check-circle text-xs"></i><span>Óptima</span>';
+        } else {
+            btn.className = 'btn-opt-row px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95';
+            btn.innerHTML = '<i class="ph-bold ph-arrows-in-simple text-xs"></i><span>Optimizar</span>';
+        }
+    });
 }
 
 async function ejecutarOptimizacionRuta(ruta, opciones, forzar = false) {
@@ -707,6 +1023,8 @@ async function optimizarImagenIndividual(btn) {
                 customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
             });
         } else if (data.status === 'skipped') {
+            btn.className = 'btn-opt-row px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all cursor-pointer';
+            btn.innerHTML = '<i class="ph-bold ph-check-circle text-xs"></i><span>Óptima</span>';
             Swal.fire({
                 icon: 'info',
                 title: 'Ya está optimizada',
@@ -1086,8 +1404,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('filtro-formato-img')?.addEventListener('change', aplicarFiltrosYOrden);
     document.getElementById('filtro-peso-img')?.addEventListener('change', aplicarFiltrosYOrden);
     document.getElementById('orden-img')?.addEventListener('change', aplicarFiltrosYOrden);
+    document.getElementById('opt-formato')?.addEventListener('change', actualizarEstadoBotonesFilas);
+    document.getElementById('opt-max-lado')?.addEventListener('change', actualizarEstadoBotonesFilas);
     document.getElementById('buscar-huerfana')?.addEventListener('input', renderizarGridHuerfanas);
     document.getElementById('filtro-carpeta-huerfana')?.addEventListener('change', renderizarGridHuerfanas);
+
+    initEventosVisorZoom();
+    actualizarEstadoBotonesFilas();
 
     document.getElementById('check-todas-img')?.addEventListener('change', function () {
         const checked = this.checked;
