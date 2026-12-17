@@ -298,6 +298,7 @@ $huerfanas  = escanearImagenesHuerfanas($conn);
                                 ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                 : 'bg-rose-50 text-rose-700 border-rose-200';
                             if (!$it['existe']) $badgeFmtClass = 'bg-zinc-100 text-zinc-500 border-zinc-200';
+                            $optReg = $it['opt_registro'] ?? null;
                         ?>
                             <tr class="fila-imagen-opt hover:bg-rose-50/40 transition-colors"
                                 data-ruta="<?= htmlspecialchars($it['ruta_relativa']) ?>"
@@ -312,6 +313,9 @@ $huerfanas  = escanearImagenesHuerfanas($conn);
                                 data-bytes="<?= intval($it['tamano_bytes']) ?>"
                                 data-ancho="<?= intval($it['ancho']) ?>"
                                 data-alto="<?= intval($it['alto']) ?>"
+                                data-opt-formato="<?= htmlspecialchars($optReg['formato'] ?? '') ?>"
+                                data-opt-calidad="<?= isset($optReg['calidad']) ? intval($optReg['calidad']) : '' ?>"
+                                data-opt-max-lado="<?= isset($optReg['max_lado']) ? intval($optReg['max_lado']) : '' ?>"
                                 data-existe="<?= $it['existe'] ? '1' : '0' ?>">
 
                                 <td class="py-3.5 px-4 text-center">
@@ -909,6 +913,12 @@ function actualizarFilasPorRuta(rutaAnterior, data) {
             }
         }
 
+        if (data.opt_registro) {
+            tr.dataset.optFormato = data.opt_registro.formato || '';
+            tr.dataset.optCalidad = data.opt_registro.calidad !== undefined ? String(data.opt_registro.calidad) : '';
+            tr.dataset.optMaxLado = data.opt_registro.max_lado !== undefined ? String(data.opt_registro.max_lado) : '';
+        }
+
         const chk = tr.querySelector('.check-fila-img');
         if (chk) {
             chk.value = rutaNueva;
@@ -948,21 +958,28 @@ function actualizarFilasPorRuta(rutaAnterior, data) {
     actualizarEstadoBotonesFilas();
 }
 
+function esFilaOptimaParaOpciones(tr, opts) {
+    const optFmt = tr.dataset.optFormato || '';
+    const optCal = parseInt(tr.dataset.optCalidad || '0', 10) || 0;
+    if (!optFmt || optCal <= 0) return false;
+
+    const maxLado = parseInt(opts.max_lado || '0', 10) || 0;
+    const calSel  = parseInt(opts.calidad || '86', 10) || 86;
+    const ancho   = parseInt(tr.dataset.ancho || '0', 10) || 0;
+    const alto    = parseInt(tr.dataset.alto || '0', 10) || 0;
+    const excedeDim = (maxLado > 0 && (ancho > maxLado || alto > maxLado));
+
+    return (optFmt === opts.formato && optCal <= calSel && !excedeDim);
+}
+
 function actualizarEstadoBotonesFilas() {
     const opts = obtenerOpcionesOpt();
-    const maxLado = parseInt(opts.max_lado || '0', 10) || 0;
     const filas = Array.from(document.querySelectorAll('tr.fila-imagen-opt'));
 
     filas.forEach(tr => {
         const btn = tr.querySelector('.btn-opt-row');
         if (!btn) return;
-        const mismoFmt = (tr.dataset.formato === opts.formato);
-        const ancho = parseInt(tr.dataset.ancho || '0', 10) || 0;
-        const alto  = parseInt(tr.dataset.alto || '0', 10) || 0;
-        const excedeDim = (maxLado > 0 && (ancho > maxLado || alto > maxLado));
-        const bytes = Number(tr.dataset.bytes || 0);
-        const esModDestino = (opts.formato === 'webp' || opts.formato === 'avif');
-        const yaOptima = (mismoFmt && !excedeDim && esModDestino && bytes < 153600);
+        const yaOptima = esFilaOptimaParaOpciones(tr, opts);
 
         if (yaOptima) {
             btn.className = 'btn-opt-row px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all cursor-pointer';
@@ -1023,8 +1040,12 @@ async function optimizarImagenIndividual(btn) {
                 customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
             });
         } else if (data.status === 'skipped') {
-            btn.className = 'btn-opt-row px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] inline-flex items-center gap-1.5 transition-all cursor-pointer';
-            btn.innerHTML = '<i class="ph-bold ph-check-circle text-xs"></i><span>Óptima</span>';
+            if (data.opt_registro) {
+                tr.dataset.optFormato = data.opt_registro.formato || '';
+                tr.dataset.optCalidad = data.opt_registro.calidad !== undefined ? String(data.opt_registro.calidad) : '';
+                tr.dataset.optMaxLado = data.opt_registro.max_lado !== undefined ? String(data.opt_registro.max_lado) : '';
+                actualizarEstadoBotonesFilas();
+            }
             Swal.fire({
                 icon: 'info',
                 title: 'Ya está optimizada',
@@ -1146,14 +1167,12 @@ function optimizarPendientesEnLote() {
 
     filas.forEach(tr => {
         if (tr.dataset.existe !== '1') return;
-        const esOtroFormato = (tr.dataset.formato !== opts.formato);
-        const esPesada = Number(tr.dataset.bytes || 0) >= 256000;
-        if (esOtroFormato || esPesada) {
+        if (!esFilaOptimaParaOpciones(tr, opts)) {
             setRutas.add(tr.dataset.ruta);
         }
     });
 
-    procesarLoteRutas(Array.from(setRutas), '¿Optimizar todas las pendientes y pesadas?');
+    procesarLoteRutas(Array.from(setRutas), '¿Optimizar todas las imágenes pendientes?');
 }
 
 let LISTA_HUERFANAS_ACTUAL = [];
@@ -1405,6 +1424,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('filtro-peso-img')?.addEventListener('change', aplicarFiltrosYOrden);
     document.getElementById('orden-img')?.addEventListener('change', aplicarFiltrosYOrden);
     document.getElementById('opt-formato')?.addEventListener('change', actualizarEstadoBotonesFilas);
+    document.getElementById('opt-calidad')?.addEventListener('change', actualizarEstadoBotonesFilas);
     document.getElementById('opt-max-lado')?.addEventListener('change', actualizarEstadoBotonesFilas);
     document.getElementById('buscar-huerfana')?.addEventListener('input', renderizarGridHuerfanas);
     document.getElementById('filtro-carpeta-huerfana')?.addEventListener('change', renderizarGridHuerfanas);

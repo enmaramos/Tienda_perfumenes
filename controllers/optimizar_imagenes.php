@@ -7,6 +7,48 @@
 require_once __DIR__ . '/imagen_helper.php';
 require_once __DIR__ . '/limpiar_imagenes.php';
 
+if (!function_exists('rutaRegistroImagenesOptimizadas')) {
+    function rutaRegistroImagenesOptimizadas() {
+        $dir = realpath(__DIR__ . '/..') . DIRECTORY_SEPARATOR . 'backups';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        return $dir . DIRECTORY_SEPARATOR . 'imagenes_optimizadas.json';
+    }
+}
+
+if (!function_exists('leerRegistroImagenesOptimizadas')) {
+    function leerRegistroImagenesOptimizadas() {
+        $archivo = rutaRegistroImagenesOptimizadas();
+        if (!is_file($archivo)) return [];
+        $raw = @file_get_contents($archivo);
+        if (!$raw) return [];
+        $data = json_decode($raw, true);
+        return is_array($data) ? $data : [];
+    }
+}
+
+if (!function_exists('guardarRegistroImagenOptimizada')) {
+    function guardarRegistroImagenOptimizada($rutaRel, array $meta, $rutaAnteriorRel = null) {
+        $archivo = rutaRegistroImagenesOptimizadas();
+        $reg = leerRegistroImagenesOptimizadas();
+
+        if (!empty($rutaAnteriorRel)) {
+            $claveAnt = strtolower(trim($rutaAnteriorRel));
+            if ($claveAnt !== '' && $claveAnt !== strtolower(trim($rutaRel))) {
+                unset($reg[$claveAnt]);
+            }
+        }
+
+        $clave = strtolower(trim($rutaRel));
+        if ($clave !== '') {
+            $reg[$clave] = $meta;
+        }
+
+        @file_put_contents($archivo, json_encode($reg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    }
+}
+
 if (!function_exists('normalizarRutaRelativaUpload')) {
     /**
      * Devuelve la ruta relativa limpia conservando mayúsculas/minúsculas reales (ej. uploads/productos/foto.png).
@@ -131,8 +173,9 @@ if (!function_exists('obtenerInventarioImagenesProductos')) {
             }
         }
 
-        // Enriquecer cada item con información física del archivo
+        // Enriquecer cada item con información física del archivo y registro de optimización manual
         $uploadsPrefix = $uploadsReal ? (rtrim($uploadsReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) : '';
+        $registroOpt   = leerRegistroImagenesOptimizadas();
 
         foreach ($items as &$it) {
             $rutaFisica = $baseProyecto . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $it['ruta_relativa']);
@@ -153,6 +196,7 @@ if (!function_exists('obtenerInventarioImagenesProductos')) {
                 $esPesada = ($bytes >= 256000); // >= 250 KB
                 $esMedia  = ($bytes >= 102400 && $bytes < 256000);
                 $esModerno = in_array($ext, ['webp', 'avif'], true);
+                $mtime = (int)@filemtime($realFisica);
 
                 $it['tamano_bytes']      = $bytes;
                 $it['tamano_formateado'] = formatearBytesOpt($bytes);
@@ -163,7 +207,16 @@ if (!function_exists('obtenerInventarioImagenesProductos')) {
                 $it['formato_clave']     = $ext ?: 'otro';
                 $it['nivel_peso']        = $esPesada ? 'pesada' : ($esMedia ? 'media' : 'liviana');
                 $it['es_moderno']        = $esModerno;
-                $it['mtime']             = (int)@filemtime($realFisica);
+                $it['mtime']             = $mtime;
+
+                // Verificar si esta versión exacta del archivo ya fue optimizada desde este módulo
+                $claveReg = strtolower($it['ruta_relativa']);
+                $metaReg  = $registroOpt[$claveReg] ?? null;
+                if (is_array($metaReg) && intval($metaReg['bytes'] ?? -1) === $bytes && intval($metaReg['mtime'] ?? -1) === $mtime) {
+                    $it['opt_registro'] = $metaReg;
+                } else {
+                    $it['opt_registro'] = null;
+                }
 
                 $claveUnica = strtolower($it['ruta_relativa']);
                 if (!isset($rutasVistasBytes[$claveUnica])) {
@@ -361,23 +414,34 @@ if (
         $formatoNorm = ($formato === 'jpeg') ? 'jpg' : $formato;
         $mismoArchivo = ($extActual === $formatoNorm);
 
-        // Protección contra degradación por recompresión repetida (generation loss):
-        // Si ya está en el formato destino, NO excede el tamaño máximo y ya es liviana (< 150 KB),
-        // evitar recomprimirla una y otra vez para no degradar nitidez ni bajar 1-2 KB por clic.
-        $bytesAntesPre = (int)@filesize($rutaFisicaOrigen);
-        $infoPre       = @getimagesize($rutaFisicaOrigen);
-        $anchoPre      = intval($infoPre[0] ?? 0);
-        $altoPre       = intval($infoPre[1] ?? 0);
+        $bytesAntesPre     = (int)@filesize($rutaFisicaOrigen);
+        $mtimeAntesPre     = (int)@filemtime($rutaFisicaOrigen);
+        $infoPre           = @getimagesize($rutaFisicaOrigen);
+        $anchoPre          = intval($infoPre[0] ?? 0);
+        $altoPre           = intval($infoPre[1] ?? 0);
         $requiereResizePre = ($maxLado > 0 && ($anchoPre > $maxLado || $altoPre > $maxLado));
 
-        if (!$forzar && $mismoArchivo && !$requiereResizePre && in_array($formatoNorm, ['webp', 'avif'], true) && $bytesAntesPre < 153600) {
+        // Verificar si esta misma imagen YA fue optimizada desde este módulo con los mismos o más fuertes parámetros
+        // (si es una imagen recién subida, NO está en el registro y siempre permite optimizarla a full una vez)
+        $regOpt = leerRegistroImagenesOptimizadas();
+        $metaPrev = $regOpt[strtolower($rutaRel)] ?? null;
+        if (
+            !$forzar
+            && is_array($metaPrev)
+            && intval($metaPrev['bytes'] ?? -1) === $bytesAntesPre
+            && intval($metaPrev['mtime'] ?? -1) === $mtimeAntesPre
+            && ($metaPrev['formato'] ?? '') === $formatoNorm
+            && intval($metaPrev['calidad'] ?? 100) <= $calidad
+            && !$requiereResizePre
+        ) {
             echo json_encode([
                 'status'        => 'skipped',
-                'message'       => 'Esta imagen ya está optimizada al máximo en ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($bytesAntesPre) . ') sin sacrificar calidad.',
+                'message'       => 'Esta imagen ya fue optimizada al tope en ' . strtoupper($formatoNorm) . ' (calidad ' . intval($metaPrev['calidad']) . '% · ' . formatearBytesOpt($bytesAntesPre) . '). Si quieres comprimirla más, elige otro formato, menor calidad o menor tamaño.',
                 'bytes_antes'   => $bytesAntesPre,
                 'bytes_despues' => $bytesAntesPre,
                 'ahorro_bytes'  => 0,
                 'ahorro_pct'    => 0,
+                'opt_registro'  => $metaPrev,
             ]);
             exit;
         }
@@ -402,35 +466,31 @@ if (
         }
 
         $redimensionada = ($res['ancho_despues'] < $res['ancho_antes'] || $res['alto_despues'] < $res['alto_antes']);
-        $ahorroBytes    = (int)$res['ahorro_bytes'];
-        $ahorroPct      = (float)$res['ahorro_pct'];
 
-        // Regla anti-recompresión repetida:
-        // 1) Si ya era el mismo formato y NO se redimensionó, exigir al menos 12% y 15 KB de ahorro real;
-        //    de lo contrario, significa que ya estaba al tope óptimo y recomprimirla solo degrada calidad.
-        if (!$forzar && $mismoArchivo && !$redimensionada && ($ahorroBytes < 15360 || $ahorroPct < 12.0)) {
+        // Si la versión generada NO logró reducir peso y NO hubo redimensionado, conservar el archivo actual
+        // pero marcarlo ya en el registro como óptimo para esta configuración para no reintentar en vano.
+        if (!$forzar && !$redimensionada && $res['bytes_despues'] >= $res['bytes_antes']) {
             @unlink($res['ruta_final']);
+            $metaOptSkip = [
+                'formato'  => $formatoNorm,
+                'calidad'  => $calidad,
+                'max_lado' => $maxLado,
+                'bytes'    => $bytesAntesPre,
+                'mtime'    => $mtimeAntesPre,
+            ];
+            if ($mismoArchivo) {
+                guardarRegistroImagenOptimizada($rutaRel, $metaOptSkip);
+            }
             echo json_encode([
                 'status'        => 'skipped',
-                'message'       => 'La imagen ya está optimizada al tope en ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($res['bytes_antes']) . '). No se recomprimió para proteger la calidad.',
+                'message'       => $mismoArchivo
+                    ? ('Esta imagen ya está al tope óptimo en ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($res['bytes_antes']) . ') sin perder calidad.')
+                    : ('El archivo original (' . strtoupper($extActual) . ' · ' . formatearBytesOpt($res['bytes_antes']) . ') ya pesa menos que la versión ' . strtoupper($formatoNorm) . '. Se conservó el original.'),
                 'bytes_antes'   => $res['bytes_antes'],
                 'bytes_despues' => $res['bytes_antes'],
                 'ahorro_bytes'  => 0,
                 'ahorro_pct'    => 0,
-            ]);
-            exit;
-        }
-
-        // 2) Si cambió de formato sin redimensionar pero el nuevo archivo pesó más que el original, conservar el original.
-        if (!$forzar && !$mismoArchivo && !$redimensionada && $res['bytes_despues'] >= $res['bytes_antes']) {
-            @unlink($res['ruta_final']);
-            echo json_encode([
-                'status'        => 'skipped',
-                'message'       => 'El archivo original (' . strtoupper($extActual) . ' · ' . formatearBytesOpt($res['bytes_antes']) . ') ya pesa menos que la versión ' . strtoupper($formatoNorm) . '. Se conservó el original para mantener la máxima calidad.',
-                'bytes_antes'   => $res['bytes_antes'],
-                'bytes_despues' => $res['bytes_antes'],
-                'ahorro_bytes'  => 0,
-                'ahorro_pct'    => 0,
+                'opt_registro'  => $mismoArchivo ? $metaOptSkip : null,
             ]);
             exit;
         }
@@ -461,6 +521,19 @@ if (
                 @unlink($rutaFisicaOrigen);
             }
         }
+
+        // Registrar que esta imagen ya fue optimizada al tope con esta configuración
+        clearstatcache(true, $rutaFinalDef);
+        $mtimeFinal = (int)@filemtime($rutaFinalDef);
+        $bytesFinal = (int)@filesize($rutaFinalDef);
+        $metaOptFinal = [
+            'formato'  => $formatoNorm,
+            'calidad'  => $calidad,
+            'max_lado' => $maxLado,
+            'bytes'    => $bytesFinal,
+            'mtime'    => $mtimeFinal,
+        ];
+        guardarRegistroImagenOptimizada($rutaNuevaRel, $metaOptFinal, $rutaRel);
 
         // Registrar auditoría
         try {
@@ -494,7 +567,8 @@ if (
             'ahorro_formateado' => formatearBytesOpt(max(0, $res['ahorro_bytes'])),
             'ahorro_pct'        => $res['ahorro_pct'],
             'refs_actualizadas' => $refsActualizadas,
-            'mtime'             => time(),
+            'mtime'             => $mtimeFinal ?: time(),
+            'opt_registro'      => $metaOptFinal,
         ]);
         exit;
     }
