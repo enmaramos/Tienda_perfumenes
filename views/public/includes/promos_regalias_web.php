@@ -234,13 +234,14 @@ if (!function_exists('renderSeccionPromosRegaliaWeb')) {
                 data-search="<?= htmlspecialchars($searchBlob) ?>"
                 onclick="abrirModalPromoRegaliaWeb(<?= intval($pr['id']) ?>)"
               >
-                <div class="product-cylinder">
+                <div class="product-cylinder is-loading">
                   <img
                     src="<?= htmlspecialchars($imgMostrar) ?>"
                     alt="<?= htmlspecialchars($pr['nombre']) ?>"
                     loading="lazy"
                     decoding="async"
-                    onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
+                    onload="this.parentElement && this.parentElement.classList.remove('is-loading')"
+                    onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png'; this.parentElement && this.parentElement.classList.remove('is-loading');"
                   />
                   <span class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-brand/90 text-white text-[8px] font-bold tracking-widest uppercase shadow-xs whitespace-nowrap">
                     Regalía Gratis

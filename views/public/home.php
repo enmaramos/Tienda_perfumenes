@@ -255,13 +255,14 @@ function renderCardProductoHome($prod, $badgeTexto, $badgeColorClass, $extraClas
     data-search="<?= htmlspecialchars($prod['search_blob'] ?? strtolower($prod['nombre'] . ' ' . ($prod['categoria_nombre'] ?? '') . ' ' . ($prod['sku'] ?? ''))); ?>"
     onclick="abrirModalRapido(<?= $prod['id']; ?>)"
   >
-    <div class="product-cylinder">
+    <div class="product-cylinder is-loading">
       <img
         src="<?= htmlspecialchars($prod['imagen_url']); ?>"
         alt="<?= htmlspecialchars($prod['nombre']); ?>"
         loading="lazy"
         decoding="async"
-        onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
+        onload="this.parentElement && this.parentElement.classList.remove('is-loading')"
+        onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png'; this.parentElement && this.parentElement.classList.remove('is-loading');"
       />
     </div>
     <h4 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1">
@@ -343,13 +344,14 @@ function renderCardVarianteHome($prod, $v, $badgeTexto = 'Variante', $badgeColor
     data-search="<?= htmlspecialchars($searchBlob); ?>"
     onclick="abrirModalRapido(<?= $prod['id']; ?>, <?= $v['id']; ?>)"
   >
-    <div class="product-cylinder">
+    <div class="product-cylinder is-loading">
       <img
         src="<?= htmlspecialchars($imgUrl); ?>"
         alt="<?= htmlspecialchars($nombreVar); ?>"
         loading="lazy"
         decoding="async"
-        onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
+        onload="this.parentElement && this.parentElement.classList.remove('is-loading')"
+        onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png'; this.parentElement && this.parentElement.classList.remove('is-loading');"
       />
     </div>
     <h4 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1" title="<?= htmlspecialchars($nombreVar); ?>">
@@ -459,7 +461,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- SweetAlert2 -->
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
 
   <!-- Tailwind CSS vía CDN con Configuración Exacta de Colores y Tipografía -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -497,7 +499,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   </script>
 
   <!-- Iconos Lucide -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
 
   <!-- Estilos Personalizados para Arcos y Scrollbar -->
   <style>
@@ -545,12 +547,26 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       height: 100%;
       object-fit: contain;
       transform: scale(1.08); /* Permite que el frasco alcance bien los bordes del cilindro */
-      mix-blend-multiply: multiply;
-      transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+      mix-blend-mode: multiply;
+      transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.32s ease;
       user-select: none;
     }
     .product-cylinder:hover img {
       transform: scale(1.15);
+    }
+
+    /* Skeleton Shimmer elegante mientras descargan las fotos */
+    @keyframes shimmerSweep {
+      0%   { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .product-cylinder.is-loading {
+      background: linear-gradient(90deg, #f5f3f1 25%, #ebe6e1 50%, #f5f3f1 75%);
+      background-size: 200% 100%;
+      animation: shimmerSweep 1.35s ease-in-out infinite;
+    }
+    .product-cylinder.is-loading img {
+      opacity: 0;
     }
 
     .hide-scrollbar::-webkit-scrollbar { display: none; }
@@ -720,7 +736,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <!-- Badge numérico de cantidad -->
           <span
             id="cartCountBadge"
-            class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-rose text-white text-[10px] font-bold flex items-center justify-center shadow-xs"
+            class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-rose text-white text-[10px] font-bold flex items-center justify-center shadow-xs scale-0 transition-transform duration-200"
           >0</span>
         </button>
       </div>
@@ -870,7 +886,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           class="cat-tab pb-1 transition cursor-pointer text-emerald-700 hover:text-emerald-800 shrink-0 font-bold"
           data-cat="regalias"
         >
-          🎁 Promosiones
+          🎁 Promociones
         </button>
       <?php endif; ?>
     </nav>
@@ -2352,6 +2368,15 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       renderizarCarrito();
       actualizarBadgesFavoritos();
       filtrarCategoria('all'); // Cargar con 'Todo' activo por defecto
+
+      document.querySelectorAll('.product-cylinder img').forEach(img => {
+        if (img.complete && img.naturalWidth > 0) {
+          img.parentElement?.classList.remove('is-loading');
+        } else {
+          img.addEventListener('load', () => img.parentElement?.classList.remove('is-loading'), { once: true });
+          img.addEventListener('error', () => img.parentElement?.classList.remove('is-loading'), { once: true });
+        }
+      });
 
       if (window.lucide) {
         lucide.createIcons();
