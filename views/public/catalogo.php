@@ -480,7 +480,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-brand-border transition-all">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 relative flex items-center justify-between">
       
-      <!-- Lado Izquierdo: Logo con Perfumería Garagon (visible en móvil y desktop) + Enlaces Desktop -->
+      <!-- Lado Izquierdo: Logo con Perfumería Garagon (visible en móvil y desktop) -->
       <div class="flex items-center gap-3.5 sm:gap-5 z-10">
         <!-- LOGO CON PERFUMERÍA GARAGON A LA IZQUIERDA -->
         <a href="<?= BASE_PATH ?>/" class="flex items-center gap-2 sm:gap-2.5 py-1 group shrink-0" aria-label="Ir al inicio">
@@ -493,24 +493,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             <?= htmlspecialchars($nombre_tienda_web) ?>
           </span>
         </a>
-
-        <!-- Navegación para pantallas Medianas y Escritorio -->
-        <nav class="hidden lg:flex items-center gap-4 xl:gap-5 text-[11px] font-medium tracking-editorial uppercase text-brand-muted ml-2">
-          <a href="<?= BASE_PATH ?>/" class="hover:text-brand transition">Inicio</a>
-          <a href="<?= BASE_PATH ?>/catalogo?categoria=todo" data-header-cat="todo" onclick="return cambiarCategoriaCatalogo('todo', event)" class="hover:text-brand transition <?= $categoria_activa === 'todo' ? 'text-brand font-semibold' : '' ?>">Todas</a>
-          <a href="<?= BASE_PATH ?>/catalogo?categoria=damas" data-header-cat="damas" onclick="return cambiarCategoriaCatalogo('damas', event)" class="hover:text-brand-rose transition <?= $categoria_activa === 'damas' ? 'text-brand-rose font-bold' : '' ?>">Damas</a>
-          <a href="<?= BASE_PATH ?>/catalogo?categoria=caballeros" data-header-cat="caballeros" onclick="return cambiarCategoriaCatalogo('caballeros', event)" class="hover:text-brand-rose transition <?= $categoria_activa === 'caballeros' ? 'text-brand-rose font-bold' : '' ?>">Caballeros</a>
-          <?php if ($hay_ninas): ?>
-            <a href="<?= BASE_PATH ?>/catalogo?categoria=ninas" data-header-cat="ninas" onclick="return cambiarCategoriaCatalogo('ninas', event)" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninas' ? 'text-brand-rose font-bold' : '' ?>">Niñas</a>
-          <?php endif; ?>
-          <?php if ($hay_ninos): ?>
-            <a href="<?= BASE_PATH ?>/catalogo?categoria=ninos" data-header-cat="ninos" onclick="return cambiarCategoriaCatalogo('ninos', event)" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninos' ? 'text-brand-rose font-bold' : '' ?>">Niños</a>
-          <?php endif; ?>
-          <?php if ($hay_descuentos): ?>
-            <a href="<?= BASE_PATH ?>/catalogo?categoria=descuentos" data-header-cat="descuentos" onclick="return cambiarCategoriaCatalogo('descuentos', event)" class="hover:text-brand-rose transition text-rose-600 font-bold <?= $categoria_activa === 'descuentos' ? 'underline' : '' ?>">Descuentos</a>
-          <?php endif; ?>
-          <a href="<?= BASE_PATH ?>/#contacto-footer" class="hover:text-brand transition">Contacto</a>
-        </nav>
       </div>
 
       <!-- Lado Derecho: Iconos (Búsqueda y Carrito con Badge) -->
@@ -675,6 +657,13 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             🎁 Promociones
           </a>
         <?php endif; ?>
+
+        <a
+          href="<?= BASE_PATH ?>/#contacto-footer"
+          class="pb-1 transition whitespace-nowrap text-brand-muted hover:text-brand"
+        >
+          Contacto
+        </a>
       </nav>
 
     </div>
