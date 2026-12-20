@@ -221,13 +221,29 @@ if (isset($conn) && !$conn->connect_error) {
                 $p['descripcion'] ?? ''
             ];
 
-            $p['search_blob'] = strtolower(implode(' ', array_filter($searchTerms)));
+            $p['search_blob'] = mb_strtolower(implode(' ', array_filter($searchTerms)), 'UTF-8');
             $p['promos_regalia'] = $promos_regalia_por_id[intval($p['id'])] ?? [];
 
             $lista_productos[] = $p;
         }
     }
 }
+
+// Marcas disponibles con stock para búsqueda rápida en el buscador
+$marcas_disponibles = [];
+foreach ($lista_productos as $p) {
+    $mNom = trim((string)($p['marca_nombre'] ?? ''));
+    if ($mNom === '') continue;
+    $mKey = mb_strtolower($mNom, 'UTF-8');
+    if (!isset($marcas_disponibles[$mKey])) {
+        $marcas_disponibles[$mKey] = ['nombre' => $mNom, 'total' => 0];
+    }
+    $marcas_disponibles[$mKey]['total']++;
+}
+uasort($marcas_disponibles, function ($a, $b) {
+    if ($b['total'] !== $a['total']) return $b['total'] <=> $a['total'];
+    return strcasecmp($a['nombre'], $b['nombre']);
+});
 
 // 4. Filtrar productos por categorías reales
 $prods_damas_perfumes      = array_values(array_filter($lista_productos, fn($p) => !$p['es_set'] && $p['genero'] === 'Mujer'));
@@ -288,7 +304,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- SweetAlert2 -->
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
 
   <!-- Tailwind CSS vía CDN con Configuración Exacta de Colores y Tipografía -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -326,7 +342,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   </script>
 
   <!-- Iconos Lucide -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
 
   <!-- Estilos Personalizados para Arcos y Scrollbar -->
   <style>
@@ -373,16 +389,49 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       height: 100%;
       object-fit: contain;
       transform: scale(1.08);
-      mix-blend-multiply: multiply;
-      transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+      mix-blend-mode: multiply;
+      transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.32s ease;
       user-select: none;
     }
     .product-cylinder:hover img {
       transform: scale(1.15);
     }
 
+    /* Skeleton Shimmer elegante mientras descargan las fotos de perfumes */
+    @keyframes shimmerSweep {
+      0%   { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .product-cylinder.is-loading {
+      background: linear-gradient(90deg, #f5f3f1 25%, #ebe6e1 50%, #f5f3f1 75%);
+      background-size: 200% 100%;
+      animation: shimmerSweep 1.35s ease-in-out infinite;
+    }
+    .product-cylinder.is-loading img {
+      opacity: 0;
+    }
+
+    /* Transición suave al cambiar de categoría sin recargar */
+    @keyframes catFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .cat-section-enter {
+      animation: catFadeIn 0.22s ease-out;
+    }
+
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Ocultar la X azul nativa del navegador en inputs de búsqueda (usamos nuestra X gris limpia) */
+    input[type="search"]::-webkit-search-cancel-button,
+    input[type="search"]::-webkit-search-decoration,
+    input[type="search"]::-webkit-search-results-button,
+    input[type="search"]::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
 
     /* Redes sociales horizontales */
     .social-horizontal-wrapper {
@@ -457,7 +506,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-brand-border transition-all">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 relative flex items-center justify-between">
       
-      <!-- Lado Izquierdo: Logo con Perfumería Garagon (visible en móvil y desktop) + Enlaces Desktop -->
+      <!-- Lado Izquierdo: Logo con Perfumería Garagon (visible en móvil y desktop) -->
       <div class="flex items-center gap-3.5 sm:gap-5 z-10">
         <!-- LOGO CON PERFUMERÍA GARAGON A LA IZQUIERDA -->
         <a href="<?= BASE_PATH ?>/" class="flex items-center gap-2 sm:gap-2.5 py-1 group shrink-0" aria-label="Ir al inicio">
@@ -470,24 +519,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             <?= htmlspecialchars($nombre_tienda_web) ?>
           </span>
         </a>
-
-        <!-- Navegación para pantallas Medianas y Escritorio -->
-        <nav class="hidden lg:flex items-center gap-4 xl:gap-5 text-[11px] font-medium tracking-editorial uppercase text-brand-muted ml-2">
-          <a href="<?= BASE_PATH ?>/" class="hover:text-brand transition">Inicio</a>
-          <a href="<?= BASE_PATH ?>/catalogo?categoria=todo" class="hover:text-brand transition <?= $categoria_activa === 'todo' ? 'text-brand font-semibold' : '' ?>">Todas</a>
-          <a href="<?= BASE_PATH ?>/catalogo?categoria=damas" class="hover:text-brand-rose transition <?= $categoria_activa === 'damas' ? 'text-brand-rose font-bold' : '' ?>">Damas</a>
-          <a href="<?= BASE_PATH ?>/catalogo?categoria=caballeros" class="hover:text-brand-rose transition <?= $categoria_activa === 'caballeros' ? 'text-brand-rose font-bold' : '' ?>">Caballeros</a>
-          <?php if ($hay_ninas): ?>
-            <a href="<?= BASE_PATH ?>/catalogo?categoria=ninas" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninas' ? 'text-brand-rose font-bold' : '' ?>">Niñas</a>
-          <?php endif; ?>
-          <?php if ($hay_ninos): ?>
-            <a href="<?= BASE_PATH ?>/catalogo?categoria=ninos" class="hover:text-brand-rose transition <?= $categoria_activa === 'ninos' ? 'text-brand-rose font-bold' : '' ?>">Niños</a>
-          <?php endif; ?>
-          <?php if ($hay_descuentos): ?>
-            <a href="<?= BASE_PATH ?>/catalogo?categoria=descuentos" class="hover:text-brand-rose transition text-rose-600 font-bold <?= $categoria_activa === 'descuentos' ? 'underline' : '' ?>">Descuentos</a>
-          <?php endif; ?>
-          <a href="<?= BASE_PATH ?>/#contacto-footer" class="hover:text-brand transition">Contacto</a>
-        </nav>
       </div>
 
       <!-- Lado Derecho: Iconos (Búsqueda y Carrito con Badge) -->
@@ -521,7 +552,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           </svg>
           <span
             id="cartCountBadge"
-            class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-rose text-white text-[10px] font-bold flex items-center justify-center shadow-xs"
+            class="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand-rose text-white text-[10px] font-bold flex items-center justify-center shadow-xs scale-0 transition-transform duration-200"
           >0</span>
         </button>
       </div>
@@ -584,6 +615,8 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
 
         <a
           href="<?= BASE_PATH ?>/catalogo?categoria=todo"
+          data-cat-tab="todo"
+          onclick="return cambiarCategoriaCatalogo('todo', event)"
           class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'todo' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
         >
           Todo
@@ -591,6 +624,8 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
 
         <a
           href="<?= BASE_PATH ?>/catalogo?categoria=damas"
+          data-cat-tab="damas"
+          onclick="return cambiarCategoriaCatalogo('damas', event)"
           class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'damas' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
         >
           Damas
@@ -598,6 +633,8 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
 
         <a
           href="<?= BASE_PATH ?>/catalogo?categoria=caballeros"
+          data-cat-tab="caballeros"
+          onclick="return cambiarCategoriaCatalogo('caballeros', event)"
           class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'caballeros' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
         >
           Caballeros
@@ -606,6 +643,8 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
         <?php if ($hay_ninas): ?>
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=ninas"
+            data-cat-tab="ninas"
+            onclick="return cambiarCategoriaCatalogo('ninas', event)"
             class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'ninas' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
           >
             Niñas
@@ -615,6 +654,8 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
         <?php if ($hay_ninos): ?>
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=ninos"
+            data-cat-tab="ninos"
+            onclick="return cambiarCategoriaCatalogo('ninos', event)"
             class="pb-1 transition whitespace-nowrap <?= $categoria_activa === 'ninos' ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand' ?>"
           >
             Niños
@@ -624,6 +665,8 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
         <?php if ($hay_descuentos): ?>
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=descuentos"
+            data-cat-tab="descuentos"
+            onclick="return cambiarCategoriaCatalogo('descuentos', event)"
             class="pb-1 transition whitespace-nowrap text-rose-600 font-bold <?= $categoria_activa === 'descuentos' ? 'border-b-2 border-rose-600' : 'hover:text-rose-700' ?>"
           >
             Descuentos
@@ -633,9 +676,11 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
         <?php if ($hay_promos_regalia): ?>
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=regalias"
+            data-cat-tab="regalias"
+            onclick="return cambiarCategoriaCatalogo('regalias', event)"
             class="pb-1 transition whitespace-nowrap text-emerald-700 font-bold <?= $categoria_activa === 'regalias' ? 'border-b-2 border-emerald-700' : 'hover:text-emerald-800' ?>"
           >
-            🎁 Promosiones
+            🎁 Promociones
           </a>
         <?php endif; ?>
       </nav>
@@ -648,32 +693,16 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <!-- ====================================================================== -->
   <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
 
-    <!-- Banner dinámico de resultados de búsqueda -->
-    <div id="searchResultsBanner" class="hidden mb-6 px-4 py-3 rounded-2xl bg-brand-soft border border-brand-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 text-brand">
-        <svg class="w-4 h-4 text-brand-rose stroke-current stroke-[2] shrink-0" viewBox="0 0 24 24" fill="none">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <span id="searchResultsBannerText" class="font-medium"></span>
+    <?php if ($hay_promos_regalia): ?>
+      <div data-cat-section="regalias" data-show-in-todo="1" class="<?= in_array($categoria_activa, ['todo', 'regalias'], true) ? '' : 'hidden' ?>">
+        <?php renderSeccionPromosRegaliaWeb($promos_regalia_web, $whatsapp_tienda, $nombre_tienda_web, 'seccion-promos-regalia'); ?>
       </div>
-      <button
-        type="button"
-        onclick="limpiarBusquedaCatalogo()"
-        class="self-start sm:self-auto text-[11px] font-semibold uppercase tracking-editorial text-brand-rose hover:underline cursor-pointer"
-      >
-        Limpiar búsqueda ✕
-      </button>
-    </div>
-
-    <?php if ($hay_promos_regalia && in_array($categoria_activa, ['todo', 'regalias'], true)): ?>
-      <?php renderSeccionPromosRegaliaWeb($promos_regalia_web, $whatsapp_tienda, $nombre_tienda_web, 'seccion-promos-regalia'); ?>
     <?php endif; ?>
 
     <!-- ==================================================================== -->
     <!-- RENDERIZADO PARA DAMAS (PERFUMES Y ABAJO SETS DE DAMAS)               -->
     <!-- ==================================================================== -->
-    <?php if ($categoria_activa === 'damas' || $categoria_activa === 'todo'): ?>
+    <div data-cat-section="damas" data-show-in-todo="1" class="<?= ($categoria_activa === 'damas' || $categoria_activa === 'todo') ? '' : 'hidden' ?>">
       <section class="mb-14" id="perfumes-damas">
         <div class="border-b border-brand-border pb-3 mb-6">
           <div class="flex items-baseline gap-2">
@@ -720,12 +749,12 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           </div>
         </section>
       <?php endif; ?>
-    <?php endif; ?>
+    </div>
 
     <!-- ==================================================================== -->
     <!-- RENDERIZADO PARA CABALLEROS (PERFUMES Y ABAJO SETS DE CABALLEROS)     -->
     <!-- ==================================================================== -->
-    <?php if ($categoria_activa === 'caballeros' || $categoria_activa === 'todo'): ?>
+    <div data-cat-section="caballeros" data-show-in-todo="1" class="<?= ($categoria_activa === 'caballeros' || $categoria_activa === 'todo') ? '' : 'hidden' ?>">
       <section class="mb-14" id="perfumes-caballeros">
         <div class="border-b border-brand-border pb-3 mb-6">
           <div class="flex items-baseline gap-2">
@@ -772,91 +801,97 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           </div>
         </section>
       <?php endif; ?>
-    <?php endif; ?>
+    </div>
 
     <!-- ==================================================================== -->
     <!-- RENDERIZADO PARA NIÑAS (SI HAY EN BD O SE SELECCIONA)                 -->
     <!-- ==================================================================== -->
-    <?php if (($categoria_activa === 'ninas' || $categoria_activa === 'todo') && $hay_ninas): ?>
-      <section class="mb-14 pt-4 border-t border-brand-border" id="perfumes-ninas">
-        <div class="border-b border-brand-border pb-3 mb-6">
-          <div class="flex items-baseline gap-2">
-            <h2 class="text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-brand">
-              Perfumes de Niñas
-            </h2>
-            <span class="text-xs text-brand-muted">(<?= count($prods_ninas) ?>)</span>
+    <?php if ($hay_ninas): ?>
+      <div data-cat-section="ninas" data-show-in-todo="1" class="<?= ($categoria_activa === 'ninas' || $categoria_activa === 'todo') ? '' : 'hidden' ?>">
+        <section class="mb-14 pt-4 border-t border-brand-border" id="perfumes-ninas">
+          <div class="border-b border-brand-border pb-3 mb-6">
+            <div class="flex items-baseline gap-2">
+              <h2 class="text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-brand">
+                Perfumes de Niñas
+              </h2>
+              <span class="text-xs text-brand-muted">(<?= count($prods_ninas) ?>)</span>
+            </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9">
-          <?php foreach ($prods_ninas as $prod): ?>
-            <?php renderCardProductoCatalogo($prod, 'Niñas', 'text-pink-600'); ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php renderCardVarianteCatalogo($prod, $v, 'Variante', 'text-pink-600'); ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-      </section>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9">
+            <?php foreach ($prods_ninas as $prod): ?>
+              <?php renderCardProductoCatalogo($prod, 'Niñas', 'text-pink-600'); ?>
+              <?php if (!empty($prod['variantes'])): ?>
+                <?php foreach ($prod['variantes'] as $v): ?>
+                  <?php renderCardVarianteCatalogo($prod, $v, 'Variante', 'text-pink-600'); ?>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            <?php endforeach; ?>
+          </div>
+        </section>
+      </div>
     <?php endif; ?>
 
     <!-- ==================================================================== -->
     <!-- RENDERIZADO PARA NIÑOS (SI HAY EN BD O SE SELECCIONA)                 -->
     <!-- ==================================================================== -->
-    <?php if (($categoria_activa === 'ninos' || $categoria_activa === 'todo') && $hay_ninos): ?>
-      <section class="mb-14 pt-4 border-t border-brand-border" id="perfumes-ninos">
-        <div class="border-b border-brand-border pb-3 mb-6">
-          <div class="flex items-baseline gap-2">
-            <h2 class="text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-brand">
-              Perfumes de Niños
-            </h2>
-            <span class="text-xs text-brand-muted">(<?= count($prods_ninos) ?>)</span>
+    <?php if ($hay_ninos): ?>
+      <div data-cat-section="ninos" data-show-in-todo="1" class="<?= ($categoria_activa === 'ninos' || $categoria_activa === 'todo') ? '' : 'hidden' ?>">
+        <section class="mb-14 pt-4 border-t border-brand-border" id="perfumes-ninos">
+          <div class="border-b border-brand-border pb-3 mb-6">
+            <div class="flex items-baseline gap-2">
+              <h2 class="text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-brand">
+                Perfumes de Niños
+              </h2>
+              <span class="text-xs text-brand-muted">(<?= count($prods_ninos) ?>)</span>
+            </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9">
-          <?php foreach ($prods_ninos as $prod): ?>
-            <?php renderCardProductoCatalogo($prod, 'Niños', 'text-cyan-700'); ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php renderCardVarianteCatalogo($prod, $v, 'Variante', 'text-cyan-700'); ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-      </section>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9">
+            <?php foreach ($prods_ninos as $prod): ?>
+              <?php renderCardProductoCatalogo($prod, 'Niños', 'text-cyan-700'); ?>
+              <?php if (!empty($prod['variantes'])): ?>
+                <?php foreach ($prod['variantes'] as $v): ?>
+                  <?php renderCardVarianteCatalogo($prod, $v, 'Variante', 'text-cyan-700'); ?>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            <?php endforeach; ?>
+          </div>
+        </section>
+      </div>
     <?php endif; ?>
 
     <!-- ==================================================================== -->
     <!-- RENDERIZADO PARA DESCUENTOS (SI SE SELECCIONA)                        -->
     <!-- ==================================================================== -->
-    <?php if ($categoria_activa === 'descuentos' && !empty($prods_descuentos)): ?>
-      <section class="mb-14" id="seccion-descuentos">
-        <div class="flex items-center justify-between border-b border-brand-border pb-3 mb-6">
-          <h2 class="text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-rose-700">
-            Ofertas y Descuentos Especiales
-          </h2>
-          <span class="text-xs text-brand-muted"><?= count($prods_descuentos) ?> artículo(s)</span>
-        </div>
+    <?php if (!empty($prods_descuentos)): ?>
+      <div data-cat-section="descuentos" data-show-in-todo="0" class="<?= $categoria_activa === 'descuentos' ? '' : 'hidden' ?>">
+        <section class="mb-14" id="seccion-descuentos">
+          <div class="flex items-center justify-between border-b border-brand-border pb-3 mb-6">
+            <h2 class="text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-rose-700">
+              Ofertas y Descuentos Especiales
+            </h2>
+            <span class="text-xs text-brand-muted"><?= count($prods_descuentos) ?> artículo(s)</span>
+          </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9">
-          <?php foreach ($prods_descuentos as $prod): ?>
-            <?php 
-              $badgeOferta = !empty($prod['descuento_badge']) ? ('Oferta ' . $prod['descuento_badge']) : 'Oferta';
-              renderCardProductoCatalogo($prod, $badgeOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold'); 
-            ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php 
-                  $badgeVarOferta = !empty($v['descuento_badge']) ? ('Oferta ' . $v['descuento_badge']) : 'Variante en Oferta';
-                  renderCardVarianteCatalogo($prod, $v, $badgeVarOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold'); 
-                ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-      </section>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9">
+            <?php foreach ($prods_descuentos as $prod): ?>
+              <?php 
+                $badgeOferta = !empty($prod['descuento_badge']) ? ('Oferta ' . $prod['descuento_badge']) : 'Oferta';
+                renderCardProductoCatalogo($prod, $badgeOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold'); 
+              ?>
+              <?php if (!empty($prod['variantes'])): ?>
+                <?php foreach ($prod['variantes'] as $v): ?>
+                  <?php 
+                    $badgeVarOferta = !empty($v['descuento_badge']) ? ('Oferta ' . $v['descuento_badge']) : 'Variante en Oferta';
+                    renderCardVarianteCatalogo($prod, $v, $badgeVarOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold'); 
+                  ?>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            <?php endforeach; ?>
+          </div>
+        </section>
+      </div>
     <?php endif; ?>
 
     <!-- Estado cuando no hay resultados de búsqueda -->
@@ -883,21 +918,29 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <?php
   // Helper para renderizar cada tarjeta de producto en el catálogo
   function renderCardProductoCatalogo($prod, $badgeTexto, $badgeColorClass) {
+      $precioSort = floatval($prod['precio_promo'] ?? $prod['precio_venta'] ?? 0);
+      if (!empty($prod['variantes'])) {
+          $preciosV = array_column($prod['variantes'], 'precio_promo');
+          if (!empty($preciosV)) $precioSort = floatval(min($preciosV));
+      }
   ?>
     <article
       class="product-card text-center group cursor-pointer"
       data-id="<?= $prod['id']; ?>"
+      data-precio="<?= number_format($precioSort, 2, '.', ''); ?>"
+      data-marca="<?= htmlspecialchars(mb_strtolower(trim((string)($prod['marca_nombre'] ?? '')), 'UTF-8')); ?>"
       data-nombre="<?= htmlspecialchars($prod['nombre']); ?>"
-      data-search="<?= htmlspecialchars($prod['search_blob'] ?? strtolower($prod['nombre'] . ' ' . ($prod['categoria_nombre'] ?? '') . ' ' . ($prod['sku'] ?? ''))); ?>"
+      data-search="<?= htmlspecialchars($prod['search_blob'] ?? mb_strtolower($prod['nombre'] . ' ' . ($prod['marca_nombre'] ?? '') . ' ' . ($prod['categoria_nombre'] ?? '') . ' ' . ($prod['sku'] ?? ''), 'UTF-8')); ?>"
       onclick="abrirModalRapido(<?= $prod['id']; ?>)"
     >
-      <div class="product-cylinder">
+      <div class="product-cylinder is-loading">
         <img
           src="<?= htmlspecialchars($prod['imagen_url']); ?>"
           alt="<?= htmlspecialchars($prod['nombre']); ?>"
           loading="lazy"
           decoding="async"
-          onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
+          onload="this.parentElement && this.parentElement.classList.remove('is-loading')"
+          onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png'; this.parentElement && this.parentElement.classList.remove('is-loading');"
         />
       </div>
       <h3 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1">
@@ -967,7 +1010,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           $prod['genero'] ?? '',
           $prod['tipo'] ?? ''
       ];
-      $searchBlob = strtolower(implode(' ', array_filter($searchTerms)));
+      $searchBlob = mb_strtolower(implode(' ', array_filter($searchTerms)), 'UTF-8');
   ?>
     <article
       class="product-card variant-card text-center group cursor-pointer"
@@ -975,17 +1018,19 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       data-id="<?= $prod['id']; ?>"
       data-variant-id="<?= $v['id']; ?>"
       data-is-variant="true"
+      data-marca="<?= htmlspecialchars(mb_strtolower(trim((string)($prod['marca_nombre'] ?? '')), 'UTF-8')); ?>"
       data-nombre="<?= htmlspecialchars($nombreVar); ?>"
       data-search="<?= htmlspecialchars($searchBlob); ?>"
       onclick="abrirModalRapido(<?= $prod['id']; ?>, <?= $v['id']; ?>)"
     >
-      <div class="product-cylinder">
+      <div class="product-cylinder is-loading">
         <img
           src="<?= htmlspecialchars($imgUrl); ?>"
           alt="<?= htmlspecialchars($nombreVar); ?>"
           loading="lazy"
           decoding="async"
-          onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';"
+          onload="this.parentElement && this.parentElement.classList.remove('is-loading')"
+          onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png'; this.parentElement && this.parentElement.classList.remove('is-loading');"
         />
       </div>
       <h3 class="text-[11px] sm:text-xs font-semibold tracking-card uppercase text-brand truncate mt-1 px-1" title="<?= htmlspecialchars($nombreVar); ?>">
@@ -1225,23 +1270,46 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           <!-- COLUMNA IZQUIERDA: GALERÍA VISUAL Y MINIATURAS (5 col en desktop) -->
           <div class="md:col-span-5 flex flex-col items-center">
             
-            <!-- Marco de la imagen principal (clic para ampliar) -->
+            <!-- Marco de la imagen principal (clic para ampliar · desliza para cambiar variante) -->
             <div
               id="modalProductArch"
-              onclick="abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
-              title="Toca la imagen para verla más grande"
+              onclick="if(!window.__modalSwiped) abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
+              title="Toca para ampliar o desliza para ver variantes"
               class="product-cylinder w-full p-4 flex items-center justify-center bg-brand-soft relative rounded-3xl shadow-xs cursor-zoom-in group/zoom"
             >
               <!-- Badges sobre la foto -->
-              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider"></span>
-              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider">Variante</span>
-              
+              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider z-10"></span>
+              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider z-10">Variante</span>
+
+              <!-- Flechas ‹ › para navegar entre foto base y variantes -->
+              <button
+                type="button"
+                id="modalPrevImgBtn"
+                onclick="event.stopPropagation(); navegarGaleriaModal(-1)"
+                aria-label="Foto anterior"
+                class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button
+                type="button"
+                id="modalNextImgBtn"
+                onclick="event.stopPropagation(); navegarGaleriaModal(1)"
+                aria-label="Foto siguiente"
+                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+
               <img id="modalProductImg" src="" alt="" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" />
 
-              <span class="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition pointer-events-none">
-                <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
-                <span>Ampliar</span>
-              </span>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 pointer-events-none">
+                <span id="modalGalleryCounter" class="hidden px-2 py-0.5 rounded-full bg-brand/85 text-white text-[9px] font-bold tracking-wider">1 / 1</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition">
+                  <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                  <span>Ampliar</span>
+                </span>
+              </div>
             </div>
 
             <!-- Miniaturas interactivas (cuando hay variantes o imágenes) -->
@@ -1250,7 +1318,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             </div>
             
             <p id="modalThumbTip" class="text-[10px] text-stone-400 text-center mt-1 hidden">
-              Toca una foto para cambiar la variante
+              Desliza la foto o toca una miniatura para cambiar la variante
             </p>
           </div>
 
@@ -1350,7 +1418,18 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
     </div>
   </div>
 
-  <!-- TOAST NOTIFICACIÓN -->
+  <!-- BOTÓN FLOTANTE VOLVER ARRIBA + TOAST NOTIFICACIÓN -->
+  <button
+    type="button"
+    id="btnScrollTopWeb"
+    onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+    aria-label="Volver arriba"
+    title="Volver arriba"
+    class="fixed bottom-5 left-5 z-[55] w-10 h-10 rounded-full bg-white/95 hover:bg-brand text-brand hover:text-white border border-brand-border shadow-lg flex items-center justify-center transition-all duration-300 opacity-0 translate-y-4 pointer-events-none cursor-pointer"
+  >
+    <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </button>
+
   <div id="toastNotification" class="fixed bottom-5 right-5 z-[80] translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-brand text-white text-xs py-2.5 px-4 rounded shadow-xl flex items-center gap-2">
     <span id="toastMsg">Producto añadido</span>
   </div>
@@ -1369,6 +1448,123 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
     let varianteSeleccionada = null;
 
     const BUSQUEDA_INICIAL_CATALOGO = <?= json_encode($busqueda_inicial, JSON_UNESCAPED_UNICODE) ?>;
+    const NOMBRE_TIENDA_WEB = <?= json_encode($nombre_tienda_web, JSON_UNESCAPED_UNICODE) ?>;
+    const BASE_PATH_CATALOGO = <?= json_encode(BASE_PATH) ?>;
+    let CATEGORIA_ACTIVA = <?= json_encode($categoria_activa) ?>;
+
+    // Cambio de categoría INSTANTÁNEO en cliente (0 ms, sin recargar la página ni parpadear)
+    function aplicarCategoriaCatalogo(cat, animar = true) {
+      const catNorm = String(cat || 'todo').toLowerCase();
+      CATEGORIA_ACTIVA = catNorm;
+
+      // 1. Mostrar / ocultar bloques de categorías instantáneamente
+      document.querySelectorAll('main [data-cat-section]').forEach(wrapper => {
+        const secCat = wrapper.getAttribute('data-cat-section');
+        const showInTodo = wrapper.getAttribute('data-show-in-todo') === '1';
+        const visible = (catNorm === 'todo') ? showInTodo : (secCat === catNorm);
+
+        wrapper.classList.toggle('hidden', !visible);
+        wrapper.style.display = '';
+
+        if (visible && animar) {
+          wrapper.classList.remove('cat-section-enter');
+          void wrapper.offsetWidth;
+          wrapper.classList.add('cat-section-enter');
+        }
+
+        // Asegurar que las secciones internas estén visibles (por si antes hubo búsqueda)
+        wrapper.querySelectorAll('section').forEach(s => { s.style.display = ''; });
+      });
+
+      // 2. Actualizar estilos activos en barra de pestañas sticky
+      document.querySelectorAll('[data-cat-tab]').forEach(tab => {
+        const tCat = tab.getAttribute('data-cat-tab');
+        const active = (tCat === catNorm);
+        if (tCat === 'descuentos') {
+          tab.className = `pb-1 transition whitespace-nowrap text-rose-600 font-bold ${active ? 'border-b-2 border-rose-600' : 'hover:text-rose-700'}`;
+        } else if (tCat === 'regalias') {
+          tab.className = `pb-1 transition whitespace-nowrap text-emerald-700 font-bold ${active ? 'border-b-2 border-emerald-700' : 'hover:text-emerald-800'}`;
+        } else {
+          tab.className = `pb-1 transition whitespace-nowrap ${active ? 'text-brand-rose border-b-2 border-brand-rose font-bold' : 'text-brand-muted hover:text-brand'}`;
+        }
+      });
+
+      // 3. Actualizar estilos activos en navegación superior desktop
+      document.querySelectorAll('[data-header-cat]').forEach(link => {
+        const lCat = link.getAttribute('data-header-cat');
+        const active = (lCat === catNorm);
+        if (lCat === 'todo') {
+          link.className = `hover:text-brand transition ${active ? 'text-brand font-semibold' : ''}`;
+        } else if (lCat === 'descuentos') {
+          link.className = `hover:text-brand-rose transition text-rose-600 font-bold ${active ? 'underline' : ''}`;
+        } else {
+          link.className = `hover:text-brand-rose transition ${active ? 'text-brand-rose font-bold' : ''}`;
+        }
+      });
+
+      // 4. Actualizar título de la pestaña del navegador
+      const etiquetasCat = {
+        todo: 'Todo',
+        damas: 'Damas',
+        caballeros: 'Caballeros',
+        ninas: 'Niñas',
+        ninos: 'Niños',
+        descuentos: 'Descuentos',
+        regalias: 'Promociones'
+      };
+      document.title = `Catálogo Completo — ${etiquetasCat[catNorm] || 'Catálogo'} | ${NOMBRE_TIENDA_WEB}`;
+    }
+
+    function cambiarCategoriaCatalogo(cat, ev) {
+      // Permitir abrir en nueva pestaña con Ctrl/Cmd/Shift o clic central
+      if (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0)) {
+        return true;
+      }
+      if (ev) ev.preventDefault();
+
+      // Si había búsqueda activa, limpiarla suavemente al cambiar de categoría
+      const inputBuscar = document.getElementById('liveSearchInput');
+      if (inputBuscar && inputBuscar.value.trim() !== '') {
+        inputBuscar.value = '';
+        document.getElementById('noResultsMsg')?.classList.add('hidden');
+        document.querySelectorAll('main .product-card').forEach(card => {
+          card.style.display = card.classList.contains('variant-card') ? 'none' : 'block';
+        });
+      }
+
+      aplicarCategoriaCatalogo(cat, true);
+
+      // Actualizar URL limpia sin recargar la página
+      try {
+        const nuevaUrl = `${BASE_PATH_CATALOGO}/catalogo?categoria=${encodeURIComponent(cat)}`;
+        window.history.pushState({ categoria: cat }, '', nuevaUrl);
+      } catch (e) {}
+
+      // Volver suavemente al inicio del catálogo si el usuario estaba muy abajo
+      if (window.scrollY > 140) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return false;
+    }
+
+    window.addEventListener('popstate', () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const cat = (params.get('categoria') || 'todo').toLowerCase();
+        aplicarCategoriaCatalogo(cat, false);
+      } catch (e) {}
+    });
+
+    function initShimmerImagenes() {
+      document.querySelectorAll('.product-cylinder img').forEach(img => {
+        if (img.complete && img.naturalWidth > 0) {
+          img.parentElement?.classList.remove('is-loading');
+        } else {
+          img.addEventListener('load', () => img.parentElement?.classList.remove('is-loading'), { once: true });
+          img.addEventListener('error', () => img.parentElement?.classList.remove('is-loading'), { once: true });
+        }
+      });
+    }
 
     function normalizarTextoBusqueda(txt) {
       return String(txt || '')
@@ -1402,64 +1598,87 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
     }
 
     function cerrarBuscadorRapido() {
+      const input = document.getElementById('liveSearchInput');
+      if (input && input.value.trim() !== '') {
+        limpiarBusquedaCatalogo();
+        input.focus();
+        return;
+      }
       document.getElementById('searchBarOverlay').classList.add('hidden');
       limpiarBusquedaCatalogo();
     }
+
+    const MARCAS_CATALOGO = <?= json_encode(array_values(array_map(fn($m) => $m['nombre'], $marcas_disponibles)), JSON_UNESCAPED_UNICODE) ?>;
 
     function filtrarPorTexto(q) {
       const rawQuery = String(q || '').trim();
       const query = normalizarTextoBusqueda(rawQuery);
       const words = query.split(/\s+/).filter(Boolean);
-      const cards = document.querySelectorAll('main .product-card');
-      const sections = document.querySelectorAll('main section');
+      const wrappers = document.querySelectorAll('main [data-cat-section]');
       const subBloquesSets = document.querySelectorAll('#sets-damas, #sets-caballeros');
       let visibles = 0;
 
+      // Detectar si lo escrito coincide con una marca existente para mostrar los perfumes de esa marca sin duplicar variantes
+      const esFiltroMarcaExacto = (query !== '' && MARCAS_CATALOGO.some(m => normalizarTextoBusqueda(m) === query));
+
       if (query !== '') {
-        cards.forEach(card => {
-          const searchBlob = normalizarTextoBusqueda(card.getAttribute('data-search') || card.textContent || '');
-          const matches = words.every(w => searchBlob.includes(w));
-          if (matches) {
-            card.style.display = 'block';
-            visibles++;
-          } else {
-            card.style.display = 'none';
+        // Buscar en todas las categorías base (evitando duplicar resultados de descuentos)
+        wrappers.forEach(w => {
+          const secCat = w.getAttribute('data-cat-section');
+          if (secCat === 'descuentos') {
+            w.classList.add('hidden');
+            return;
           }
+          w.classList.remove('hidden');
+          const cardsW = w.querySelectorAll('.product-card');
+          cardsW.forEach(card => {
+            const marcaCard = normalizarTextoBusqueda(card.getAttribute('data-marca') || '');
+            const searchBlob = normalizarTextoBusqueda(card.getAttribute('data-search') || card.textContent || '');
+            let matches = false;
+            if (esFiltroMarcaExacto) {
+              matches = !card.classList.contains('variant-card') && (marcaCard === query || words.every(wrd => searchBlob.includes(wrd)));
+            } else {
+              matches = words.every(wrd => searchBlob.includes(wrd));
+            }
+            if (matches) {
+              card.style.display = 'block';
+              visibles++;
+            } else {
+              card.style.display = 'none';
+            }
+          });
+
+          // Evaluar promos con regalía si existen dentro de este wrapper
+          w.querySelectorAll('[data-promo-regalia-id]').forEach(prCard => {
+            const blob = normalizarTextoBusqueda(prCard.getAttribute('data-search') || prCard.textContent || '');
+            const matches = words.every(wrd => blob.includes(wrd));
+            prCard.style.display = matches ? 'block' : 'none';
+            if (matches) visibles++;
+          });
+
+          let algunVisibleEnWrapper = false;
+          w.querySelectorAll('section').forEach(s => {
+            const itemsSec = s.querySelectorAll('.product-card, [data-promo-regalia-id]');
+            const tieneCoinc = Array.from(itemsSec).some(c => c.style.display !== 'none');
+            s.style.display = tieneCoinc ? 'block' : 'none';
+            if (tieneCoinc) algunVisibleEnWrapper = true;
+          });
+          w.classList.toggle('hidden', !algunVisibleEnWrapper);
         });
 
-        // Ocultar sub-bloques de sets si no tienen coincidencias
         subBloquesSets.forEach(sub => {
           const tieneCoinc = Array.from(sub.querySelectorAll('.product-card')).some(c => c.style.display !== 'none');
           sub.style.display = tieneCoinc ? '' : 'none';
         });
-
-        // Mostrar únicamente las secciones que sí tienen resultados
-        sections.forEach(s => {
-          const cardsEnSec = s.querySelectorAll('.product-card');
-          const tieneCoinc = Array.from(cardsEnSec).some(c => c.style.display !== 'none');
-          s.style.display = tieneCoinc ? 'block' : 'none';
-        });
       } else {
-        subBloquesSets.forEach(sub => sub.style.display = '');
-        sections.forEach(s => s.style.display = '');
-        cards.forEach(card => {
-          if (card.classList.contains('variant-card')) {
-            card.style.display = 'none';
-          } else {
-            card.style.display = 'block';
-          }
+        document.querySelectorAll('main .product-card').forEach(card => {
+          card.style.display = card.classList.contains('variant-card') ? 'none' : 'block';
         });
-      }
-
-      const banner = document.getElementById('searchResultsBanner');
-      const bannerTxt = document.getElementById('searchResultsBannerText');
-      if (banner && bannerTxt) {
-        if (query !== '' && visibles > 0) {
-          bannerTxt.innerHTML = `Resultados para <b>"${rawQuery.replace(/</g, '&lt;')}"</b>: <b>${visibles}</b> ${visibles === 1 ? 'fragancia encontrada' : 'fragancias encontradas'}`;
-          banner.classList.remove('hidden');
-        } else {
-          banner.classList.add('hidden');
-        }
+        document.querySelectorAll('main [data-promo-regalia-id]').forEach(prCard => {
+          prCard.style.display = '';
+        });
+        subBloquesSets.forEach(sub => { sub.style.display = ''; });
+        aplicarCategoriaCatalogo(CATEGORIA_ACTIVA, false);
       }
 
       const noRes = document.getElementById('noResultsMsg');
@@ -1741,34 +1960,57 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           }
         });
 
+        // Actualizar índice y contador de la galería del modal
+        if (Array.isArray(window.__modalGaleriaItems) && window.__modalGaleriaItems.length > 0) {
+          const idxActual = window.__modalGaleriaItems.findIndex(it => (v ? it.id == v.id : it.id === 'base'));
+          window.__modalGaleriaIdx = idxActual >= 0 ? idxActual : 0;
+          const counterEl = document.getElementById('modalGalleryCounter');
+          if (counterEl && window.__modalGaleriaItems.length > 1) {
+            counterEl.textContent = `${window.__modalGaleriaIdx + 1} / ${window.__modalGaleriaItems.length}`;
+          }
+        }
+
         actualizarSubtotalModal();
       }
 
+      window.__modalAplicarSeleccion = aplicarSeleccion;
+
       // Generar fila de miniaturas interactivas (Frasco base + variantes)
+      const itemsGaleria = [];
+      itemsGaleria.push({
+        id: 'base',
+        nombre: p.nombre,
+        img: p.imagen_url,
+        obj: null
+      });
+
+      if (p.variantes && p.variantes.length > 0) {
+        p.variantes.forEach(v => {
+          if (v.imagen_url) {
+            itemsGaleria.push({
+              id: v.id,
+              nombre: v.nombre_variante || 'Variante',
+              img: v.imagen_url,
+              obj: v
+            });
+          }
+        });
+      }
+
+      window.__modalGaleriaItems = itemsGaleria;
+      window.__modalGaleriaIdx = 0;
+
+      const prevBtnM = document.getElementById('modalPrevImgBtn');
+      const nextBtnM = document.getElementById('modalNextImgBtn');
+      const counterM = document.getElementById('modalGalleryCounter');
+      const tieneMulti = itemsGaleria.length > 1;
+      if (prevBtnM) { prevBtnM.classList.toggle('hidden', !tieneMulti); prevBtnM.classList.toggle('flex', tieneMulti); }
+      if (nextBtnM) { nextBtnM.classList.toggle('hidden', !tieneMulti); nextBtnM.classList.toggle('flex', tieneMulti); }
+      if (counterM) { counterM.classList.toggle('hidden', !tieneMulti); }
+
       if (thumbRow) {
         thumbRow.innerHTML = '';
-        const itemsGaleria = [];
-        itemsGaleria.push({
-          id: 'base',
-          nombre: p.nombre,
-          img: p.imagen_url,
-          obj: null
-        });
-
-        if (p.variantes && p.variantes.length > 0) {
-          p.variantes.forEach(v => {
-            if (v.imagen_url) {
-              itemsGaleria.push({
-                id: v.id,
-                nombre: v.nombre_variante || 'Variante',
-                img: v.imagen_url,
-                obj: v
-              });
-            }
-          });
-        }
-
-        if (itemsGaleria.length > 1) {
+        if (tieneMulti) {
           if (thumbTip) thumbTip.classList.remove('hidden');
           itemsGaleria.forEach(item => {
             const btn = document.createElement('button');
@@ -2028,9 +2270,69 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       }, 2400);
     }
 
+    function navegarGaleriaModal(delta) {
+      const items = window.__modalGaleriaItems || [];
+      if (items.length <= 1 || typeof window.__modalAplicarSeleccion !== 'function') return;
+      const nextIdx = (window.__modalGaleriaIdx + delta + items.length) % items.length;
+      window.__modalGaleriaIdx = nextIdx;
+      window.__modalAplicarSeleccion(items[nextIdx].obj);
+    }
+
+    function initGestosModalYScrollTop() {
+      const arch = document.getElementById('modalProductArch');
+      if (arch) {
+        let touchStartX = 0;
+        let touchStartY = 0;
+        arch.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          window.__modalSwiped = false;
+        }, { passive: true });
+        arch.addEventListener('touchend', (e) => {
+          if (!e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            window.__modalSwiped = true;
+            navegarGaleriaModal(dx < 0 ? 1 : -1);
+            setTimeout(() => { window.__modalSwiped = false; }, 220);
+          }
+        }, { passive: true });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        const qv = document.getElementById('quickViewModal');
+        const qvAbierto = qv && !qv.classList.contains('hidden');
+        if (e.key === 'Escape') {
+          if (typeof cerrarLightboxImagenWeb === 'function') cerrarLightboxImagenWeb();
+          if (typeof cerrarModalPromoRegaliaWeb === 'function') cerrarModalPromoRegaliaWeb();
+          cerrarTodo();
+        } else if (qvAbierto && e.key === 'ArrowRight') {
+          navegarGaleriaModal(1);
+        } else if (qvAbierto && e.key === 'ArrowLeft') {
+          navegarGaleriaModal(-1);
+        }
+      });
+
+      const btnTop = document.getElementById('btnScrollTopWeb');
+      if (btnTop) {
+        const onScroll = () => {
+          const mostrar = window.scrollY > 450;
+          btnTop.classList.toggle('opacity-0', !mostrar);
+          btnTop.classList.toggle('translate-y-4', !mostrar);
+          btnTop.classList.toggle('pointer-events-none', !mostrar);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.classList.remove('dark');
       renderizarCarrito();
+      initShimmerImagenes();
+      initGestosModalYScrollTop();
       if (window.lucide) {
         lucide.createIcons();
       }
