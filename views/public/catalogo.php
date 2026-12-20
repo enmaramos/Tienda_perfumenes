@@ -407,6 +407,16 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+    /* Ocultar la X azul nativa del navegador en inputs de búsqueda (usamos nuestra X gris limpia) */
+    input[type="search"]::-webkit-search-cancel-button,
+    input[type="search"]::-webkit-search-decoration,
+    input[type="search"]::-webkit-search-results-button,
+    input[type="search"]::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
+
     /* Redes sociales horizontales */
     .social-horizontal-wrapper {
       display: flex;
@@ -657,13 +667,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             🎁 Promociones
           </a>
         <?php endif; ?>
-
-        <a
-          href="<?= BASE_PATH ?>/#contacto-footer"
-          class="pb-1 transition whitespace-nowrap text-brand-muted hover:text-brand"
-        >
-          Contacto
-        </a>
       </nav>
 
     </div>
@@ -1596,6 +1599,12 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
     }
 
     function cerrarBuscadorRapido() {
+      const input = document.getElementById('liveSearchInput');
+      if (input && input.value.trim() !== '') {
+        limpiarBusquedaCatalogo();
+        input.focus();
+        return;
+      }
       document.getElementById('searchBarOverlay').classList.add('hidden');
       limpiarBusquedaCatalogo();
     }

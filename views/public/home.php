@@ -572,6 +572,16 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+    /* Ocultar la X azul nativa del navegador en inputs de búsqueda (usamos nuestra X gris limpia) */
+    input[type="search"]::-webkit-search-cancel-button,
+    input[type="search"]::-webkit-search-decoration,
+    input[type="search"]::-webkit-search-results-button,
+    input[type="search"]::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
+
     /* ========================================================= */
     /* REDES SOCIALES HORIZONTALES (ALINEADAS Y CON ELEVACIÓN 3D) */
     /* ========================================================= */
@@ -1769,7 +1779,11 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
 
     function cerrarBuscadorRapido() {
       const input = document.getElementById('liveSearchInput');
-      if (input) input.value = '';
+      if (input && input.value.trim() !== '') {
+        input.value = '';
+        input.focus();
+        return;
+      }
       document.getElementById('searchBarOverlay').classList.add('hidden');
     }
 
