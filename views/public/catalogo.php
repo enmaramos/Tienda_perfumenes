@@ -594,22 +594,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           Buscar
         </button>
       </form>
-
-      <?php if (!empty($marcas_disponibles)): ?>
-        <div class="max-w-2xl mx-auto mt-2.5 flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5" id="brandChipsRow">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-muted shrink-0 mr-0.5">Marcas:</span>
-          <?php foreach ($marcas_disponibles as $mInfo): ?>
-            <button
-              type="button"
-              data-brand-chip="<?= htmlspecialchars(mb_strtolower($mInfo['nombre'], 'UTF-8')) ?>"
-              onclick="seleccionarMarcaBuscador(<?= htmlspecialchars(json_encode($mInfo['nombre'], JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)"
-              class="brand-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-soft hover:bg-brand hover:text-white border border-brand-border text-[10px] font-semibold uppercase tracking-wider text-brand transition-colors cursor-pointer"
-            >
-              <?= htmlspecialchars($mInfo['nombre']) ?> <span class="opacity-60 font-normal">(<?= intval($mInfo['total']) ?>)</span>
-            </button>
-          <?php endforeach; ?>
-        </div>
-      <?php endif; ?>
     </div>
   </header>
 
@@ -708,24 +692,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <!-- CONTENIDO PRINCIPAL DEL CATÁLOGO                                       -->
   <!-- ====================================================================== -->
   <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
-
-    <!-- Banner dinámico de resultados de búsqueda -->
-    <div id="searchResultsBanner" class="hidden mb-6 px-4 py-3 rounded-2xl bg-brand-soft border border-brand-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 text-brand">
-        <svg class="w-4 h-4 text-brand-rose stroke-current stroke-[2] shrink-0" viewBox="0 0 24 24" fill="none">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <span id="searchResultsBannerText" class="font-medium"></span>
-      </div>
-      <button
-        type="button"
-        onclick="limpiarBusquedaCatalogo()"
-        class="self-start sm:self-auto text-[11px] font-semibold uppercase tracking-editorial text-brand-rose hover:underline cursor-pointer"
-      >
-        Limpiar búsqueda ✕
-      </button>
-    </div>
 
     <?php if ($hay_promos_regalia): ?>
       <div data-cat-section="regalias" data-show-in-todo="1" class="<?= in_array($categoria_activa, ['todo', 'regalias'], true) ? '' : 'hidden' ?>">
@@ -1560,8 +1526,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       const inputBuscar = document.getElementById('liveSearchInput');
       if (inputBuscar && inputBuscar.value.trim() !== '') {
         inputBuscar.value = '';
-        actualizarEstadoChipsMarca('');
-        document.getElementById('searchResultsBanner')?.classList.add('hidden');
         document.getElementById('noResultsMsg')?.classList.add('hidden');
         document.querySelectorAll('main .product-card').forEach(card => {
           card.style.display = card.classList.contains('variant-card') ? 'none' : 'block';
@@ -1644,43 +1608,18 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       limpiarBusquedaCatalogo();
     }
 
-    function actualizarEstadoChipsMarca(queryNorm) {
-      document.querySelectorAll('#brandChipsRow [data-brand-chip]').forEach(btn => {
-        const chipNorm = normalizarTextoBusqueda(btn.getAttribute('data-brand-chip') || '');
-        const activo = (queryNorm !== '' && chipNorm === queryNorm);
-        btn.className = activo
-          ? 'brand-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-rose text-white border border-brand-rose text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-xs'
-          : 'brand-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-soft hover:bg-brand hover:text-white border border-brand-border text-[10px] font-semibold uppercase tracking-wider text-brand transition-colors cursor-pointer';
-      });
-    }
-
-    function seleccionarMarcaBuscador(nombreMarca) {
-      const input = document.getElementById('liveSearchInput');
-      if (!input) return;
-      const actual = normalizarTextoBusqueda(input.value);
-      const objetivo = normalizarTextoBusqueda(nombreMarca);
-
-      if (actual === objetivo) {
-        limpiarBusquedaCatalogo();
-      } else {
-        input.value = nombreMarca;
-        filtrarPorTexto(nombreMarca);
-      }
-    }
+    const MARCAS_CATALOGO = <?= json_encode(array_values(array_map(fn($m) => $m['nombre'], $marcas_disponibles)), JSON_UNESCAPED_UNICODE) ?>;
 
     function filtrarPorTexto(q) {
       const rawQuery = String(q || '').trim();
       const query = normalizarTextoBusqueda(rawQuery);
-      actualizarEstadoChipsMarca(query);
       const words = query.split(/\s+/).filter(Boolean);
       const wrappers = document.querySelectorAll('main [data-cat-section]');
       const subBloquesSets = document.querySelectorAll('#sets-damas, #sets-caballeros');
       let visibles = 0;
 
-      // Detectar si el texto coincide exactamente con una marca existente para filtrar limpiamente esa marca
-      const chipsMarca = Array.from(document.querySelectorAll('#brandChipsRow [data-brand-chip]'))
-        .map(b => normalizarTextoBusqueda(b.getAttribute('data-brand-chip') || ''));
-      const esFiltroMarcaExacto = (query !== '' && chipsMarca.includes(query));
+      // Detectar si lo escrito coincide con una marca existente para mostrar los perfumes de esa marca sin duplicar variantes
+      const esFiltroMarcaExacto = (query !== '' && MARCAS_CATALOGO.some(m => normalizarTextoBusqueda(m) === query));
 
       if (query !== '') {
         // Buscar en todas las categorías base (evitando duplicar resultados de descuentos)
@@ -1697,7 +1636,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             const searchBlob = normalizarTextoBusqueda(card.getAttribute('data-search') || card.textContent || '');
             let matches = false;
             if (esFiltroMarcaExacto) {
-              // Al filtrar por una marca exacta, mostrar los productos base de esa marca (sin duplicar variantes)
               matches = !card.classList.contains('variant-card') && (marcaCard === query || words.every(wrd => searchBlob.includes(wrd)));
             } else {
               matches = words.every(wrd => searchBlob.includes(wrd));
@@ -1741,17 +1679,6 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
         });
         subBloquesSets.forEach(sub => { sub.style.display = ''; });
         aplicarCategoriaCatalogo(CATEGORIA_ACTIVA, false);
-      }
-
-      const banner = document.getElementById('searchResultsBanner');
-      const bannerTxt = document.getElementById('searchResultsBannerText');
-      if (banner && bannerTxt) {
-        if (query !== '' && visibles > 0) {
-          bannerTxt.innerHTML = `Resultados para <b>"${rawQuery.replace(/</g, '&lt;')}"</b>: <b>${visibles}</b> ${visibles === 1 ? 'fragancia encontrada' : 'fragancias encontradas'}`;
-          banner.classList.remove('hidden');
-        } else {
-          banner.classList.add('hidden');
-        }
       }
 
       const noRes = document.getElementById('noResultsMsg');
