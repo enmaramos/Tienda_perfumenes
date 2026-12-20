@@ -221,13 +221,29 @@ if (isset($conn) && !$conn->connect_error) {
                 $p['descripcion'] ?? ''
             ];
 
-            $p['search_blob'] = strtolower(implode(' ', array_filter($searchTerms)));
+            $p['search_blob'] = mb_strtolower(implode(' ', array_filter($searchTerms)), 'UTF-8');
             $p['promos_regalia'] = $promos_regalia_por_id[intval($p['id'])] ?? [];
 
             $lista_productos[] = $p;
         }
     }
 }
+
+// Marcas disponibles con stock para búsqueda rápida en el buscador
+$marcas_disponibles = [];
+foreach ($lista_productos as $p) {
+    $mNom = trim((string)($p['marca_nombre'] ?? ''));
+    if ($mNom === '') continue;
+    $mKey = mb_strtolower($mNom, 'UTF-8');
+    if (!isset($marcas_disponibles[$mKey])) {
+        $marcas_disponibles[$mKey] = ['nombre' => $mNom, 'total' => 0];
+    }
+    $marcas_disponibles[$mKey]['total']++;
+}
+uasort($marcas_disponibles, function ($a, $b) {
+    if ($b['total'] !== $a['total']) return $b['total'] <=> $a['total'];
+    return strcasecmp($a['nombre'], $b['nombre']);
+});
 
 // 4. Filtrar productos por categorías reales
 $prods_damas_perfumes      = array_values(array_filter($lista_productos, fn($p) => !$p['es_set'] && $p['genero'] === 'Mujer'));
@@ -578,6 +594,22 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           Buscar
         </button>
       </form>
+
+      <?php if (!empty($marcas_disponibles)): ?>
+        <div class="max-w-2xl mx-auto mt-2.5 flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5" id="brandChipsRow">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-muted shrink-0 mr-0.5">Marcas:</span>
+          <?php foreach ($marcas_disponibles as $mInfo): ?>
+            <button
+              type="button"
+              data-brand-chip="<?= htmlspecialchars(mb_strtolower($mInfo['nombre'], 'UTF-8')) ?>"
+              onclick="seleccionarMarcaBuscador(<?= htmlspecialchars(json_encode($mInfo['nombre'], JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)"
+              class="brand-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-soft hover:bg-brand hover:text-white border border-brand-border text-[10px] font-semibold uppercase tracking-wider text-brand transition-colors cursor-pointer"
+            >
+              <?= htmlspecialchars($mInfo['nombre']) ?> <span class="opacity-60 font-normal">(<?= intval($mInfo['total']) ?>)</span>
+            </button>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
     </div>
   </header>
 
@@ -930,8 +962,9 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       class="product-card text-center group cursor-pointer"
       data-id="<?= $prod['id']; ?>"
       data-precio="<?= number_format($precioSort, 2, '.', ''); ?>"
+      data-marca="<?= htmlspecialchars(mb_strtolower(trim((string)($prod['marca_nombre'] ?? '')), 'UTF-8')); ?>"
       data-nombre="<?= htmlspecialchars($prod['nombre']); ?>"
-      data-search="<?= htmlspecialchars($prod['search_blob'] ?? strtolower($prod['nombre'] . ' ' . ($prod['categoria_nombre'] ?? '') . ' ' . ($prod['sku'] ?? ''))); ?>"
+      data-search="<?= htmlspecialchars($prod['search_blob'] ?? mb_strtolower($prod['nombre'] . ' ' . ($prod['marca_nombre'] ?? '') . ' ' . ($prod['categoria_nombre'] ?? '') . ' ' . ($prod['sku'] ?? ''), 'UTF-8')); ?>"
       onclick="abrirModalRapido(<?= $prod['id']; ?>)"
     >
       <div class="product-cylinder is-loading">
@@ -1011,7 +1044,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           $prod['genero'] ?? '',
           $prod['tipo'] ?? ''
       ];
-      $searchBlob = strtolower(implode(' ', array_filter($searchTerms)));
+      $searchBlob = mb_strtolower(implode(' ', array_filter($searchTerms)), 'UTF-8');
   ?>
     <article
       class="product-card variant-card text-center group cursor-pointer"
@@ -1019,6 +1052,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       data-id="<?= $prod['id']; ?>"
       data-variant-id="<?= $v['id']; ?>"
       data-is-variant="true"
+      data-marca="<?= htmlspecialchars(mb_strtolower(trim((string)($prod['marca_nombre'] ?? '')), 'UTF-8')); ?>"
       data-nombre="<?= htmlspecialchars($nombreVar); ?>"
       data-search="<?= htmlspecialchars($searchBlob); ?>"
       onclick="abrirModalRapido(<?= $prod['id']; ?>, <?= $v['id']; ?>)"
@@ -1526,6 +1560,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       const inputBuscar = document.getElementById('liveSearchInput');
       if (inputBuscar && inputBuscar.value.trim() !== '') {
         inputBuscar.value = '';
+        actualizarEstadoChipsMarca('');
         document.getElementById('searchResultsBanner')?.classList.add('hidden');
         document.getElementById('noResultsMsg')?.classList.add('hidden');
         document.querySelectorAll('main .product-card').forEach(card => {
@@ -1609,13 +1644,43 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       limpiarBusquedaCatalogo();
     }
 
+    function actualizarEstadoChipsMarca(queryNorm) {
+      document.querySelectorAll('#brandChipsRow [data-brand-chip]').forEach(btn => {
+        const chipNorm = normalizarTextoBusqueda(btn.getAttribute('data-brand-chip') || '');
+        const activo = (queryNorm !== '' && chipNorm === queryNorm);
+        btn.className = activo
+          ? 'brand-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-rose text-white border border-brand-rose text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-xs'
+          : 'brand-chip shrink-0 px-2.5 py-1 rounded-full bg-brand-soft hover:bg-brand hover:text-white border border-brand-border text-[10px] font-semibold uppercase tracking-wider text-brand transition-colors cursor-pointer';
+      });
+    }
+
+    function seleccionarMarcaBuscador(nombreMarca) {
+      const input = document.getElementById('liveSearchInput');
+      if (!input) return;
+      const actual = normalizarTextoBusqueda(input.value);
+      const objetivo = normalizarTextoBusqueda(nombreMarca);
+
+      if (actual === objetivo) {
+        limpiarBusquedaCatalogo();
+      } else {
+        input.value = nombreMarca;
+        filtrarPorTexto(nombreMarca);
+      }
+    }
+
     function filtrarPorTexto(q) {
       const rawQuery = String(q || '').trim();
       const query = normalizarTextoBusqueda(rawQuery);
+      actualizarEstadoChipsMarca(query);
       const words = query.split(/\s+/).filter(Boolean);
       const wrappers = document.querySelectorAll('main [data-cat-section]');
       const subBloquesSets = document.querySelectorAll('#sets-damas, #sets-caballeros');
       let visibles = 0;
+
+      // Detectar si el texto coincide exactamente con una marca existente para filtrar limpiamente esa marca
+      const chipsMarca = Array.from(document.querySelectorAll('#brandChipsRow [data-brand-chip]'))
+        .map(b => normalizarTextoBusqueda(b.getAttribute('data-brand-chip') || ''));
+      const esFiltroMarcaExacto = (query !== '' && chipsMarca.includes(query));
 
       if (query !== '') {
         // Buscar en todas las categorías base (evitando duplicar resultados de descuentos)
@@ -1628,8 +1693,15 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           w.classList.remove('hidden');
           const cardsW = w.querySelectorAll('.product-card');
           cardsW.forEach(card => {
+            const marcaCard = normalizarTextoBusqueda(card.getAttribute('data-marca') || '');
             const searchBlob = normalizarTextoBusqueda(card.getAttribute('data-search') || card.textContent || '');
-            const matches = words.every(wrd => searchBlob.includes(wrd));
+            let matches = false;
+            if (esFiltroMarcaExacto) {
+              // Al filtrar por una marca exacta, mostrar los productos base de esa marca (sin duplicar variantes)
+              matches = !card.classList.contains('variant-card') && (marcaCard === query || words.every(wrd => searchBlob.includes(wrd)));
+            } else {
+              matches = words.every(wrd => searchBlob.includes(wrd));
+            }
             if (matches) {
               card.style.display = 'block';
               visibles++;

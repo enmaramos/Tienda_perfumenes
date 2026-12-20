@@ -236,13 +236,29 @@ if (isset($conn) && !$conn->connect_error) {
                 $p['descripcion'] ?? ''
             ];
 
-            $p['search_blob'] = strtolower(implode(' ', array_filter($searchTerms)));
+            $p['search_blob'] = mb_strtolower(implode(' ', array_filter($searchTerms)), 'UTF-8');
             $p['promos_regalia'] = $promos_regalia_por_id[intval($p['id'])] ?? [];
 
             $lista_productos[] = $p;
         }
     }
 }
+
+// Marcas disponibles con stock para búsqueda rápida en el buscador
+$marcas_disponibles = [];
+foreach ($lista_productos as $p) {
+    $mNom = trim((string)($p['marca_nombre'] ?? ''));
+    if ($mNom === '') continue;
+    $mKey = mb_strtolower($mNom, 'UTF-8');
+    if (!isset($marcas_disponibles[$mKey])) {
+        $marcas_disponibles[$mKey] = ['nombre' => $mNom, 'total' => 0];
+    }
+    $marcas_disponibles[$mKey]['total']++;
+}
+uasort($marcas_disponibles, function ($a, $b) {
+    if ($b['total'] !== $a['total']) return $b['total'] <=> $a['total'];
+    return strcasecmp($a['nombre'], $b['nombre']);
+});
 
 // Helper para renderizar cada tarjeta de producto en la portada
 function renderCardProductoHome($prod, $badgeTexto, $badgeColorClass, $extraClasses = '', $extraStyle = '') {
@@ -827,6 +843,20 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           Buscar
         </button>
       </form>
+
+      <?php if (!empty($marcas_disponibles)): ?>
+        <div class="max-w-2xl mx-auto mt-2.5 flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-muted shrink-0 mr-0.5">Marcas:</span>
+          <?php foreach ($marcas_disponibles as $mInfo): ?>
+            <a
+              href="<?= BASE_PATH ?>/catalogo?categoria=todo&q=<?= rawurlencode($mInfo['nombre']) ?>"
+              class="shrink-0 px-2.5 py-1 rounded-full bg-brand-soft hover:bg-brand hover:text-white border border-brand-border text-[10px] font-semibold uppercase tracking-wider text-brand transition-colors cursor-pointer"
+            >
+              <?= htmlspecialchars($mInfo['nombre']) ?> <span class="opacity-60 font-normal">(<?= intval($mInfo['total']) ?>)</span>
+            </a>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
     </div>
   </header>
 
