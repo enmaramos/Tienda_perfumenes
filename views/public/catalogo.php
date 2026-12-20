@@ -917,10 +917,16 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
   <?php
   // Helper para renderizar cada tarjeta de producto en el catálogo
   function renderCardProductoCatalogo($prod, $badgeTexto, $badgeColorClass) {
+      $precioSort = floatval($prod['precio_promo'] ?? $prod['precio_venta'] ?? 0);
+      if (!empty($prod['variantes'])) {
+          $preciosV = array_column($prod['variantes'], 'precio_promo');
+          if (!empty($preciosV)) $precioSort = floatval(min($preciosV));
+      }
   ?>
     <article
       class="product-card text-center group cursor-pointer"
       data-id="<?= $prod['id']; ?>"
+      data-precio="<?= number_format($precioSort, 2, '.', ''); ?>"
       data-nombre="<?= htmlspecialchars($prod['nombre']); ?>"
       data-search="<?= htmlspecialchars($prod['search_blob'] ?? strtolower($prod['nombre'] . ' ' . ($prod['categoria_nombre'] ?? '') . ' ' . ($prod['sku'] ?? ''))); ?>"
       onclick="abrirModalRapido(<?= $prod['id']; ?>)"
@@ -1261,23 +1267,46 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           <!-- COLUMNA IZQUIERDA: GALERÍA VISUAL Y MINIATURAS (5 col en desktop) -->
           <div class="md:col-span-5 flex flex-col items-center">
             
-            <!-- Marco de la imagen principal (clic para ampliar) -->
+            <!-- Marco de la imagen principal (clic para ampliar · desliza para cambiar variante) -->
             <div
               id="modalProductArch"
-              onclick="abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
-              title="Toca la imagen para verla más grande"
+              onclick="if(!window.__modalSwiped) abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
+              title="Toca para ampliar o desliza para ver variantes"
               class="product-cylinder w-full p-4 flex items-center justify-center bg-brand-soft relative rounded-3xl shadow-xs cursor-zoom-in group/zoom"
             >
               <!-- Badges sobre la foto -->
-              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider"></span>
-              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider">Variante</span>
-              
+              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider z-10"></span>
+              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider z-10">Variante</span>
+
+              <!-- Flechas ‹ › para navegar entre foto base y variantes -->
+              <button
+                type="button"
+                id="modalPrevImgBtn"
+                onclick="event.stopPropagation(); navegarGaleriaModal(-1)"
+                aria-label="Foto anterior"
+                class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button
+                type="button"
+                id="modalNextImgBtn"
+                onclick="event.stopPropagation(); navegarGaleriaModal(1)"
+                aria-label="Foto siguiente"
+                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+
               <img id="modalProductImg" src="" alt="" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" />
 
-              <span class="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition pointer-events-none">
-                <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
-                <span>Ampliar</span>
-              </span>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 pointer-events-none">
+                <span id="modalGalleryCounter" class="hidden px-2 py-0.5 rounded-full bg-brand/85 text-white text-[9px] font-bold tracking-wider">1 / 1</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition">
+                  <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                  <span>Ampliar</span>
+                </span>
+              </div>
             </div>
 
             <!-- Miniaturas interactivas (cuando hay variantes o imágenes) -->
@@ -1286,7 +1315,7 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
             </div>
             
             <p id="modalThumbTip" class="text-[10px] text-stone-400 text-center mt-1 hidden">
-              Toca una foto para cambiar la variante
+              Desliza la foto o toca una miniatura para cambiar la variante
             </p>
           </div>
 
@@ -1386,7 +1415,18 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
     </div>
   </div>
 
-  <!-- TOAST NOTIFICACIÓN -->
+  <!-- BOTÓN FLOTANTE VOLVER ARRIBA + TOAST NOTIFICACIÓN -->
+  <button
+    type="button"
+    id="btnScrollTopWeb"
+    onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+    aria-label="Volver arriba"
+    title="Volver arriba"
+    class="fixed bottom-5 left-5 z-[55] w-10 h-10 rounded-full bg-white/95 hover:bg-brand text-brand hover:text-white border border-brand-border shadow-lg flex items-center justify-center transition-all duration-300 opacity-0 translate-y-4 pointer-events-none cursor-pointer"
+  >
+    <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </button>
+
   <div id="toastNotification" class="fixed bottom-5 right-5 z-[80] translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-brand text-white text-xs py-2.5 px-4 rounded shadow-xl flex items-center gap-2">
     <span id="toastMsg">Producto añadido</span>
   </div>
@@ -1912,34 +1952,57 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
           }
         });
 
+        // Actualizar índice y contador de la galería del modal
+        if (Array.isArray(window.__modalGaleriaItems) && window.__modalGaleriaItems.length > 0) {
+          const idxActual = window.__modalGaleriaItems.findIndex(it => (v ? it.id == v.id : it.id === 'base'));
+          window.__modalGaleriaIdx = idxActual >= 0 ? idxActual : 0;
+          const counterEl = document.getElementById('modalGalleryCounter');
+          if (counterEl && window.__modalGaleriaItems.length > 1) {
+            counterEl.textContent = `${window.__modalGaleriaIdx + 1} / ${window.__modalGaleriaItems.length}`;
+          }
+        }
+
         actualizarSubtotalModal();
       }
 
+      window.__modalAplicarSeleccion = aplicarSeleccion;
+
       // Generar fila de miniaturas interactivas (Frasco base + variantes)
+      const itemsGaleria = [];
+      itemsGaleria.push({
+        id: 'base',
+        nombre: p.nombre,
+        img: p.imagen_url,
+        obj: null
+      });
+
+      if (p.variantes && p.variantes.length > 0) {
+        p.variantes.forEach(v => {
+          if (v.imagen_url) {
+            itemsGaleria.push({
+              id: v.id,
+              nombre: v.nombre_variante || 'Variante',
+              img: v.imagen_url,
+              obj: v
+            });
+          }
+        });
+      }
+
+      window.__modalGaleriaItems = itemsGaleria;
+      window.__modalGaleriaIdx = 0;
+
+      const prevBtnM = document.getElementById('modalPrevImgBtn');
+      const nextBtnM = document.getElementById('modalNextImgBtn');
+      const counterM = document.getElementById('modalGalleryCounter');
+      const tieneMulti = itemsGaleria.length > 1;
+      if (prevBtnM) { prevBtnM.classList.toggle('hidden', !tieneMulti); prevBtnM.classList.toggle('flex', tieneMulti); }
+      if (nextBtnM) { nextBtnM.classList.toggle('hidden', !tieneMulti); nextBtnM.classList.toggle('flex', tieneMulti); }
+      if (counterM) { counterM.classList.toggle('hidden', !tieneMulti); }
+
       if (thumbRow) {
         thumbRow.innerHTML = '';
-        const itemsGaleria = [];
-        itemsGaleria.push({
-          id: 'base',
-          nombre: p.nombre,
-          img: p.imagen_url,
-          obj: null
-        });
-
-        if (p.variantes && p.variantes.length > 0) {
-          p.variantes.forEach(v => {
-            if (v.imagen_url) {
-              itemsGaleria.push({
-                id: v.id,
-                nombre: v.nombre_variante || 'Variante',
-                img: v.imagen_url,
-                obj: v
-              });
-            }
-          });
-        }
-
-        if (itemsGaleria.length > 1) {
+        if (tieneMulti) {
           if (thumbTip) thumbTip.classList.remove('hidden');
           itemsGaleria.forEach(item => {
             const btn = document.createElement('button');
@@ -2199,10 +2262,69 @@ if ($busqueda_inicial !== '' && empty($_GET['categoria'])) {
       }, 2400);
     }
 
+    function navegarGaleriaModal(delta) {
+      const items = window.__modalGaleriaItems || [];
+      if (items.length <= 1 || typeof window.__modalAplicarSeleccion !== 'function') return;
+      const nextIdx = (window.__modalGaleriaIdx + delta + items.length) % items.length;
+      window.__modalGaleriaIdx = nextIdx;
+      window.__modalAplicarSeleccion(items[nextIdx].obj);
+    }
+
+    function initGestosModalYScrollTop() {
+      const arch = document.getElementById('modalProductArch');
+      if (arch) {
+        let touchStartX = 0;
+        let touchStartY = 0;
+        arch.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          window.__modalSwiped = false;
+        }, { passive: true });
+        arch.addEventListener('touchend', (e) => {
+          if (!e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            window.__modalSwiped = true;
+            navegarGaleriaModal(dx < 0 ? 1 : -1);
+            setTimeout(() => { window.__modalSwiped = false; }, 220);
+          }
+        }, { passive: true });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        const qv = document.getElementById('quickViewModal');
+        const qvAbierto = qv && !qv.classList.contains('hidden');
+        if (e.key === 'Escape') {
+          if (typeof cerrarLightboxImagenWeb === 'function') cerrarLightboxImagenWeb();
+          if (typeof cerrarModalPromoRegaliaWeb === 'function') cerrarModalPromoRegaliaWeb();
+          cerrarTodo();
+        } else if (qvAbierto && e.key === 'ArrowRight') {
+          navegarGaleriaModal(1);
+        } else if (qvAbierto && e.key === 'ArrowLeft') {
+          navegarGaleriaModal(-1);
+        }
+      });
+
+      const btnTop = document.getElementById('btnScrollTopWeb');
+      if (btnTop) {
+        const onScroll = () => {
+          const mostrar = window.scrollY > 450;
+          btnTop.classList.toggle('opacity-0', !mostrar);
+          btnTop.classList.toggle('translate-y-4', !mostrar);
+          btnTop.classList.toggle('pointer-events-none', !mostrar);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.classList.remove('dark');
       renderizarCarrito();
       initShimmerImagenes();
+      initGestosModalYScrollTop();
       if (window.lucide) {
         lucide.createIcons();
       }

@@ -652,14 +652,50 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       animation: fadeInFragrance 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* En móvil se muestran 4 productos por sección (2x2); los extras (del 5° en adelante) solo en escritorio (md+) o al buscar */
-    .preview-extra {
-      display: none !important;
+    /* Carrusel Editorial Deslizable (2 en 2 con asomo en móvil, 4 en escritorio) */
+    .home-carousel-track {
+      display: flex;
+      gap: 0.875rem;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      padding: 0.25rem 0.25rem 0.75rem;
+    }
+    @media (min-width: 640px) {
+      .home-carousel-track {
+        gap: 1.25rem;
+      }
+    }
+    .home-carousel-track > .product-card,
+    .home-carousel-track > .carousel-ver-todo-card {
+      flex: 0 0 calc(46% - 0.35rem);
+      scroll-snap-align: start;
+      min-width: 0;
+    }
+    @media (min-width: 640px) {
+      .home-carousel-track > .product-card,
+      .home-carousel-track > .carousel-ver-todo-card {
+        flex: 0 0 calc(31% - 0.75rem);
+      }
     }
     @media (min-width: 768px) {
-      .preview-extra {
-        display: block !important;
+      .home-carousel-track > .product-card,
+      .home-carousel-track > .carousel-ver-todo-card {
+        flex: 0 0 calc(25% - 0.94rem);
       }
+    }
+    .carousel-nav-btn {
+      transition: opacity 0.22s ease, transform 0.22s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+    .carousel-nav-btn:disabled {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-50%) scale(0.9);
+    }
+    .carousel-edge-fade {
+      pointer-events: none;
+      transition: opacity 0.25s ease;
     }
   </style>
 </head>
@@ -817,79 +853,164 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       Comprar Fragancias
     </h2>
 
-    <!-- Pestañas de Categoría (Todo, Damas, Caballeros) centradas -->
-    <nav class="flex items-center justify-center gap-5 sm:gap-8 mb-8 text-[11px] sm:text-xs tracking-editorial uppercase font-medium overflow-x-auto hide-scrollbar py-1" aria-label="Categorías">
-      <button
-        type="button"
-        onclick="filtrarCategoria('all', this)"
-        class="cat-tab pb-1 transition cursor-pointer text-brand-rose border-b border-brand-rose font-semibold shrink-0"
-        data-cat="all"
-      >
-        Todo
-      </button>
-
-      <button
-        type="button"
-        onclick="filtrarCategoria('women', this)"
-        class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0"
-        data-cat="women"
-      >
-        Damas
-      </button>
-
-      <button
-        type="button"
-        onclick="filtrarCategoria('men', this)"
-        class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0"
-        data-cat="men"
-      >
-        Caballeros
-      </button>
-
-      <?php if ($hay_ninas): ?>
+    <!-- Pestañas de Categoría (Sticky suave bajo el header) -->
+    <div class="sticky top-16 sm:top-20 z-30 bg-white/95 backdrop-blur-md -mx-4 px-4 sm:-mx-6 sm:px-6 py-2.5 mb-8 border-b border-brand-border/70">
+      <nav class="flex items-center justify-start sm:justify-center gap-5 sm:gap-8 text-[11px] sm:text-xs tracking-editorial uppercase font-medium overflow-x-auto hide-scrollbar py-0.5" aria-label="Categorías">
         <button
           type="button"
-          onclick="filtrarCategoria('ninas', this)"
+          onclick="filtrarCategoria('all', this)"
+          class="cat-tab pb-1 transition cursor-pointer text-brand-rose border-b border-brand-rose font-semibold shrink-0"
+          data-cat="all"
+        >
+          Todo
+        </button>
+
+        <button
+          type="button"
+          onclick="filtrarCategoria('women', this)"
           class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0"
-          data-cat="ninas"
+          data-cat="women"
         >
-          Niñas
+          Damas
         </button>
-      <?php endif; ?>
 
-      <?php if ($hay_ninos): ?>
         <button
           type="button"
-          onclick="filtrarCategoria('ninos', this)"
+          onclick="filtrarCategoria('men', this)"
           class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0"
-          data-cat="ninos"
+          data-cat="men"
         >
-          Niños
+          Caballeros
         </button>
-      <?php endif; ?>
 
-      <?php if ($hay_descuentos): ?>
+        <?php if ($hay_ninas): ?>
+          <button
+            type="button"
+            onclick="filtrarCategoria('ninas', this)"
+            class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0"
+            data-cat="ninas"
+          >
+            Niñas
+          </button>
+        <?php endif; ?>
+
+        <?php if ($hay_ninos): ?>
+          <button
+            type="button"
+            onclick="filtrarCategoria('ninos', this)"
+            class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0"
+            data-cat="ninos"
+          >
+            Niños
+          </button>
+        <?php endif; ?>
+
+        <?php if ($hay_descuentos): ?>
+          <button
+            type="button"
+            onclick="filtrarCategoria('descuentos', this)"
+            class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0 text-rose-600 font-bold"
+            data-cat="descuentos"
+          >
+            Descuentos
+          </button>
+        <?php endif; ?>
+
+        <?php if ($hay_promos_regalia): ?>
+          <button
+            type="button"
+            onclick="filtrarCategoria('regalias', this)"
+            class="cat-tab pb-1 transition cursor-pointer text-emerald-700 hover:text-emerald-800 shrink-0 font-bold"
+            data-cat="regalias"
+          >
+            🎁 Promociones
+          </button>
+        <?php endif; ?>
+      </nav>
+    </div>
+
+    <?php
+    // Helper de Carrusel Deslizable Editorial (2 en 2 en móvil, 4 en escritorio + tarjeta final "Ver todos")
+    function renderCarruselSeccionHome($productos, $badgeTexto, $badgeColorClass, $urlVerTodos, $labelVerTodos, $etiquetaContador = 'perfumes', $limiteCarrusel = 8, $esOferta = false) {
+        $totalProds = count($productos);
+        $muestra = array_slice($productos, 0, $limiteCarrusel);
+        $carouselId = 'carousel_' . substr(md5($urlVerTodos . $badgeTexto), 0, 8);
+    ?>
+      <div class="relative max-w-5xl mx-auto group/carousel" data-carousel-wrap="<?= $carouselId ?>">
+        <!-- Degradado sutil en borde izquierdo cuando hay contenido a la izquierda -->
+        <div
+          data-carousel-fade-left="<?= $carouselId ?>"
+          class="carousel-edge-fade opacity-0 absolute left-0 top-0 bottom-2 w-8 sm:w-10 z-10 bg-gradient-to-r from-white via-white/75 to-transparent"
+        ></div>
+
+        <!-- Flecha Izquierda (Móvil y Escritorio · aparece solo al desplazarse) -->
         <button
           type="button"
-          onclick="filtrarCategoria('descuentos', this)"
-          class="cat-tab pb-1 transition cursor-pointer text-brand-muted hover:text-brand shrink-0 text-rose-600 font-bold"
-          data-cat="descuentos"
+          onclick="desplazarCarruselHome('<?= $carouselId ?>', -1)"
+          data-carousel-prev="<?= $carouselId ?>"
+          aria-label="Anterior"
+          class="carousel-nav-btn flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/95 backdrop-blur-xs border border-brand-border text-brand hover:bg-brand hover:text-white shadow-md absolute left-1 sm:-left-4 top-[34%] -translate-y-1/2 z-20 cursor-pointer active:scale-95"
         >
-          Descuentos
+          <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
         </button>
-      <?php endif; ?>
 
-      <?php if ($hay_promos_regalia): ?>
+        <!-- Pista Deslizable -->
+        <div id="<?= $carouselId ?>" class="home-carousel-track hide-scrollbar" data-carousel-track>
+          <?php foreach ($muestra as $prod): ?>
+            <?php
+              $bTxt = $esOferta
+                ? (!empty($prod['descuento_badge']) ? ('Oferta ' . $prod['descuento_badge']) : $badgeTexto)
+                : $badgeTexto;
+              renderCardProductoHome($prod, $bTxt, $badgeColorClass, '', '');
+            ?>
+          <?php endforeach; ?>
+
+          <!-- Tarjeta Final "Ver todos" al llegar al tope del carrusel -->
+          <?php if ($totalProds > 0): ?>
+            <a
+              href="<?= htmlspecialchars($urlVerTodos) ?>"
+              class="carousel-ver-todo-card text-center group flex flex-col items-center cursor-pointer"
+            >
+              <div class="product-cylinder w-full border border-dashed border-stone-300 group-hover:border-brand-rose bg-brand-soft/80 group-hover:bg-rose-50/40 transition-all duration-300 flex flex-col items-center justify-center gap-2 px-3">
+                <span class="w-11 h-11 rounded-full bg-white border border-brand-border group-hover:bg-brand group-hover:text-white group-hover:border-brand text-brand flex items-center justify-center shadow-xs transition-all duration-300 group-hover:translate-x-0.5">
+                  <svg class="w-4 h-4 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 12h14M12 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                </span>
+                <span class="font-serif text-xs sm:text-sm font-bold uppercase tracking-editorial text-brand group-hover:text-brand-rose transition">
+                  Ver todos
+                </span>
+                <span class="text-[10px] font-medium text-brand-muted bg-white/90 px-2.5 py-0.5 rounded-full border border-brand-border/80">
+                  <?= $totalProds ?> <?= htmlspecialchars($etiquetaContador) ?>
+                </span>
+              </div>
+              <span class="text-[10px] sm:text-[11px] font-semibold tracking-editorial uppercase text-brand-rose mt-1.5 group-hover:underline">
+                Explorar colección →
+              </span>
+            </a>
+          <?php endif; ?>
+        </div>
+
+        <!-- Degradado sutil en borde derecho que indica visualmente que hay más perfumes -->
+        <div
+          data-carousel-fade-right="<?= $carouselId ?>"
+          class="carousel-edge-fade opacity-100 absolute right-0 top-0 bottom-2 w-9 sm:w-12 z-10 bg-gradient-to-l from-white via-white/75 to-transparent"
+        ></div>
+
+        <!-- Flecha Derecha (Móvil y Escritorio · desaparece al llegar al final) -->
         <button
           type="button"
-          onclick="filtrarCategoria('regalias', this)"
-          class="cat-tab pb-1 transition cursor-pointer text-emerald-700 hover:text-emerald-800 shrink-0 font-bold"
-          data-cat="regalias"
+          onclick="desplazarCarruselHome('<?= $carouselId ?>', 1)"
+          data-carousel-next="<?= $carouselId ?>"
+          aria-label="Siguiente"
+          class="carousel-nav-btn flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/95 backdrop-blur-xs border border-brand-border text-brand hover:bg-brand hover:text-white shadow-md absolute right-1 sm:-right-4 top-[34%] -translate-y-1/2 z-20 cursor-pointer active:scale-95"
         >
-          🎁 Promociones
+          <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
-      <?php endif; ?>
-    </nav>
+      </div>
+    <?php
+    }
+    ?>
 
     <!-- ==================== SECCIÓN PROMOS CON REGALÍA (DINÁMICA) ==================== -->
     <?php renderSeccionPromosRegaliaWeb($promos_regalia_web, $whatsapp_tienda, $nombre_tienda_web, 'section-promos-regalia', true); ?>
@@ -903,23 +1024,10 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           Perfumes de Mujer (Damas)
         </h3>
 
-        <!-- Grid de perfumes para móvil y escritorio -->
-        <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-          <?php foreach ($prods_mostrar_women as $idx => $prod): ?>
-            <?php 
-              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-              renderCardProductoHome($prod, 'Damas', 'text-rose-600', $extraClass, '');
-            ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php renderCardVarianteHome($prod, $v, 'Variante', 'text-purple-600'); ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
+        <?php renderCarruselSeccionHome($prods_mostrar_women, 'Damas', 'text-rose-600', BASE_PATH . '/catalogo?categoria=damas', 'Ver todos los perfumes', 'perfumes', 8); ?>
 
         <!-- Botón Ver todos que abre la página completa de Damas -->
-        <div class="text-center mt-7">
+        <div class="text-center mt-6">
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=damas"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
@@ -942,23 +1050,10 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
             </h4>
           </div>
 
-          <!-- Grid de sets de Damas -->
-          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-            <?php foreach ($prods_mostrar_sets_women as $idx => $prod): ?>
-              <?php 
-                $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-                renderCardProductoHome($prod, 'Set Dama', 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold', $extraClass, '');
-              ?>
-              <?php if (!empty($prod['variantes'])): ?>
-                <?php foreach ($prod['variantes'] as $v): ?>
-                  <?php renderCardVarianteHome($prod, $v, 'Variante Set', 'text-amber-700'); ?>
-                <?php endforeach; ?>
-              <?php endif; ?>
-            <?php endforeach; ?>
-          </div>
+          <?php renderCarruselSeccionHome($prods_mostrar_sets_women, 'Set Dama', 'text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-bold', BASE_PATH . '/catalogo?categoria=damas#sets-damas', 'Ver todos los sets de Damas', 'sets', 8); ?>
 
           <!-- Botón Ver todos los Sets de Damas -->
-          <div class="text-center mt-7">
+          <div class="text-center mt-6">
             <a
               href="<?= BASE_PATH ?>/catalogo?categoria=damas#sets-damas"
               class="inline-flex items-center justify-center gap-2 border border-amber-800 text-amber-900 bg-amber-50/50 hover:bg-amber-800 hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
@@ -983,23 +1078,10 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           Perfumes de Hombre (Caballeros)
         </h3>
 
-        <!-- Grid de perfumes para móvil y escritorio -->
-        <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-          <?php foreach ($prods_mostrar_men as $idx => $prod): ?>
-            <?php 
-              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-              renderCardProductoHome($prod, 'Caballeros', 'text-blue-700', $extraClass, '');
-            ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php renderCardVarianteHome($prod, $v, 'Variante', 'text-purple-600'); ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
+        <?php renderCarruselSeccionHome($prods_mostrar_men, 'Caballeros', 'text-blue-700', BASE_PATH . '/catalogo?categoria=caballeros', 'Ver todos los perfumes', 'perfumes', 8); ?>
 
         <!-- Botón Ver todos que abre la página completa de Caballeros -->
-        <div class="text-center mt-7">
+        <div class="text-center mt-6">
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=caballeros"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
@@ -1022,23 +1104,10 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
             </h4>
           </div>
 
-          <!-- Grid de sets de Caballeros -->
-          <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-            <?php foreach ($prods_mostrar_sets_men as $idx => $prod): ?>
-              <?php 
-                $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-                renderCardProductoHome($prod, 'Set Caballero', 'text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold', $extraClass, '');
-              ?>
-              <?php if (!empty($prod['variantes'])): ?>
-                <?php foreach ($prod['variantes'] as $v): ?>
-                  <?php renderCardVarianteHome($prod, $v, 'Variante Set', 'text-emerald-700'); ?>
-                <?php endforeach; ?>
-              <?php endif; ?>
-            <?php endforeach; ?>
-          </div>
+          <?php renderCarruselSeccionHome($prods_mostrar_sets_men, 'Set Caballero', 'text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold', BASE_PATH . '/catalogo?categoria=caballeros#sets-caballeros', 'Ver todos los sets de Caballeros', 'sets', 8); ?>
 
           <!-- Botón Ver todos los Sets de Caballeros -->
-          <div class="text-center mt-7">
+          <div class="text-center mt-6">
             <a
               href="<?= BASE_PATH ?>/catalogo?categoria=caballeros#sets-caballeros"
               class="inline-flex items-center justify-center gap-2 border border-emerald-800 text-emerald-900 bg-emerald-50/50 hover:bg-emerald-800 hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs group"
@@ -1060,20 +1129,8 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <h3 class="section-title text-center text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-brand my-5">
           Perfumes de Niñas
         </h3>
-        <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-          <?php foreach ($prods_mostrar_ninas as $idx => $prod): ?>
-            <?php 
-              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-              renderCardProductoHome($prod, 'Niñas', 'text-pink-600', $extraClass, '');
-            ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php renderCardVarianteHome($prod, $v, 'Variante', 'text-pink-600'); ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-        <div class="text-center mt-7">
+        <?php renderCarruselSeccionHome($prods_mostrar_ninas, 'Niñas', 'text-pink-600', BASE_PATH . '/catalogo?categoria=ninas', 'Ver todos los perfumes de Niñas', 'perfumes', 8); ?>
+        <div class="text-center mt-6">
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=ninas"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs"
@@ -1090,20 +1147,8 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <h3 class="section-title text-center text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-brand my-5">
           Perfumes de Niños
         </h3>
-        <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-          <?php foreach ($prods_mostrar_ninos as $idx => $prod): ?>
-            <?php 
-              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-              renderCardProductoHome($prod, 'Niños', 'text-cyan-700', $extraClass, '');
-            ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php renderCardVarianteHome($prod, $v, 'Variante', 'text-cyan-700'); ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-        <div class="text-center mt-7">
+        <?php renderCarruselSeccionHome($prods_mostrar_ninos, 'Niños', 'text-cyan-700', BASE_PATH . '/catalogo?categoria=ninos', 'Ver todos los perfumes de Niños', 'perfumes', 8); ?>
+        <div class="text-center mt-6">
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=ninos"
             class="inline-flex items-center justify-center gap-2 border border-brand text-brand hover:bg-brand hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs"
@@ -1120,24 +1165,8 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         <h3 class="section-title text-center text-sm sm:text-base font-serif font-bold tracking-editorial uppercase text-rose-700 my-5">
           Ofertas y Descuentos Especiales
         </h3>
-        <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-x-3.5 gap-y-7 sm:gap-x-5 sm:gap-y-9 max-w-4xl mx-auto">
-          <?php foreach ($prods_mostrar_descuentos as $idx => $prod): ?>
-            <?php 
-              $extraClass = ($idx >= 4) ? 'preview-extra' : '';
-              $badgeOferta = !empty($prod['descuento_badge']) ? ('Oferta ' . $prod['descuento_badge']) : 'En Descuento';
-              renderCardProductoHome($prod, $badgeOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold', $extraClass, '');
-            ?>
-            <?php if (!empty($prod['variantes'])): ?>
-              <?php foreach ($prod['variantes'] as $v): ?>
-                <?php 
-                  $badgeVarOferta = !empty($v['descuento_badge']) ? ('Oferta ' . $v['descuento_badge']) : 'Variante en Oferta';
-                  renderCardVarianteHome($prod, $v, $badgeVarOferta, 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold'); 
-                ?>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-        <div class="text-center mt-7">
+        <?php renderCarruselSeccionHome($prods_mostrar_descuentos, 'En Descuento', 'text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-bold', BASE_PATH . '/catalogo?categoria=descuentos', 'Ver todas las ofertas', 'ofertas', 8, true); ?>
+        <div class="text-center mt-6">
           <a
             href="<?= BASE_PATH ?>/catalogo?categoria=descuentos"
             class="inline-flex items-center justify-center gap-2 border border-rose-700 text-rose-700 hover:bg-rose-700 hover:text-white px-7 py-2.5 text-[10px] sm:text-[11px] tracking-editorial uppercase font-semibold transition-all duration-200 cursor-pointer shadow-2xs"
@@ -1452,23 +1481,46 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           <!-- COLUMNA IZQUIERDA: GALERÍA VISUAL Y MINIATURAS (5 col en desktop) -->
           <div class="md:col-span-5 flex flex-col items-center">
             
-            <!-- Marco de la imagen principal (clic para ampliar) -->
+            <!-- Marco de la imagen principal (clic para ampliar · desliza para cambiar variante) -->
             <div
               id="modalProductArch"
-              onclick="abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
-              title="Toca la imagen para verla más grande"
+              onclick="if(!window.__modalSwiped) abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
+              title="Toca para ampliar o desliza para ver variantes"
               class="product-cylinder w-full p-4 flex items-center justify-center bg-brand-soft relative rounded-3xl shadow-xs cursor-zoom-in group/zoom"
             >
               <!-- Badges sobre la foto -->
-              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider"></span>
-              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider">Variante</span>
-              
+              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider z-10"></span>
+              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider z-10">Variante</span>
+
+              <!-- Flechas ‹ › para navegar entre foto base y variantes -->
+              <button
+                type="button"
+                id="modalPrevImgBtn"
+                onclick="event.stopPropagation(); navegarGaleriaModal(-1)"
+                aria-label="Foto anterior"
+                class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button
+                type="button"
+                id="modalNextImgBtn"
+                onclick="event.stopPropagation(); navegarGaleriaModal(1)"
+                aria-label="Foto siguiente"
+                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+              >
+                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+
               <img id="modalProductImg" src="" alt="" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" />
 
-              <span class="absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition pointer-events-none">
-                <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
-                <span>Ampliar</span>
-              </span>
+              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 pointer-events-none">
+                <span id="modalGalleryCounter" class="hidden px-2 py-0.5 rounded-full bg-brand/85 text-white text-[9px] font-bold tracking-wider">1 / 1</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition">
+                  <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+                  <span>Ampliar</span>
+                </span>
+              </div>
             </div>
 
             <!-- Miniaturas interactivas (cuando hay variantes o imágenes) -->
@@ -1477,7 +1529,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
             </div>
             
             <p id="modalThumbTip" class="text-[10px] text-stone-400 text-center mt-1 hidden">
-              Toca una foto para cambiar la variante
+              Desliza la foto o toca una miniatura para cambiar la variante
             </p>
           </div>
 
@@ -1578,8 +1630,19 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   </div>
 
   <!-- ====================================================================== -->
-  <!-- TOAST FLOTANTE DE NOTIFICACIONES                                       -->
+  <!-- BOTÓN FLOTANTE VOLVER ARRIBA + TOAST DE NOTIFICACIONES                 -->
   <!-- ====================================================================== -->
+  <button
+    type="button"
+    id="btnScrollTopWeb"
+    onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+    aria-label="Volver arriba"
+    title="Volver arriba"
+    class="fixed bottom-5 left-5 z-[55] w-10 h-10 rounded-full bg-white/95 hover:bg-brand text-brand hover:text-white border border-brand-border shadow-lg flex items-center justify-center transition-all duration-300 opacity-0 translate-y-4 pointer-events-none cursor-pointer"
+  >
+    <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="18 15 12 9 6 15"></polyline></svg>
+  </button>
+
   <div id="toastNotification" class="fixed bottom-5 right-5 z-[80] translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-brand text-white text-xs py-2.5 px-4 rounded shadow-xl flex items-center gap-2">
     <span id="toastMsg">Producto añadido</span>
   </div>
@@ -1641,21 +1704,57 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         if (cat === 'regalias' && secRegalias) secRegalias.style.display = 'block';
       }
 
-      // Restablecer visibilidad: ocultar variantes (solo visibles al buscar texto específico)
-      // La visibilidad de .preview-extra (4 en móvil, todos en escritorio) está gobernada responsivamente por CSS
+      // Restablecer visibilidad y actualizar controles de carruseles visibles
       document.querySelectorAll('.variant-card').forEach(c => c.style.display = 'none');
-      document.querySelectorAll('.preview-extra').forEach(c => c.style.display = '');
       document.querySelectorAll('.product-card:not(.variant-card)').forEach(c => {
-        if (!c.classList.contains('preview-extra')) {
-          c.style.display = 'block';
-        }
+        c.style.display = 'block';
       });
+      setTimeout(() => {
+        document.querySelectorAll('[data-carousel-track]').forEach(t => actualizarControlesCarruselHome(t));
+      }, 40);
 
       // Desplazamiento suave al catálogo si se toca en móvil
       const grid = document.getElementById('fragrances');
       if (grid && window.scrollY > 300) {
         grid.scrollIntoView({ behavior: 'smooth' });
       }
+    }
+
+    // 1.5. CONTROLES DE CARRUSEL DESLIZABLE EDITORIAL
+    function desplazarCarruselHome(carouselId, dir) {
+      const track = document.getElementById(carouselId);
+      if (!track) return;
+      const paso = Math.max(240, Math.round(track.clientWidth * 0.85));
+      track.scrollBy({ left: dir * paso, behavior: 'smooth' });
+    }
+
+    function actualizarControlesCarruselHome(track) {
+      if (!track || !track.id) return;
+      const id = track.id;
+      const prevBtn   = document.querySelector(`[data-carousel-prev="${id}"]`);
+      const nextBtn   = document.querySelector(`[data-carousel-next="${id}"]`);
+      const fadeLeft  = document.querySelector(`[data-carousel-fade-left="${id}"]`);
+      const fadeRight = document.querySelector(`[data-carousel-fade-right="${id}"]`);
+
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const cur = track.scrollLeft;
+      const hayIzq = cur > 6;
+      const hayDer = maxScroll > 6 && cur < maxScroll - 6;
+
+      if (prevBtn) prevBtn.disabled = !hayIzq;
+      if (nextBtn) nextBtn.disabled = !hayDer;
+      if (fadeLeft) fadeLeft.classList.toggle('opacity-0', !hayIzq);
+      if (fadeRight) fadeRight.classList.toggle('opacity-0', !hayDer);
+    }
+
+    function initCarruselesHome() {
+      document.querySelectorAll('[data-carousel-track]').forEach(track => {
+        actualizarControlesCarruselHome(track);
+        track.addEventListener('scroll', () => actualizarControlesCarruselHome(track), { passive: true });
+      });
+      window.addEventListener('resize', () => {
+        document.querySelectorAll('[data-carousel-track]').forEach(t => actualizarControlesCarruselHome(t));
+      }, { passive: true });
     }
 
     // 2. BÚSQUEDA DESDE INICIO -> REDIRIGE A CATÁLOGO CON LA BÚSQUEDA
@@ -1996,34 +2095,57 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
           }
         });
 
+        // Actualizar índice y contador de la galería del modal
+        if (Array.isArray(window.__modalGaleriaItems) && window.__modalGaleriaItems.length > 0) {
+          const idxActual = window.__modalGaleriaItems.findIndex(it => (v ? it.id == v.id : it.id === 'base'));
+          window.__modalGaleriaIdx = idxActual >= 0 ? idxActual : 0;
+          const counterEl = document.getElementById('modalGalleryCounter');
+          if (counterEl && window.__modalGaleriaItems.length > 1) {
+            counterEl.textContent = `${window.__modalGaleriaIdx + 1} / ${window.__modalGaleriaItems.length}`;
+          }
+        }
+
         actualizarSubtotalModal();
       }
 
+      window.__modalAplicarSeleccion = aplicarSeleccion;
+
       // Generar fila de miniaturas interactivas (Frasco base + variantes)
+      const itemsGaleria = [];
+      itemsGaleria.push({
+        id: 'base',
+        nombre: p.nombre + ' (Base)',
+        img: p.imagen_url,
+        obj: null
+      });
+
+      if (p.variantes && p.variantes.length > 0) {
+        p.variantes.forEach(v => {
+          if (v.imagen_url) {
+            itemsGaleria.push({
+              id: v.id,
+              nombre: v.nombre_variante || 'Variante',
+              img: v.imagen_url,
+              obj: v
+            });
+          }
+        });
+      }
+
+      window.__modalGaleriaItems = itemsGaleria;
+      window.__modalGaleriaIdx = 0;
+
+      const prevBtnM = document.getElementById('modalPrevImgBtn');
+      const nextBtnM = document.getElementById('modalNextImgBtn');
+      const counterM = document.getElementById('modalGalleryCounter');
+      const tieneMulti = itemsGaleria.length > 1;
+      if (prevBtnM) { prevBtnM.classList.toggle('hidden', !tieneMulti); prevBtnM.classList.toggle('flex', tieneMulti); }
+      if (nextBtnM) { nextBtnM.classList.toggle('hidden', !tieneMulti); nextBtnM.classList.toggle('flex', tieneMulti); }
+      if (counterM) { counterM.classList.toggle('hidden', !tieneMulti); }
+
       if (thumbRow) {
         thumbRow.innerHTML = '';
-        const itemsGaleria = [];
-        itemsGaleria.push({
-          id: 'base',
-          nombre: p.nombre + ' (Base)',
-          img: p.imagen_url,
-          obj: null
-        });
-
-        if (p.variantes && p.variantes.length > 0) {
-          p.variantes.forEach(v => {
-            if (v.imagen_url) {
-              itemsGaleria.push({
-                id: v.id,
-                nombre: v.nombre_variante || 'Variante',
-                img: v.imagen_url,
-                obj: v
-              });
-            }
-          });
-        }
-
-        if (itemsGaleria.length > 1) {
+        if (tieneMulti) {
           if (thumbTip) thumbTip.classList.remove('hidden');
           itemsGaleria.forEach(item => {
             const btn = document.createElement('button');
@@ -2362,12 +2484,75 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       }
     }
 
+    function navegarGaleriaModal(delta) {
+      const items = window.__modalGaleriaItems || [];
+      if (items.length <= 1 || typeof window.__modalAplicarSeleccion !== 'function') return;
+      const nextIdx = (window.__modalGaleriaIdx + delta + items.length) % items.length;
+      window.__modalGaleriaIdx = nextIdx;
+      window.__modalAplicarSeleccion(items[nextIdx].obj);
+    }
+
+    function initGestosModalYScrollTop() {
+      // Swipe horizontal en la imagen del modal para cambiar entre variantes
+      const arch = document.getElementById('modalProductArch');
+      if (arch) {
+        let touchStartX = 0;
+        let touchStartY = 0;
+        arch.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          window.__modalSwiped = false;
+        }, { passive: true });
+        arch.addEventListener('touchend', (e) => {
+          if (!e.changedTouches.length) return;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            window.__modalSwiped = true;
+            navegarGaleriaModal(dx < 0 ? 1 : -1);
+            setTimeout(() => { window.__modalSwiped = false; }, 220);
+          }
+        }, { passive: true });
+      }
+
+      // Cerrar modales / drawers con tecla Escape y navegar fotos con flechas
+      document.addEventListener('keydown', (e) => {
+        const qv = document.getElementById('quickViewModal');
+        const qvAbierto = qv && !qv.classList.contains('hidden');
+        if (e.key === 'Escape') {
+          if (typeof cerrarLightboxImagenWeb === 'function') cerrarLightboxImagenWeb();
+          if (typeof cerrarModalPromoRegaliaWeb === 'function') cerrarModalPromoRegaliaWeb();
+          cerrarTodo();
+        } else if (qvAbierto && e.key === 'ArrowRight') {
+          navegarGaleriaModal(1);
+        } else if (qvAbierto && e.key === 'ArrowLeft') {
+          navegarGaleriaModal(-1);
+        }
+      });
+
+      // Botón flotante Volver arriba
+      const btnTop = document.getElementById('btnScrollTopWeb');
+      if (btnTop) {
+        const onScroll = () => {
+          const mostrar = window.scrollY > 450;
+          btnTop.classList.toggle('opacity-0', !mostrar);
+          btnTop.classList.toggle('translate-y-4', !mostrar);
+          btnTop.classList.toggle('pointer-events-none', !mostrar);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
+    }
+
     // INICIALIZACIÓN
     document.addEventListener('DOMContentLoaded', () => {
       document.documentElement.classList.remove('dark');
       renderizarCarrito();
       actualizarBadgesFavoritos();
       filtrarCategoria('all'); // Cargar con 'Todo' activo por defecto
+      initCarruselesHome();
+      initGestosModalYScrollTop();
 
       document.querySelectorAll('.product-cylinder img').forEach(img => {
         if (img.complete && img.naturalWidth > 0) {
