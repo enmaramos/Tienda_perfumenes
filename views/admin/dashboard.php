@@ -290,97 +290,117 @@ if ($es_admin) {
     <div id="vista-admin-dashboard" class="space-y-6">
 
         <!-- 1. VENTAS GLOBALES: TARJETAS MÉTRICAS (DÍA, SEMANA, MES, POR COBRAR, INVENTARIO) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div class="grid grid-cols-2 xl:grid-cols-5 gap-2.5 sm:gap-4">
             
             <!-- Ventas de Hoy -->
-            <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas de Hoy</span>
-                        <h3 class="text-2xl font-black text-noir mt-1"><?= $moneda . number_format($admin_ventas_hoy, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_ventas_hoy / $tasa_cambio, 2); ?> USD</p>
-                        <div class="flex items-center gap-1.5 mt-2">
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $crecimiento_dia >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
+            <div class="frosted-card rounded-2xl p-3 sm:p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow min-w-0">
+                <div class="sm:flex sm:justify-between sm:items-start sm:gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1 min-h-[28px] sm:min-h-0 sm:block">
+                            <span class="text-[9.5px] min-[390px]:text-[10px] sm:text-[11px] uppercase font-bold text-rose-800 tracking-normal sm:tracking-wider leading-tight">Ventas de Hoy</span>
+                            <div class="w-7 h-7 rounded-lg bg-rose-100/80 border border-rose-200 flex sm:hidden items-center justify-center text-rose-600 text-sm shadow-2xs shrink-0">
+                                <i class="ph-duotone ph-currency-dollar-simple"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-[clamp(0.84rem,3.9vw,1.1rem)] sm:text-2xl font-black text-noir tracking-tight sm:tracking-normal tabular-nums whitespace-nowrap leading-tight mt-1.5 sm:mt-1"><?= $moneda . number_format($admin_ventas_hoy, 2); ?></h3>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5 truncate">Equiv: $<?= number_format($admin_ventas_hoy / $tasa_cambio, 2); ?> USD</p>
+                        <div class="flex items-center flex-wrap gap-1 sm:gap-1.5 mt-2">
+                            <span class="text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-0.5 sm:gap-1 <?= $crecimiento_dia >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $crecimiento_dia >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
                                 <?= ($crecimiento_dia >= 0 ? '+' : '') . number_format($crecimiento_dia, 1); ?>%
                             </span>
-                            <span class="text-[11px] text-zinc-500"><?= $admin_tickets_hoy; ?> facturas</span>
+                            <span class="text-[10px] sm:text-[11px] text-zinc-500 whitespace-nowrap"><?= $admin_tickets_hoy; ?> facturas</span>
                         </div>
                     </div>
-                    <div class="w-11 h-11 rounded-2xl bg-rose-100/80 border border-rose-200 flex items-center justify-center text-rose-600 text-xl shadow-xs flex-shrink-0">
+                    <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-rose-100/80 border border-rose-200 items-center justify-center text-rose-600 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-currency-dollar-simple"></i>
                     </div>
                 </div>
             </div>
 
             <!-- Ventas de la Semana -->
-            <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas Semana</span>
-                        <h3 class="text-2xl font-black text-noir mt-1"><?= $moneda . number_format($admin_ventas_semana, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_ventas_semana / $tasa_cambio, 2); ?> USD</p>
-                        <div class="flex items-center gap-1.5 mt-2">
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $crecimiento_semana >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
+            <div class="frosted-card rounded-2xl p-3 sm:p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow min-w-0">
+                <div class="sm:flex sm:justify-between sm:items-start sm:gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1 min-h-[28px] sm:min-h-0 sm:block">
+                            <span class="text-[9.5px] min-[390px]:text-[10px] sm:text-[11px] uppercase font-bold text-rose-800 tracking-normal sm:tracking-wider leading-tight">Ventas Semana</span>
+                            <div class="w-7 h-7 rounded-lg bg-pink-100/80 border border-pink-200 flex sm:hidden items-center justify-center text-pink-600 text-sm shadow-2xs shrink-0">
+                                <i class="ph-duotone ph-chart-line-up"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-[clamp(0.84rem,3.9vw,1.1rem)] sm:text-2xl font-black text-noir tracking-tight sm:tracking-normal tabular-nums whitespace-nowrap leading-tight mt-1.5 sm:mt-1"><?= $moneda . number_format($admin_ventas_semana, 2); ?></h3>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5 truncate">Equiv: $<?= number_format($admin_ventas_semana / $tasa_cambio, 2); ?> USD</p>
+                        <div class="flex items-center flex-wrap gap-1 sm:gap-1.5 mt-2">
+                            <span class="text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-0.5 sm:gap-1 <?= $crecimiento_semana >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $crecimiento_semana >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
                                 <?= ($crecimiento_semana >= 0 ? '+' : '') . number_format($crecimiento_semana, 1); ?>%
                             </span>
-                            <span class="text-[11px] text-zinc-500">vs previa</span>
+                            <span class="text-[10px] sm:text-[11px] text-zinc-500 whitespace-nowrap">vs previa</span>
                         </div>
                     </div>
-                    <div class="w-11 h-11 rounded-2xl bg-pink-100/80 border border-pink-200 flex items-center justify-center text-pink-600 text-xl shadow-xs flex-shrink-0">
+                    <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-pink-100/80 border border-pink-200 items-center justify-center text-pink-600 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-chart-line-up"></i>
                     </div>
                 </div>
             </div>
 
             <!-- Ventas del Mes -->
-            <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Ventas del Mes</span>
-                        <h3 class="text-2xl font-black text-rose-700 mt-1"><?= $moneda . number_format($admin_ventas_mes, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_ventas_mes / $tasa_cambio, 2); ?> USD</p>
-                        <div class="flex items-center gap-1.5 mt-2">
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-md flex items-center gap-1 <?= $crecimiento_mes >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
+            <div class="frosted-card rounded-2xl p-3 sm:p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow min-w-0">
+                <div class="sm:flex sm:justify-between sm:items-start sm:gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1 min-h-[28px] sm:min-h-0 sm:block">
+                            <span class="text-[9.5px] min-[390px]:text-[10px] sm:text-[11px] uppercase font-bold text-rose-800 tracking-normal sm:tracking-wider leading-tight">Ventas del Mes</span>
+                            <div class="w-7 h-7 rounded-lg bg-amber-100/80 border border-amber-200 flex sm:hidden items-center justify-center text-amber-700 text-sm shadow-2xs shrink-0">
+                                <i class="ph-duotone ph-calendar-check"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-[clamp(0.84rem,3.9vw,1.1rem)] sm:text-2xl font-black text-rose-700 tracking-tight sm:tracking-normal tabular-nums whitespace-nowrap leading-tight mt-1.5 sm:mt-1"><?= $moneda . number_format($admin_ventas_mes, 2); ?></h3>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5 truncate">Equiv: $<?= number_format($admin_ventas_mes / $tasa_cambio, 2); ?> USD</p>
+                        <div class="flex items-center flex-wrap gap-1 sm:gap-1.5 mt-2">
+                            <span class="text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-md flex items-center gap-0.5 sm:gap-1 <?= $crecimiento_mes >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'; ?>">
                                 <i class="ph-bold <?= $crecimiento_mes >= 0 ? 'ph-trend-up' : 'ph-trend-down'; ?>"></i>
                                 <?= ($crecimiento_mes >= 0 ? '+' : '') . number_format($crecimiento_mes, 1); ?>%
                             </span>
-                            <span class="text-[11px] text-zinc-500"><?= $admin_tickets_mes; ?> tickets</span>
+                            <span class="text-[10px] sm:text-[11px] text-zinc-500 whitespace-nowrap"><?= $admin_tickets_mes; ?> tickets</span>
                         </div>
                     </div>
-                    <div class="w-11 h-11 rounded-2xl bg-amber-100/80 border border-amber-200 flex items-center justify-center text-amber-700 text-xl shadow-xs flex-shrink-0">
+                    <div class="hidden sm:flex w-11 h-11 rounded-2xl bg-amber-100/80 border border-amber-200 items-center justify-center text-amber-700 text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-calendar-check"></i>
                     </div>
                 </div>
             </div>
 
             <!-- Cuentas por Cobrar (Créditos / Fiados) -->
-            <a href="creditos.php" class="frosted-card rounded-2xl p-5 shadow-xs border <?= $admin_cred_vencidos > 0 ? 'border-red-300 bg-red-50/30' : 'border-amber-200/90' ?> hover:shadow-md transition-shadow block">
-                <div class="flex justify-between items-start">
-                    <div>
-                        <span class="text-[11px] uppercase font-bold text-amber-900 tracking-wider">Por Cobrar (Fiado)</span>
-                        <h3 class="text-2xl font-black text-amber-800 mt-1"><?= $moneda . number_format($admin_por_cobrar, 2); ?></h3>
-                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5">Equiv: $<?= number_format($admin_por_cobrar / $tasa_cambio, 2); ?> USD</p>
-                        <div class="flex items-center gap-1.5 mt-2 flex-wrap">
-                            <span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
+            <a href="creditos.php" class="frosted-card rounded-2xl p-3 sm:p-5 shadow-xs border <?= $admin_cred_vencidos > 0 ? 'border-red-300 bg-red-50/30' : 'border-amber-200/90' ?> hover:shadow-md transition-shadow block min-w-0">
+                <div class="sm:flex sm:justify-between sm:items-start sm:gap-2">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1 min-h-[28px] sm:min-h-0 sm:block">
+                            <span class="text-[9.5px] min-[390px]:text-[10px] sm:text-[11px] uppercase font-bold text-amber-900 tracking-normal sm:tracking-wider leading-tight">Por Cobrar (Fiado)</span>
+                            <div class="w-7 h-7 rounded-lg <?= $admin_cred_vencidos > 0 ? 'bg-red-100 border-red-200 text-red-600' : 'bg-amber-100 border-amber-200 text-amber-700' ?> border flex sm:hidden items-center justify-center text-sm shadow-2xs shrink-0">
+                                <i class="ph-duotone ph-hand-coins"></i>
+                            </div>
+                        </div>
+                        <h3 class="text-[clamp(0.84rem,3.9vw,1.1rem)] sm:text-2xl font-black text-amber-800 tracking-tight sm:tracking-normal tabular-nums whitespace-nowrap leading-tight mt-1.5 sm:mt-1"><?= $moneda . number_format($admin_por_cobrar, 2); ?></h3>
+                        <p class="text-[10px] text-zinc-500 font-semibold mt-0.5 truncate">Equiv: $<?= number_format($admin_por_cobrar / $tasa_cambio, 2); ?> USD</p>
+                        <div class="flex items-center gap-1 sm:gap-1.5 mt-2 flex-wrap">
+                            <span class="text-[10px] sm:text-[11px] font-bold text-amber-800 bg-amber-100 px-1.5 sm:px-2 py-0.5 rounded-md whitespace-nowrap">
                                 <?= $admin_cred_pendientes; ?> pend.
                             </span>
                             <?php if ($admin_cred_vencidos > 0): ?>
-                                <span class="text-[11px] font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded-md">
+                                <span class="text-[10px] sm:text-[11px] font-bold text-red-700 bg-red-100 px-1.5 sm:px-2 py-0.5 rounded-md whitespace-nowrap">
                                     <?= $admin_cred_vencidos; ?> atrasado(s)
                                 </span>
                             <?php endif; ?>
                         </div>
                     </div>
-                    <div class="w-11 h-11 rounded-2xl <?= $admin_cred_vencidos > 0 ? 'bg-red-100 border-red-200 text-red-600' : 'bg-amber-100 border-amber-200 text-amber-700' ?> border flex items-center justify-center text-xl shadow-xs flex-shrink-0">
+                    <div class="hidden sm:flex w-11 h-11 rounded-2xl <?= $admin_cred_vencidos > 0 ? 'bg-red-100 border-red-200 text-red-600' : 'bg-amber-100 border-amber-200 text-amber-700' ?> border items-center justify-center text-xl shadow-xs flex-shrink-0">
                         <i class="ph-duotone ph-hand-coins"></i>
                     </div>
                 </div>
             </a>
 
             <!-- Valor del Inventario en Dinero -->
-            <div class="frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
+            <div class="col-span-2 xl:col-span-1 frosted-card rounded-2xl p-5 shadow-xs border border-rose-200/80 hover:shadow-md transition-shadow">
                 <div class="flex justify-between items-start">
                     <div>
                         <span class="text-[11px] uppercase font-bold text-rose-800 tracking-wider">Valor Inventario</span>
@@ -584,7 +604,7 @@ if ($es_admin) {
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
             <!-- Productos Bajos de Stock y Agotados (7 cols) -->
-            <div class="lg:col-span-7 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between">
+            <div id="seccion-stock-bajo" class="lg:col-span-7 frosted-card rounded-3xl p-6 shadow-sm border border-rose-200/80 flex flex-col justify-between scroll-mt-24 transition-all duration-500">
                 <div>
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-rose-100 gap-2 flex-wrap">
                         <div class="flex items-center gap-3">
@@ -1014,7 +1034,7 @@ if ($es_admin) {
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
             <!-- Alertas de Stock Crítico (5 cols) -->
-            <div class="lg:col-span-5 frosted-card rounded-3xl p-6 shadow-sm border border-amber-200/70 bg-gradient-to-b from-white to-amber-50/20 flex flex-col justify-between">
+            <div id="seccion-stock-bajo" class="lg:col-span-5 frosted-card rounded-3xl p-6 shadow-sm border border-amber-200/70 bg-gradient-to-b from-white to-amber-50/20 flex flex-col justify-between scroll-mt-24 transition-all duration-500">
                 <div>
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-amber-100">
                         <div class="flex items-center gap-3">
