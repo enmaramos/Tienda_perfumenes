@@ -100,6 +100,104 @@ if (!function_exists('esSuperAdmin')) {
     }
 }
 
+// 7. Modo Portafolio / Solo Lectura (Usuario id = 5, rol_id = 3 — visible únicamente para id = 4 / Super Admin)
+if (!defined('OWNER_ADMIN_ID')) {
+    define('OWNER_ADMIN_ID', 4);
+}
+if (!defined('DEMO_USER_ID')) {
+    define('DEMO_USER_ID', 5);
+}
+if (!defined('DEMO_ROLE_ID')) {
+    define('DEMO_ROLE_ID', 3);
+}
+
+if (!function_exists('esPropietarioTecnico')) {
+    function esPropietarioTecnico($conn = null) {
+        $uid = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
+        if ($uid === OWNER_ADMIN_ID) {
+            return true;
+        }
+        return esSuperAdmin($conn);
+    }
+}
+
+if (!function_exists('esUsuarioSoloLectura')) {
+    function esUsuarioSoloLectura($conn = null) {
+        $uid = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
+        if ($uid <= 0) {
+            return false;
+        }
+        $rolId = intval($_SESSION['rol_id'] ?? 0);
+        return ($rolId === DEMO_ROLE_ID || $uid === DEMO_USER_ID);
+    }
+}
+
+// Blindaje global de servidor: el usuario Solo Lectura (id = 5 / rol_id = 3) NO puede crear, editar ni eliminar nada
+if (php_sapi_name() !== 'cli') {
+    $scriptActualDemo = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+    if (
+        strpos($scriptActualDemo, '/controllers/') !== false
+        && session_status() === PHP_SESSION_NONE
+        && !headers_sent()
+    ) {
+        @session_start();
+    }
+}
+
+if (
+    php_sapi_name() !== 'cli'
+    && session_status() === PHP_SESSION_ACTIVE
+    && esUsuarioSoloLectura($conn)
+) {
+    $scriptActualDemo = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+    $baseScriptDemo   = strtolower(basename($scriptActualDemo));
+
+    if (
+        strpos($scriptActualDemo, '/controllers/') !== false
+        && !in_array($baseScriptDemo, ['login_validar.php', 'logout.php'], true)
+    ) {
+        $metodoDemo = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+        $accionDemo = strtolower(trim((string)($_POST['accion'] ?? ($_GET['accion'] ?? ''))));
+
+        $accionesPostLectura = ['buscar', 'listar', 'obtener', 'consultar', 'verificar_auto'];
+        $verbosMutacionGet   = [
+            'cambiar_estado', 'eliminar', 'borrar', 'anular', 'guardar', 'editar',
+            'crear', 'dar_baja', 'toggle', 'registrar', 'marcar', 'limpiar',
+            'optimizar', 'descargar'
+        ];
+
+        $bloquearDemo = false;
+        if ($metodoDemo !== 'GET' && $metodoDemo !== 'HEAD') {
+            if (!in_array($accionDemo, $accionesPostLectura, true)) {
+                $bloquearDemo = true;
+            }
+        } elseif ($accionDemo !== '') {
+            foreach ($verbosMutacionGet as $verboMut) {
+                if (strpos($accionDemo, $verboMut) !== false) {
+                    $bloquearDemo = true;
+                    break;
+                }
+            }
+        }
+
+        if ($bloquearDemo) {
+            if (ob_get_length()) @ob_clean();
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            $msgDemo = 'Modo Portafolio (Solo Lectura): puedes explorar todo el sistema, pero crear, editar o eliminar datos está deshabilitado.';
+            echo json_encode([
+                'status'  => 'error',
+                'estado'  => 'error',
+                'success' => false,
+                'demo'    => true,
+                'message' => $msgDemo,
+                'mensaje' => $msgDemo
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+}
+
 // ============================================================================
 // CONFIGURACIÓN DE RUTAS DINÁMICAS Y PORTABILIDAD (LOCAL & PRODUCCIÓN)
 // ============================================================================

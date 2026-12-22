@@ -1,6 +1,14 @@
 <?php
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 include("../config/conexion.php");
+$puedeVerAudDemo = esPropietarioTecnico($conn);
+$filtroAudDemoSql = $puedeVerAudDemo
+    ? ""
+    : (" AND COALESCE(ac.usuario_id, 0) <> " . DEMO_USER_ID . " AND NOT (ac.tabla_afectada IN ('usuarios', 'accesos') AND ac.registro_id = " . DEMO_USER_ID . ") ");
 
 /*
 =========================================
@@ -134,6 +142,7 @@ if (isset($_POST['accion']) && $_POST['accion'] === 'buscar') {
     LEFT JOIN usuarios u ON ac.usuario_id = u.id
 
     WHERE NOT (ac.tabla_afectada = 'compras' AND ac.campo_modificado = 'Estado' AND ac.valor_nuevo LIKE 'RECIBIDO%')
+    {$filtroAudDemoSql}
     ";
 
     $params = [];

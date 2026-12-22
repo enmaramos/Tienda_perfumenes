@@ -21,6 +21,7 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 $accion = $_POST["accion"] ?? "";
+$puedeGestionarDemo = esPropietarioTecnico($conn);
 
 if ($accion === "guardar") {
 
@@ -28,6 +29,15 @@ if ($accion === "guardar") {
     $email    = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
     $rol_id   = intval($_POST["rol_id"] ?? 0);
+
+    if (!$puedeGestionarDemo && $rol_id === DEMO_ROLE_ID) {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false,
+            "mensaje" => "No tienes permisos para asignar este rol."
+        ]);
+        exit;
+    }
 
     if (
         empty($nombre) ||
@@ -237,6 +247,15 @@ if ($accion === "editar") {
     $email    = trim($_POST["email"] ?? "");
     $password = $_POST["password"] ?? "";
     $rol_id   = intval($_POST["rol_id"] ?? 0);
+
+    if (!$puedeGestionarDemo && ($id === DEMO_USER_ID || $rol_id === DEMO_ROLE_ID)) {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false,
+            "mensaje" => "No tienes permisos para modificar este usuario."
+        ]);
+        exit;
+    }
 
     if (
         empty($id) ||
@@ -627,6 +646,15 @@ if ($accion === "cambiar_estado") {
     $id = intval($_POST["id"] ?? 0);
     $activo = intval($_POST["activo"] ?? 0);
 
+    if (!$puedeGestionarDemo && $id === DEMO_USER_ID) {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false,
+            "mensaje" => "No tienes permisos para modificar este usuario."
+        ]);
+        exit;
+    }
+
     if (empty($id)) {
         echo json_encode(["success" => false, "mensaje" => "Usuario inválido."]);
         exit;
@@ -783,12 +811,15 @@ BUSCAR USUARIOS
 if ($accion === "buscar") {
 
     $buscar = trim($_POST["buscar"] ?? "");
+    $filtroDemoSql = $puedeGestionarDemo
+        ? ""
+        : (" AND id <> " . DEMO_USER_ID . " AND COALESCE(rol_id, 0) <> " . DEMO_ROLE_ID);
 
     $sql = "
         SELECT *
         FROM usuarios
-        WHERE nombre LIKE ?
-        OR email LIKE ?
+        WHERE (nombre LIKE ? OR email LIKE ?)
+        {$filtroDemoSql}
         ORDER BY id DESC
     ";
 

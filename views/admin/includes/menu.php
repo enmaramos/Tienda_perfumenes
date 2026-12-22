@@ -29,21 +29,27 @@ $titulos_paginas = [
 $titulo_seccion = $titulos_paginas[$pagina_actual] ?? 'Panel de Control';
 
 // Datos reales de sesión
-$nombre_usuario = $_SESSION['nombre_usuario'] ?? 'Usuario';
-$email_usuario  = $_SESSION['email'] ?? ($_SESSION['email_usuario'] ?? 'usuario@garagon.com');
-$rol_id         = $_SESSION['rol_id'] ?? 1; // 1: Admin, 2: Vendedor
+$id_usuario_menu = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
+$nombre_usuario  = $_SESSION['nombre_usuario'] ?? 'Usuario';
+$email_usuario   = $_SESSION['email'] ?? ($_SESSION['email_usuario'] ?? 'usuario@garagon.com');
+$rol_id          = intval($_SESSION['rol_id'] ?? 1); // 1: Admin, 2: Vendedor, 3: Demo Solo Lectura
+
+$es_solo_lectura = ($rol_id === 3 || $id_usuario_menu === 5);
 
 // Normalización de nombre de Rol
-if (isset($_SESSION['rol_usuario'])) {
+if ($es_solo_lectura) {
+    $rol_usuario = 'Solo Lectura';
+} elseif (isset($_SESSION['rol_usuario'])) {
     $rol_usuario = $_SESSION['rol_usuario'];
 } else {
-    $rol_usuario = ($rol_id == 1) ? 'Administrador' : 'Vendedor';
+    $rol_usuario = ($rol_id === 1) ? 'Administrador' : 'Vendedor';
 }
 
-$es_admin = ($rol_id == 1 || strtolower($rol_usuario) === 'administrador');
-$es_super_admin = function_exists('esSuperAdmin')
+// El usuario Demo (Solo Lectura) puede ver el menú completo de administración, pero bloqueado para escribir
+$es_admin = ($rol_id === 1 || $es_solo_lectura || strtolower($rol_usuario) === 'administrador');
+$es_super_admin = !$es_solo_lectura && (function_exists('esSuperAdmin')
     ? esSuperAdmin(isset($conn) ? $conn : null)
-    : (strtolower(trim((string)$email_usuario)) === 'mcdavo1309@gmail.com');
+    : (strtolower(trim((string)$email_usuario)) === 'mcdavo1309@gmail.com'));
 
 // Generar Iniciales para el Avatar (Ej: "Enmanuel Serrano" -> "ES")
 $palabras = explode(' ', trim($nombre_usuario));
@@ -73,7 +79,14 @@ if (count($palabras) >= 2) {
     <!-- Campanita de Alertas, Perfil de Usuario & Botón Cerrar Sesión en Header -->
     <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
 
-        <?php if ($es_admin): ?>
+        <?php if ($es_solo_lectura): ?>
+        <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100/90 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase tracking-wider shadow-2xs" title="Cuenta de demostración en modo solo lectura">
+            <i class="ph-bold ph-eye text-xs text-amber-700"></i>
+            <span>Solo Lectura</span>
+        </span>
+        <?php endif; ?>
+
+        <?php if ($es_admin && !$es_solo_lectura): ?>
         <!-- Botón Campanita (Centro de Alertas + Interruptor PWA Opcional — Solo Administradores) -->
         <button id="btn-alertas-header" type="button" title="Alertas de Stock y Pagos de Hoy" aria-expanded="false" aria-controls="panel-alertas-header" class="relative w-9 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 flex items-center justify-center transition-all duration-200 shadow-2xs active:scale-95 cursor-pointer">
             <i class="ph-bold ph-bell text-lg"></i>
@@ -100,7 +113,7 @@ if (count($palabras) >= 2) {
     </div>
 </header>
 
-<?php if ($es_admin): ?>
+<?php if ($es_admin && !$es_solo_lectura): ?>
 <!-- ======================= PANEL DESPLEGABLE: CENTRO DE ALERTAS (SOLO ADMIN) ======================= -->
 <div id="panel-alertas-header" class="hidden fixed top-[68px] left-3 right-3 sm:left-auto sm:right-5 sm:w-[370px] bg-white/95 backdrop-blur-xl rounded-3xl border border-rose-200/90 shadow-2xl shadow-rose-950/15 z-50 overflow-hidden">
     <!-- Cabecera -->

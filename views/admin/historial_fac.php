@@ -8,7 +8,7 @@ $usuarioId   = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1))
 $nombreUser  = $_SESSION['nombre_usuario'] ?? 'Usuario';
 $rol_id      = intval($_SESSION['rol_id'] ?? 2);
 $rol_nombre  = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
-$es_admin    = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
+$es_admin    = ($rol_id === 1 || $rol_id === 3 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
 $tasaCambio  = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
 
 // ==========================================

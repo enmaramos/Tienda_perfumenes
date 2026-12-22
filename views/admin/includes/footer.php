@@ -1,14 +1,20 @@
 <?php
 // Variables de contexto para avisos inteligentes en el panel administrativo
-$emailFooterActual = $_SESSION['email'] ?? ($_SESSION['email_usuario'] ?? '');
-$rolIdFooter       = intval($_SESSION['rol_id'] ?? 2);
-$rolNombreFooter   = strtolower(trim((string)($_SESSION['rol_usuario'] ?? '')));
-$esAdminFooter     = (isset($es_admin) && $es_admin)
+$emailFooterActual    = $_SESSION['email'] ?? ($_SESSION['email_usuario'] ?? '');
+$uidFooterActual      = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 0));
+$rolIdFooter          = intval($_SESSION['rol_id'] ?? 2);
+$rolNombreFooter      = strtolower(trim((string)($_SESSION['rol_usuario'] ?? '')));
+$esSoloLecturaFooter  = (isset($es_solo_lectura) && $es_solo_lectura) || ($rolIdFooter === 3) || ($uidFooterActual === 5);
+$esAdminFooter        = !$esSoloLecturaFooter && (
+    (isset($es_admin) && $es_admin)
     || ($rolIdFooter === 1)
-    || ($rolNombreFooter === 'administrador' || $rolNombreFooter === 'admin');
-$esSuperAdminFooter = (isset($es_super_admin) && $es_super_admin)
+    || ($rolNombreFooter === 'administrador' || $rolNombreFooter === 'admin')
+);
+$esSuperAdminFooter   = !$esSoloLecturaFooter && (
+    (isset($es_super_admin) && $es_super_admin)
     || (function_exists('esSuperAdmin') && esSuperAdmin(isset($conn) ? $conn : null))
-    || (strtolower(trim((string)$emailFooterActual)) === 'mcdavo1309@gmail.com');
+    || (strtolower(trim((string)$emailFooterActual)) === 'mcdavo1309@gmail.com')
+);
 
 if (session_status() === PHP_SESSION_ACTIVE && empty($_SESSION['alerta_sesion_token'])) {
     try {
@@ -607,6 +613,144 @@ $alertaUsuarioId   = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] 
         verificarAlertasSistema();
     }
     setInterval(verificarAlertasSistema, 60000);
+})();
+</script>
+<?php endif; ?>
+
+<?php if ($esSoloLecturaFooter): ?>
+<script>
+// Protector visual de Modo Portafolio (Solo Lectura): muestra aviso elegante al intentar crear, editar o eliminar
+(function () {
+    const MSG_DEMO = 'Esta cuenta de portafolio es únicamente para visualización. Puedes explorar todos los módulos y reportes, pero crear, editar o eliminar datos está deshabilitado.';
+    const ACCIONES_POST_LECTURA = new Set(['buscar', 'listar', 'obtener', 'consultar', 'verificar_auto']);
+    const VERBOS_MUTACION_GET = [
+        'cambiar_estado', 'eliminar', 'borrar', 'anular', 'guardar', 'editar',
+        'crear', 'dar_baja', 'toggle', 'registrar', 'marcar', 'limpiar',
+        'optimizar', 'descargar'
+    ];
+
+    function mostrarAvisoDemo() {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'info',
+                iconColor: '#d97706',
+                title: 'Modo Demo (Solo Lectura)',
+                text: MSG_DEMO,
+                confirmButtonText: 'Entendido',
+                confirmButtonColor: '#e11d48',
+                customClass: {
+                    popup: 'rounded-3xl border border-amber-200 shadow-2xl',
+                    title: 'font-serif text-lg font-bold text-noir'
+                }
+            });
+        } else {
+            alert('Modo Demo (Solo Lectura): ' + MSG_DEMO);
+        }
+    }
+
+    function extraerAccionDeBody(body) {
+        try {
+            if (!body) return '';
+            if (body instanceof FormData) return String(body.get('accion') || '').trim().toLowerCase();
+            if (body instanceof URLSearchParams) return String(body.get('accion') || '').trim().toLowerCase();
+            if (typeof body === 'string') {
+                if (body.trim().startsWith('{')) {
+                    const obj = JSON.parse(body);
+                    return String(obj.accion || '').trim().toLowerCase();
+                }
+                const sp = new URLSearchParams(body);
+                return String(sp.get('accion') || '').trim().toLowerCase();
+            }
+        } catch (e) {}
+        return '';
+    }
+
+    function esPeticionBloqueada(url, method, body) {
+        const u = String(url || '');
+        if (!u.includes('controllers/')) return false;
+        if (u.includes('login_validar.php') || u.includes('logout.php')) return false;
+
+        const m = String(method || 'GET').toUpperCase();
+        let accionUrl = '';
+        try {
+            const parsed = new URL(u, window.location.href);
+            accionUrl = String(parsed.searchParams.get('accion') || '').trim().toLowerCase();
+        } catch (e) {}
+
+        if (m !== 'GET' && m !== 'HEAD') {
+            const accionBody = extraerAccionDeBody(body) || accionUrl;
+            return !ACCIONES_POST_LECTURA.has(accionBody);
+        }
+
+        if (accionUrl) {
+            return VERBOS_MUTACION_GET.some((v) => accionUrl.includes(v));
+        }
+        return false;
+    }
+
+    // 1) Interceptar envíos de formularios POST
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+        const method = String(form.getAttribute('method') || 'GET').toUpperCase();
+        if (method === 'GET') return;
+
+        const action = String(form.getAttribute('action') || '');
+        if (action.includes('logout.php') || action.includes('login_validar.php')) return;
+
+        const fd = new FormData(form);
+        const accion = String(fd.get('accion') || '').trim().toLowerCase();
+        if (ACCIONES_POST_LECTURA.has(accion)) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        mostrarAvisoDemo();
+    }, true);
+
+    // 2) Interceptar llamadas fetch() de escritura
+    if (typeof window.fetch === 'function') {
+        const fetchOriginal = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            const url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+            const method = (init && init.method) ? init.method : (input && input.method ? input.method : 'GET');
+            const body = init ? init.body : null;
+
+            if (esPeticionBloqueada(url, method, body)) {
+                mostrarAvisoDemo();
+                const payload = JSON.stringify({
+                    status: 'error',
+                    estado: 'error',
+                    success: false,
+                    demo: true,
+                    message: MSG_DEMO,
+                    mensaje: MSG_DEMO
+                });
+                return Promise.resolve(new Response(payload, {
+                    status: 403,
+                    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+                }));
+            }
+            return fetchOriginal(input, init);
+        };
+    }
+
+    // 3) Interceptar XMLHttpRequest de escritura
+    if (typeof window.XMLHttpRequest === 'function') {
+        const origOpen = XMLHttpRequest.prototype.open;
+        const origSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function (method, url) {
+            this.__demoMethod = method;
+            this.__demoUrl = url;
+            return origOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function (body) {
+            if (esPeticionBloqueada(this.__demoUrl, this.__demoMethod, body)) {
+                mostrarAvisoDemo();
+                return;
+            }
+            return origSend.apply(this, arguments);
+        };
+    }
 })();
 </script>
 <?php endif; ?>

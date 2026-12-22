@@ -11,7 +11,7 @@ $usuarioIdPOS = intval($_SESSION['id_usuario'] ?? ($_SESSION['usuario_id'] ?? 1)
 $tasaCambioPOS = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
 $rolIdPOS = intval($_SESSION['rol_id'] ?? 2);
 $rolNomPOS = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
-$esAdminPOS = ($rolIdPOS === 1 || $rolNomPOS === 'administrador' || $rolNomPOS === 'admin');
+$esAdminPOS = ($rolIdPOS === 1 || $rolIdPOS === 3 || $rolNomPOS === 'administrador' || $rolNomPOS === 'admin');
 
 // Helper para fecha sugerida de próximo pago según configuración del cliente
 function sugerirFechaPagoPOS($tipoDia, $diaPago) {

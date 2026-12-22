@@ -22,6 +22,10 @@ $filtroFecha  = isset($_GET['fecha']) ? trim($_GET['fecha']) : '';
 $whereClauses = [
     "NOT (ac.tabla_afectada = 'compras' AND ac.campo_modificado = 'Estado' AND ac.valor_nuevo LIKE 'RECIBIDO%')"
 ];
+if (!esPropietarioTecnico($conn)) {
+    $whereClauses[] = "COALESCE(ac.usuario_id, 0) <> " . DEMO_USER_ID;
+    $whereClauses[] = "NOT (ac.tabla_afectada IN ('usuarios', 'accesos') AND ac.registro_id = " . DEMO_USER_ID . ")";
+}
 $params = [];
 $types = "";
 

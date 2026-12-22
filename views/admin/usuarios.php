@@ -22,10 +22,14 @@ if ($pagina < 1) {
 }
 
 /* ==========================================================================
-   2. ROLES DISPONIBLES EN SISTEMA
+   2. ROLES DISPONIBLES EN SISTEMA (Usuario id = 5 / rol 3 solo visible para id = 4)
    ========================================================================== */
+$puedeVerUsuarioDemo = esPropietarioTecnico($conn);
 $roles = [];
-$resR = $conn->query("SELECT id, nombre FROM roles ORDER BY id ASC");
+$sqlRoles = $puedeVerUsuarioDemo
+    ? "SELECT id, nombre FROM roles ORDER BY id ASC"
+    : ("SELECT id, nombre FROM roles WHERE id <> " . DEMO_ROLE_ID . " ORDER BY id ASC");
+$resR = $conn->query($sqlRoles);
 if ($resR) {
     $roles = $resR->fetch_all(MYSQLI_ASSOC);
 }
@@ -34,6 +38,10 @@ if ($resR) {
    3. CONSTRUCCIÓN DE CONSULTA CON FILTROS DINÁMICOS
    ========================================================================== */
 $whereClauses = ["1=1"];
+if (!$puedeVerUsuarioDemo) {
+    $whereClauses[] = "u.id <> " . DEMO_USER_ID;
+    $whereClauses[] = "COALESCE(u.rol_id, 0) <> " . DEMO_ROLE_ID;
+}
 $params = [];
 $types = "";
 
