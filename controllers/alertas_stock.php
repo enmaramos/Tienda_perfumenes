@@ -1,7 +1,7 @@
 <?php
 // ============================================================================
-// CONTROLADOR DE ALERTAS INTELIGENTES DE STOCK BAJO - PERFUMERÍA GARAGON
-// Devuelve el resumen y listado de productos/variantes con stock bajo o agotado
+// CONTROLADOR DE ALERTAS INTELIGENTES (STOCK BAJO + PAGOS DE HOY)
+// Perfumería Garagon - SIGOP
 // ============================================================================
 
 error_reporting(E_ALL);
@@ -10,6 +10,8 @@ error_reporting(E_ALL);
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
+
+date_default_timezone_set('America/Managua');
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -24,8 +26,28 @@ if ($usuarioId <= 0) {
     exit;
 }
 
+$rolId     = intval($_SESSION['rol_id'] ?? 2);
+$rolNombre = strtolower(trim((string)($_SESSION['rol_usuario'] ?? '')));
+$esAdmin   = ($rolId === 1 || $rolNombre === 'administrador' || $rolNombre === 'admin');
+
+if (!$esAdmin) {
+    http_response_code(403);
+    echo json_encode([
+        'estado'  => 'error',
+        'mensaje' => 'Solo disponible para administradores.'
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 require_once __DIR__ . '/../config/conexion.php';
 
+$hoy      = date('Y-m-d');
+$diaHoy   = intval(date('j'));
+$ultimoDiaMes = intval(date('t'));
+
+// ============================================================================
+// 1. PRODUCTOS Y VARIANTES CON STOCK BAJO O AGOTADO
+// ============================================================================
 $qStockBajo = "
     (
         SELECT
@@ -128,8 +150,88 @@ if ($total === 1 && $primerItem !== null) {
     }
 }
 
+// ============================================================================
+// 2. CLIENTES CON PAGO PROGRAMADO PARA EL DÍA DE HOY
+// ============================================================================
+// Regla principal: fecha_proximo_pago = HOY.
+// Respaldo: si fecha_proximo_pago es NULL y el cliente tiene día fijo que coincide con hoy.
+$condDiaFijo = "(v.fecha_proximo_pago IS NULL AND (
+    (c.tipo_dia_pago = '15' AND $diaHoy = 15)
+    OR (c.tipo_dia_pago = '30' AND ($diaHoy = 30 OR ($ultimoDiaMes < 30 AND $diaHoy = $ultimoDiaMes)))
+    OR (c.tipo_dia_pago = 'PERSONALIZADO' AND c.dia_pago IS NOT NULL AND (c.dia_pago = $diaHoy OR (c.dia_pago > $ultimoDiaMes AND $diaHoy = $ultimoDiaMes)))
+))";
+
+$qPagosHoy = "
+    SELECT
+        v.id AS venta_id,
+        v.cliente_id,
+        v.numero_factura,
+        v.saldo_pendiente,
+        v.fecha_proximo_pago,
+        COALESCE(NULLIF(TRIM(c.nombre), ''), NULLIF(TRIM(v.cliente_nombre), ''), 'Cliente') AS cliente_nombre,
+        COALESCE(c.telefono, '') AS cliente_telefono
+    FROM ventas v
+    LEFT JOIN clientes c ON v.cliente_id = c.id
+    WHERE v.tipo_venta = 'CREDITO'
+      AND v.status NOT IN ('ANULADO', 'CANCELADO')
+      AND v.saldo_pendiente > 0
+      AND (v.fecha_proximo_pago = '$hoy' OR $condDiaFijo)
+    ORDER BY v.saldo_pendiente DESC, cliente_nombre ASC
+";
+
+$resPagos = $conn->query($qPagosHoy);
+$clientesMap = [];
+$montoTotalPagosHoy = 0.0;
+
+if ($resPagos) {
+    while ($p = $resPagos->fetch_assoc()) {
+        $cid = intval($p['cliente_id'] ?? 0);
+        $nombreCli = trim((string) $p['cliente_nombre']);
+        $claveCli = ($cid > 0)
+            ? ('c:' . $cid)
+            : ('n:' . mb_strtolower($nombreCli, 'UTF-8'));
+
+        $saldo = round(floatval($p['saldo_pendiente']), 2);
+        $montoTotalPagosHoy += $saldo;
+
+        if (!isset($clientesMap[$claveCli])) {
+            $clientesMap[$claveCli] = [
+                'clave'       => $claveCli,
+                'cliente_id'  => $cid,
+                'nombre'      => $nombreCli,
+                'telefono'    => (string) ($p['cliente_telefono'] ?? ''),
+                'saldo_total' => $saldo,
+                'facturas'    => 1
+            ];
+        } else {
+            $clientesMap[$claveCli]['saldo_total'] = round($clientesMap[$claveCli]['saldo_total'] + $saldo, 2);
+            $clientesMap[$claveCli]['facturas']++;
+        }
+    }
+}
+
+$clientesPagosHoy = array_values($clientesMap);
+$totalPagosHoy = count($clientesPagosHoy);
+$clavesPagosHoy = array_map(function ($c) {
+    return $c['clave'];
+}, $clientesPagosHoy);
+sort($clavesPagosHoy);
+
+$primerClientePago = $clientesPagosHoy[0] ?? null;
+$tituloPagosHoy = '';
+$mensajePagosHoy = '';
+
+if ($totalPagosHoy === 1 && $primerClientePago !== null) {
+    $tituloPagosHoy  = 'A ' . $primerClientePago['nombre'] . ' le toca pago hoy';
+    $mensajePagosHoy = 'Saldo pendiente: C$ ' . number_format($primerClientePago['saldo_total'], 2) . ' · Toca para ir a Créditos';
+} elseif ($totalPagosHoy > 1) {
+    $tituloPagosHoy  = 'Hay ' . $totalPagosHoy . ' clientes con pago el día de hoy';
+    $mensajePagosHoy = 'Saldo por cobrar hoy: C$ ' . number_format($montoTotalPagosHoy, 2) . ' · Toca para ir a Créditos';
+}
+
 echo json_encode([
     'estado'      => 'ok',
+    'fecha_hoy'   => $hoy,
     'total'       => $total,
     'agotados'    => $agotados,
     'bajos'       => $bajos,
@@ -137,5 +239,14 @@ echo json_encode([
     'mensaje'     => $mensaje,
     'claves'      => $clavesOrdenadas,
     'primer_item' => $primerItem,
-    'items'       => $items
+    'items'       => $items,
+    'pagos_hoy'   => [
+        'total'          => $totalPagosHoy,
+        'monto_total'    => round($montoTotalPagosHoy, 2),
+        'titulo'         => $tituloPagosHoy,
+        'mensaje'        => $mensajePagosHoy,
+        'claves'         => $clavesPagosHoy,
+        'primer_cliente' => $primerClientePago,
+        'clientes'       => array_slice($clientesPagosHoy, 0, 15)
+    ]
 ], JSON_UNESCAPED_UNICODE);

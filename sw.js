@@ -1,4 +1,4 @@
-const CACHE_NAME = 'garagon-sigop-pwa-v4';
+const CACHE_NAME = 'garagon-sigop-pwa-v5';
 const OFFLINE_URL = './offline.html';
 const ASSETS_TO_CACHE = [
     './offline.html',
@@ -100,5 +100,30 @@ self.addEventListener('fetch', (event) => {
                     headers: { 'Content-Type': 'text/plain; charset=utf-8' }
                 });
             })
+    );
+});
+
+// Clic en notificación PWA: enfocar pestaña/app abierta o abrir la ruta exacta
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetPath = (event.notification && event.notification.data && event.notification.data.url)
+        ? event.notification.data.url
+        : './views/admin/dashboard.php';
+
+    const targetUrl = new URL(targetPath, self.location.origin).href;
+
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+            for (const client of windowClients) {
+                if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+                    return client.navigate(targetUrl).then((navClient) => {
+                        return (navClient || client).focus();
+                    }).catch(() => client.focus());
+                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
+            }
+        })
     );
 });
