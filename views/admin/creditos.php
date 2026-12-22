@@ -78,6 +78,10 @@ if ($filtroBuscar !== '') {
 }
 if ($filtroEstado === 'pendientes') {
     $where[] = "v.saldo_pendiente > 0";
+} elseif ($filtroEstado === 'hoy') {
+    $diaHoyFiltro = intval(date('j'));
+    $ultDiaFiltro = intval(date('t'));
+    $where[] = "v.saldo_pendiente > 0 AND (v.fecha_proximo_pago = '$hoy' OR (v.fecha_proximo_pago IS NULL AND ((c.tipo_dia_pago = '15' AND $diaHoyFiltro = 15) OR (c.tipo_dia_pago = '30' AND ($diaHoyFiltro = 30 OR ($ultDiaFiltro < 30 AND $diaHoyFiltro = $ultDiaFiltro))) OR (c.tipo_dia_pago = 'PERSONALIZADO' AND c.dia_pago IS NOT NULL AND (c.dia_pago = $diaHoyFiltro OR (c.dia_pago > $ultDiaFiltro AND $diaHoyFiltro = $ultDiaFiltro))))))";
 } elseif ($filtroEstado === 'vencidos') {
     $where[] = "v.saldo_pendiente > 0 AND v.fecha_proximo_pago IS NOT NULL AND v.fecha_proximo_pago < '$hoy'";
 } elseif ($filtroEstado === 'pagados') {
@@ -191,6 +195,7 @@ if (!empty($params)) {
 
                 <select name="estado" onchange="this.form.submit()" class="bg-white border border-rose-200 rounded-xl px-3 py-2 text-xs text-noir font-semibold cursor-pointer">
                     <option value="pendientes" <?= $filtroEstado === 'pendientes' ? 'selected' : '' ?>>Pendientes / Parciales</option>
+                    <option value="hoy" <?= $filtroEstado === 'hoy' ? 'selected' : '' ?>>Pagos de hoy</option>
                     <option value="vencidos" <?= $filtroEstado === 'vencidos' ? 'selected' : '' ?>>Fecha de pago pasada</option>
                     <option value="pagados" <?= $filtroEstado === 'pagados' ? 'selected' : '' ?>>Ya Cancelados</option>
                     <option value="todos" <?= $filtroEstado === 'todos' ? 'selected' : '' ?>>Todos los créditos</option>

@@ -70,11 +70,19 @@ if (count($palabras) >= 2) {
         </div>
     </div>
 
-    <!-- Perfil de Usuario & Botón Cerrar Sesión en Header -->
-    <div class="flex items-center gap-2.5 shrink-0">
+    <!-- Campanita de Alertas, Perfil de Usuario & Botón Cerrar Sesión en Header -->
+    <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+
+        <?php if ($es_admin): ?>
+        <!-- Botón Campanita (Centro de Alertas + Interruptor PWA Opcional — Solo Administradores) -->
+        <button id="btn-alertas-header" type="button" title="Alertas de Stock y Pagos de Hoy" aria-expanded="false" aria-controls="panel-alertas-header" class="relative w-9 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 flex items-center justify-center transition-all duration-200 shadow-2xs active:scale-95 cursor-pointer">
+            <i class="ph-bold ph-bell text-lg"></i>
+            <span id="badge-alertas-header" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none flex items-center justify-center ring-2 ring-white shadow-xs">0</span>
+        </button>
+        <?php endif; ?>
 
         <!-- Tarjeta Informativa del Perfil (Abre el modal con los datos) -->
-        <div id="open-profile-modal" class="flex items-center gap-2.5 p-1 pl-3 rounded-xl bg-white/85 border border-rose-200/80 shadow-2xs cursor-pointer hover:bg-rose-50 transition-all">
+        <div id="open-profile-modal" class="flex items-center gap-2.5 p-1 sm:pl-3 rounded-xl bg-white/85 border border-rose-200/80 shadow-2xs cursor-pointer hover:bg-rose-50 transition-all">
             <div class="text-right hidden sm:block">
                 <p class="text-xs font-bold text-noir leading-none"><?= htmlspecialchars($nombre_usuario); ?></p>
                 <p class="text-[10px] text-rose-600 font-semibold uppercase mt-0.5 leading-none"><?= htmlspecialchars($rol_usuario); ?></p>
@@ -91,6 +99,78 @@ if (count($palabras) >= 2) {
 
     </div>
 </header>
+
+<?php if ($es_admin): ?>
+<!-- ======================= PANEL DESPLEGABLE: CENTRO DE ALERTAS (SOLO ADMIN) ======================= -->
+<div id="panel-alertas-header" class="hidden fixed top-[68px] left-3 right-3 sm:left-auto sm:right-5 sm:w-[370px] bg-white/95 backdrop-blur-xl rounded-3xl border border-rose-200/90 shadow-2xl shadow-rose-950/15 z-50 overflow-hidden">
+    <!-- Cabecera -->
+    <div class="px-4 py-3 bg-gradient-to-r from-rose-50 via-pink-50/70 to-white border-b border-rose-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-sm">
+                <i class="ph-duotone ph-bell-ringing"></i>
+            </div>
+            <div>
+                <h3 class="font-serif text-sm font-bold text-noir leading-tight">Centro de Alertas</h3>
+                <p class="text-[10px] text-zinc-500 font-medium leading-tight">Stock bajo y cobros programados hoy</p>
+            </div>
+        </div>
+        <button id="cerrar-panel-alertas" type="button" class="w-7 h-7 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer" title="Cerrar">
+            <i class="ph-bold ph-x text-sm"></i>
+        </button>
+    </div>
+
+    <!-- Interruptor Opcional de Notificaciones en el Celular (PWA) -->
+    <div class="px-4 py-3 bg-rose-50/40 border-b border-rose-100">
+        <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs font-bold text-noir flex items-center gap-1.5">
+                    <i class="ph-duotone ph-device-mobile text-rose-600 text-sm"></i>
+                    <span>Notificaciones en este celular</span>
+                </p>
+                <p id="estado-pwa-alertas" class="text-[10px] text-zinc-500 font-medium mt-0.5 leading-snug">
+                    Desactivadas · Opcional (máx. 1 aviso por día)
+                </p>
+            </div>
+            <button id="toggle-pwa-alertas" type="button" role="switch" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-zinc-300 transition-colors duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-1" title="Activar o desactivar notificaciones en este dispositivo">
+                <span id="toggle-pwa-knob" class="inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-1"></span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Contenido Desplazable de Alertas -->
+    <div class="max-h-[60vh] overflow-y-auto divide-y divide-rose-100">
+        <!-- Sección 1: Pagos de Hoy -->
+        <div class="p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">Pagos de Hoy</span>
+                    <span id="contador-alertas-pagos" class="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">0</span>
+                </div>
+                <a href="creditos.php?estado=hoy" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:underline">Ver en Créditos</a>
+            </div>
+            <div id="alertas-lista-pagos" class="space-y-1.5">
+                <p class="text-[11px] text-zinc-400 py-1.5 text-center">Cargando alertas...</p>
+            </div>
+        </div>
+
+        <!-- Sección 2: Stock Bajo / Agotados -->
+        <div class="p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-900">Stock Bajo</span>
+                    <span id="contador-alertas-stock" class="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">0</span>
+                </div>
+                <a href="dashboard.php#seccion-stock-bajo" id="link-alertas-ir-stock" class="text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:underline">Ver en Inicio</a>
+            </div>
+            <div id="alertas-lista-stock" class="space-y-1.5">
+                <p class="text-[11px] text-zinc-400 py-1.5 text-center">Cargando inventario...</p>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- ======================= SIDEBAR (ROSE LUXE DESLIZANTE CON CATEGORÍAS) ======================= -->
 <aside id="side-drawer" class="fixed left-0 top-0 h-full w-80 bg-gradient-to-br from-rose-50 via-pink-50 to-rose-100 frosted-sidebar flex flex-col justify-between shrink-0 shadow-2xl shadow-rose-950/20 z-50 transform -translate-x-full transition-transform duration-300 ease-in-out">
