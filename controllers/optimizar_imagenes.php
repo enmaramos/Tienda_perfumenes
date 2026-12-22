@@ -45,7 +45,7 @@ if (!function_exists('guardarRegistroImagenOptimizada')) {
             $reg[$clave] = $meta;
         }
 
-        @file_put_contents($archivo, json_encode($reg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @file_put_contents($archivo, json_encode($reg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
     }
 }
 
@@ -467,8 +467,8 @@ if (
 
         $redimensionada = ($res['ancho_despues'] < $res['ancho_antes'] || $res['alto_despues'] < $res['alto_antes']);
 
-        // Si la versión generada NO logró reducir peso y NO hubo redimensionado, conservar el archivo actual
-        // pero marcarlo ya en el registro como óptimo para esta configuración para no reintentar en vano.
+        // Si la versión generada NO logró reducir peso y NO hubo redimensionado, conservar el archivo más liviano
+        // y registrarlo SIEMPRE como óptimo para esta configuración (formato/calidad/tamaño) para que la UI pase a "Óptima".
         if (!$forzar && !$redimensionada && $res['bytes_despues'] >= $res['bytes_antes']) {
             @unlink($res['ruta_final']);
             $metaOptSkip = [
@@ -478,19 +478,17 @@ if (
                 'bytes'    => $bytesAntesPre,
                 'mtime'    => $mtimeAntesPre,
             ];
-            if ($mismoArchivo) {
-                guardarRegistroImagenOptimizada($rutaRel, $metaOptSkip);
-            }
+            guardarRegistroImagenOptimizada($rutaRel, $metaOptSkip);
             echo json_encode([
                 'status'        => 'skipped',
                 'message'       => $mismoArchivo
                     ? ('Esta imagen ya está al tope óptimo en ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($res['bytes_antes']) . ') sin perder calidad.')
-                    : ('El archivo original (' . strtoupper($extActual) . ' · ' . formatearBytesOpt($res['bytes_antes']) . ') ya pesa menos que la versión ' . strtoupper($formatoNorm) . '. Se conservó el original.'),
+                    : ('El archivo original (' . strtoupper($extActual) . ' · ' . formatearBytesOpt($res['bytes_antes']) . ') ya pesa menos que la versión ' . strtoupper($formatoNorm) . ' (' . formatearBytesOpt($res['bytes_despues']) . '). Se conservó el original más liviano.'),
                 'bytes_antes'   => $res['bytes_antes'],
                 'bytes_despues' => $res['bytes_antes'],
                 'ahorro_bytes'  => 0,
                 'ahorro_pct'    => 0,
-                'opt_registro'  => $mismoArchivo ? $metaOptSkip : null,
+                'opt_registro'  => $metaOptSkip,
             ]);
             exit;
         }

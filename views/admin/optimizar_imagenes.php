@@ -958,6 +958,26 @@ function actualizarFilasPorRuta(rutaAnterior, data) {
     actualizarEstadoBotonesFilas();
 }
 
+function marcarFilasComoOptimas(ruta, optRegistro, optsFallback) {
+    const reg = optRegistro || optsFallback || null;
+    if (!reg) return;
+    const rutaNorm = String(ruta || '').toLowerCase();
+    const filas = Array.from(document.querySelectorAll('tr.fila-imagen-opt'));
+
+    filas.forEach(tr => {
+        if ((tr.dataset.ruta || '').toLowerCase() !== rutaNorm) return;
+        tr.dataset.optFormato = reg.formato || '';
+        tr.dataset.optCalidad = reg.calidad !== undefined ? String(reg.calidad) : '';
+        tr.dataset.optMaxLado = reg.max_lado !== undefined ? String(reg.max_lado) : '';
+
+        const chk = tr.querySelector('.check-fila-img');
+        if (chk) chk.checked = false;
+    });
+
+    actualizarContadorSeleccionadas();
+    actualizarEstadoBotonesFilas();
+}
+
 function esFilaOptimaParaOpciones(tr, opts) {
     const optFmt = tr.dataset.optFormato || '';
     const optCal = parseInt(tr.dataset.optCalidad || '0', 10) || 0;
@@ -1040,12 +1060,7 @@ async function optimizarImagenIndividual(btn) {
                 customClass: { popup: 'rounded-3xl border border-rose-200 shadow-2xl' }
             });
         } else if (data.status === 'skipped') {
-            if (data.opt_registro) {
-                tr.dataset.optFormato = data.opt_registro.formato || '';
-                tr.dataset.optCalidad = data.opt_registro.calidad !== undefined ? String(data.opt_registro.calidad) : '';
-                tr.dataset.optMaxLado = data.opt_registro.max_lado !== undefined ? String(data.opt_registro.max_lado) : '';
-                actualizarEstadoBotonesFilas();
-            }
+            marcarFilasComoOptimas(ruta, data.opt_registro, opts);
             Swal.fire({
                 icon: 'info',
                 title: 'Ya está optimizada',
@@ -1125,20 +1140,28 @@ async function procesarLoteRutas(rutasUnicas, tituloLote) {
         if (elTxt) elTxt.textContent = `Procesando ${i + 1} de ${rutasUnicas.length}: ${ruta.split('/').pop()}`;
         if (elBar) elBar.style.width = pct + '%';
 
-        const data = await ejecutarOptimizacionRuta(ruta, opts, false);
-        if (data.status === 'success') {
-            okCount++;
-            totalAhorro += Math.max(0, Number(data.ahorro_bytes || 0));
-            actualizarFilasPorRuta(ruta, data);
-        } else if (data.status === 'skipped') {
-            skipCount++;
-        } else {
+        try {
+            const data = await ejecutarOptimizacionRuta(ruta, opts, false);
+            if (data.status === 'success') {
+                okCount++;
+                totalAhorro += Math.max(0, Number(data.ahorro_bytes || 0));
+                actualizarFilasPorRuta(ruta, data);
+            } else if (data.status === 'skipped') {
+                skipCount++;
+                marcarFilasComoOptimas(ruta, data.opt_registro, opts);
+            } else {
+                errCount++;
+            }
+        } catch (errLote) {
+            console.error('Error optimizando ruta en lote:', ruta, errLote);
             errCount++;
         }
     }
 
     const chkAll = document.getElementById('check-todas-img');
     if (chkAll) chkAll.checked = false;
+    actualizarContadorSeleccionadas();
+    actualizarEstadoBotonesFilas();
 
     Swal.fire({
         icon: errCount > 0 && okCount === 0 ? 'warning' : 'success',
