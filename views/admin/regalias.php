@@ -9,7 +9,7 @@ $tasaCambio = defined('TASA_CAMBIO') ? TASA_CAMBIO : 36.62;
 $hoy        = date('Y-m-d');
 $rol_id     = intval($_SESSION['rol_id'] ?? 2);
 $rol_nombre = strtolower(trim($_SESSION['rol_usuario'] ?? ''));
-$es_admin   = ($rol_id === 1 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
+$es_admin   = ($rol_id === 1 || $rol_id === 3 || $rol_nombre === 'administrador' || $rol_nombre === 'admin');
 
 $tabActiva     = isset($_GET['tab']) && $_GET['tab'] === 'promos' ? 'promos' : 'historial';
 $filtroOrigen  = isset($_GET['origen']) ? trim($_GET['origen']) : 'todos';
