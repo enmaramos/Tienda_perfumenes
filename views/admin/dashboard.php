@@ -93,19 +93,38 @@ if ($es_admin) {
     // ------------------------------------------------------------------------
     // 2. INVENTARIO Y ALERTAS FINANCIERAS (ADMIN)
     // ------------------------------------------------------------------------
-    // Valor total del inventario (productos base + variantes)
-    $q_val_prod = "SELECT COALESCE(SUM(stock_actual * precio_venta), 0) AS valor_prods,
-                          COUNT(id) AS total_prods,
-                          SUM(CASE WHEN stock_actual = 0 THEN 1 ELSE 0 END) AS agotados_prods,
-                          SUM(CASE WHEN stock_actual > 0 AND stock_actual <= GREATEST(COALESCE(stock_minimo, 5), 1) THEN 1 ELSE 0 END) AS bajos_prods
-                   FROM productos WHERE activo = 1";
+    // Valor total del inventario a precio de compra / costo real (productos base + variantes)
+    $q_val_prod = "SELECT COALESCE(SUM(p.stock_actual * COALESCE(
+                              NULLIF(p.precio_compra, 0),
+                              (SELECT COALESCE(dc.costo_unitario_real, dc.precio_costo)
+                               FROM detalle_compras dc
+                               INNER JOIN compras c ON dc.compra_id = c.id
+                               WHERE dc.producto_id = p.id AND dc.variante_id IS NULL AND c.status = 'RECIBIDO'
+                               ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                              0
+                          )), 0) AS valor_prods,
+                          COUNT(p.id) AS total_prods,
+                          SUM(CASE WHEN p.stock_actual = 0 THEN 1 ELSE 0 END) AS agotados_prods,
+                          SUM(CASE WHEN p.stock_actual > 0 AND p.stock_actual <= GREATEST(COALESCE(p.stock_minimo, 5), 1) THEN 1 ELSE 0 END) AS bajos_prods
+                   FROM productos p WHERE p.activo = 1";
     $r_val_prod = $conn->query($q_val_prod)->fetch_assoc();
 
-    $q_val_var = "SELECT COALESCE(SUM(stock_actual * precio_venta), 0) AS valor_vars,
-                         COUNT(id) AS total_vars,
-                         SUM(CASE WHEN stock_actual = 0 THEN 1 ELSE 0 END) AS agotados_vars,
-                         SUM(CASE WHEN stock_actual > 0 AND stock_actual <= GREATEST(COALESCE(stock_minimo, 5), 1) THEN 1 ELSE 0 END) AS bajos_vars
-                  FROM variantes_producto WHERE activo = 1";
+    $q_val_var = "SELECT COALESCE(SUM(vp.stock_actual * COALESCE(
+                             NULLIF(vp.precio_compra, 0),
+                             (SELECT COALESCE(dc.costo_unitario_real, dc.precio_costo)
+                              FROM detalle_compras dc
+                              INNER JOIN compras c ON dc.compra_id = c.id
+                              WHERE dc.variante_id = vp.id AND c.status = 'RECIBIDO'
+                              ORDER BY c.fecha DESC, c.id DESC LIMIT 1),
+                             NULLIF(p.precio_compra, 0),
+                             0
+                         )), 0) AS valor_vars,
+                         COUNT(vp.id) AS total_vars,
+                         SUM(CASE WHEN vp.stock_actual = 0 THEN 1 ELSE 0 END) AS agotados_vars,
+                         SUM(CASE WHEN vp.stock_actual > 0 AND vp.stock_actual <= GREATEST(COALESCE(vp.stock_minimo, 5), 1) THEN 1 ELSE 0 END) AS bajos_vars
+                  FROM variantes_producto vp
+                  INNER JOIN productos p ON vp.producto_id = p.id
+                  WHERE vp.activo = 1 AND p.activo = 1";
     $r_val_var = $conn->query($q_val_var)->fetch_assoc();
 
     $valor_inventario_total = floatval($r_val_prod['valor_prods']) + floatval($r_val_var['valor_vars']);
