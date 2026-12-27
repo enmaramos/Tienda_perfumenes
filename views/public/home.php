@@ -1587,7 +1587,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
                 <span id="modalSpecMedida" class="font-semibold text-brand truncate">—</span>
               </div>
               <div class="flex flex-col min-w-0">
-                <span class="text-stone-400 text-[9px] sm:text-[10px] uppercase tracking-wider">Color / Tono</span>
+                <span id="modalSpecColorLabel" class="text-stone-400 text-[9px] sm:text-[10px] uppercase tracking-wider">Género</span>
                 <span id="modalSpecColor" class="font-semibold text-brand truncate">—</span>
               </div>
             </div>
@@ -2058,7 +2058,9 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         const origPrice = v ? parseFloat(v.precio_venta || 0) : parseFloat(p.precio_venta || 0);
         const curMayor = v ? parseFloat(v.precio_mayorista || 0) : parseFloat(p.precio_mayorista || 0);
         const curMedida = (v && v.medida) ? v.medida : 'Tamaño Estándar';
-        const curColor = (v && v.color) ? v.color : (p.genero || 'Original');
+        const curColorReal = ((v && v.color) ? String(v.color) : (p.color ? String(p.color) : '')).trim();
+        const curColorLabel = curColorReal ? 'Color / Tono' : 'Género';
+        const curColor = curColorReal || (p.genero || 'Unisex');
         const curStock = Math.max(0, parseInt((v ? v.stock_actual : p.stock_actual) ?? 0, 10) || 0);
         const tienePromo = (v ? v.tiene_promo : p.tiene_promo) && (origPrice > curPrice);
         const badgeDesc = v ? v.descuento_badge : p.descuento_badge;
@@ -2134,6 +2136,8 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
 
         if (priceDolarEl) priceDolarEl.innerText = `(aprox. $${(curPrice / TASA_CAMBIO).toFixed(2)} USD)`;
         if (specMedida) specMedida.innerText = curMedida;
+        const specColorLabel = document.getElementById('modalSpecColorLabel');
+        if (specColorLabel) specColorLabel.innerText = curColorLabel;
         if (specColor) specColor.innerText = curColor;
 
         if (wsContainer && wsEl) {
