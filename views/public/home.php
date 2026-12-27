@@ -1472,35 +1472,35 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
   <div
     id="quickViewModal"
     onclick="if(event.target === this) cerrarQuickViewModal()"
-    class="fixed inset-0 z-[70] hidden items-center justify-center p-3 sm:p-5 overflow-y-auto bg-black/60 backdrop-blur-sm"
+    class="fixed inset-0 z-[70] hidden items-center justify-center p-2.5 sm:p-5 bg-black/60 backdrop-blur-sm"
   >
-    <div class="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-stone-200 overflow-hidden my-auto max-h-[92vh] flex flex-col animate-fadeIn">
+    <div class="relative w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-stone-200/90 overflow-hidden my-auto max-h-[94dvh] flex flex-col animate-fadeIn">
       
       <!-- Botón Cerrar Flotante -->
       <button
         type="button"
         onclick="cerrarQuickViewModal()"
         aria-label="Cerrar modal"
-        class="absolute top-3.5 right-3.5 z-20 w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-black flex items-center justify-center transition cursor-pointer text-sm font-bold shadow-xs"
+        class="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 z-30 w-8 h-8 rounded-full bg-white/95 hover:bg-stone-100 text-stone-600 hover:text-black border border-stone-200/90 flex items-center justify-center transition cursor-pointer text-xs font-bold shadow-sm active:scale-95"
       >✕</button>
 
-      <!-- Contenedor scrollable interior -->
-      <div class="overflow-y-auto p-5 sm:p-7 hide-scrollbar">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+      <!-- Contenedor interior (encaja sin scroll en móvil; scroll suave de respaldo si hay mucha info) -->
+      <div class="overflow-y-auto p-3.5 sm:p-6 md:p-7 hide-scrollbar">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-5 md:gap-6 items-start">
           
           <!-- COLUMNA IZQUIERDA: GALERÍA VISUAL Y MINIATURAS (5 col en desktop) -->
           <div class="md:col-span-5 flex flex-col items-center">
             
-            <!-- Marco de la imagen principal (clic para ampliar · desliza para cambiar variante) -->
+            <!-- Marco de la imagen principal (compacto en móvil para evitar scroll · editorial en escritorio) -->
             <div
               id="modalProductArch"
               onclick="if(!window.__modalSwiped) abrirLightboxImagenWeb(document.getElementById('modalProductImg')?.src, document.getElementById('modalProductName')?.textContent)"
               title="Toca para ampliar o desliza para ver variantes"
-              class="product-cylinder w-full p-4 flex items-center justify-center bg-brand-soft relative rounded-3xl shadow-xs cursor-zoom-in group/zoom"
+              class="w-full h-[185px] min-[390px]:h-[205px] md:h-auto md:aspect-[4/4.6] p-2.5 sm:p-4 flex items-center justify-center bg-brand-soft/90 border border-stone-100 relative rounded-2xl md:rounded-3xl shadow-2xs overflow-hidden cursor-zoom-in group/zoom"
             >
               <!-- Badges sobre la foto -->
-              <span id="modalDiscountBadge" class="hidden absolute top-3 left-3 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider z-10"></span>
-              <span id="modalVariantSelectedTag" class="hidden absolute top-3 right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider z-10">Variante</span>
+              <span id="modalDiscountBadge" class="hidden absolute top-2.5 left-2.5 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs tracking-wider z-10"></span>
+              <span id="modalVariantSelectedTag" class="hidden absolute top-2.5 right-11 md:right-3 bg-purple-700 text-white text-[9px] font-semibold px-2 py-0.5 rounded-full shadow-xs uppercase tracking-wider z-10">Variante</span>
 
               <!-- Flechas ‹ › para navegar entre foto base y variantes -->
               <button
@@ -1508,115 +1508,122 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
                 id="modalPrevImgBtn"
                 onclick="event.stopPropagation(); navegarGaleriaModal(-1)"
                 aria-label="Foto anterior"
-                class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+                class="hidden absolute left-2 top-1/2 -translate-y-1/2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
               >
-                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="15 18 9 12 15 6"></polyline></svg>
               </button>
               <button
                 type="button"
                 id="modalNextImgBtn"
                 onclick="event.stopPropagation(); navegarGaleriaModal(1)"
                 aria-label="Foto siguiente"
-                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-white/90 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-brand hover:text-white text-brand border border-stone-200 shadow-sm items-center justify-center transition cursor-pointer"
               >
-                <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </button>
 
               <img id="modalProductImg" src="" alt="" class="w-full h-full object-contain mix-blend-multiply transition-all duration-300" />
 
-              <div class="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 pointer-events-none">
+              <div class="absolute bottom-2 md:bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 pointer-events-none">
                 <span id="modalGalleryCounter" class="hidden px-2 py-0.5 rounded-full bg-brand/85 text-white text-[9px] font-bold tracking-wider">1 / 1</span>
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-85 group-hover/zoom:opacity-100 transition">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 sm:py-1 rounded-full bg-white/90 border border-stone-200 text-[9px] font-semibold uppercase tracking-wider text-brand shadow-xs opacity-90 group-hover/zoom:opacity-100 transition">
                   <svg class="w-3 h-3 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
                   <span>Ampliar</span>
                 </span>
               </div>
             </div>
 
-            <!-- Miniaturas interactivas (cuando hay variantes o imágenes) -->
-            <div id="modalThumbnailsRow" class="w-full mt-3 flex items-center justify-center gap-2 overflow-x-auto hide-scrollbar py-1">
+            <!-- Miniaturas interactivas (solo visibles cuando hay variantes) -->
+            <div id="modalThumbnailsRow" class="hidden w-full mt-2 md:mt-3 flex items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto hide-scrollbar py-0.5">
               <!-- Se generarán dinámicamente con JS -->
             </div>
             
-            <p id="modalThumbTip" class="text-[10px] text-stone-400 text-center mt-1 hidden">
+            <p id="modalThumbTip" class="hidden text-[10px] text-stone-400 text-center mt-1">
               Desliza la foto o toca una miniatura para cambiar la variante
             </p>
           </div>
 
-          <!-- COLUMNA DERECHA: INFORMACIÓN, VARIANTES, PRECIOS Y ACCIONES (7 col en desktop) -->
+          <!-- COLUMNA DERECHA: INFORMACIÓN, DISPONIBILIDAD, PRECIOS Y ACCIONES (7 col en desktop) -->
           <div class="md:col-span-7 flex flex-col">
             
-            <!-- Marca y Categoría -->
-            <div class="flex items-center gap-2 flex-wrap mb-1">
-              <span id="modalProductBrand" class="text-[10px] uppercase tracking-widest text-brand-rose font-bold bg-rose-50 px-2 py-0.5 rounded"></span>
-              <span id="modalProductCategory" class="text-[10px] uppercase tracking-widest text-stone-500 font-medium"></span>
-              <span id="modalProductSku" class="text-[10px] text-stone-400 font-mono ml-auto"></span>
+            <!-- Marca, Categoría y SKU (con espacio libre para no chocar con el botón ✕) -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap md:pr-10">
+              <span id="modalProductBrand" class="text-[9.5px] sm:text-[10px] uppercase tracking-widest text-brand-rose font-bold bg-rose-50 px-2 py-0.5 rounded-md"></span>
+              <span id="modalProductCategory" class="text-[9.5px] sm:text-[10px] uppercase tracking-wider text-stone-500 font-medium truncate"></span>
+              <span id="modalProductSku" class="hidden sm:inline text-[10px] text-stone-400 font-mono ml-auto"></span>
             </div>
 
             <!-- Título del producto -->
-            <h3 id="modalProductName" class="text-lg sm:text-xl font-serif font-bold text-brand uppercase tracking-card mt-1"></h3>
+            <h3 id="modalProductName" class="text-base sm:text-xl font-serif font-bold text-brand uppercase tracking-card leading-snug mt-1 line-clamp-1 sm:line-clamp-2"></h3>
+
+            <!-- Indicador de Disponibilidad amigable para clientes -->
+            <div id="modalStockBadge" class="mt-1.5 inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200/80">
+              <span id="modalStockDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+              <span id="modalStockText">Disponible</span>
+            </div>
 
             <!-- Bloque de Precios Destacado -->
-            <div class="mt-2.5 p-3 rounded-xl bg-stone-50 border border-stone-200/80">
-              <div class="flex items-baseline gap-2 flex-wrap">
-                <span class="text-xs text-stone-500 font-normal">Precio al detalle:</span>
+            <div class="mt-2 sm:mt-3 p-2.5 sm:p-3.5 rounded-xl bg-stone-50/95 border border-stone-200/80">
+              <div class="flex items-baseline gap-1.5 sm:gap-2 flex-wrap">
+                <span class="text-[11px] sm:text-xs text-stone-500 font-normal">Al detalle:</span>
                 <span id="modalProductPriceOriginal" class="text-xs sm:text-sm text-stone-400 line-through font-normal hidden"></span>
-                <span id="modalProductPrice" class="text-lg sm:text-xl font-bold text-brand"></span>
-                <span id="modalProductDiscountTag" class="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded uppercase tracking-wider hidden"></span>
-                <span id="modalProductPriceDolar" class="text-[11px] text-stone-500"></span>
+                <span id="modalProductPrice" class="text-lg sm:text-2xl font-bold text-brand leading-none"></span>
+                <span id="modalProductDiscountTag" class="text-[9.5px] sm:text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded uppercase tracking-wider hidden"></span>
+                <span id="modalProductPriceDolar" class="text-[10.5px] sm:text-[11px] text-stone-500"></span>
               </div>
               
-              <div id="modalProductWholesaleContainer" class="mt-1.5 pt-1.5 border-t border-stone-200/60 flex items-center justify-between flex-wrap gap-1">
-                <span class="text-xs text-amber-800 font-medium flex items-center gap-1">
+              <div id="modalProductWholesaleContainer" class="mt-1.5 pt-1.5 border-t border-stone-200/70 flex items-center justify-between flex-wrap gap-1">
+                <span class="text-[11px] sm:text-xs text-amber-800 font-medium flex items-center gap-1">
                   <span>🏷️</span> Precio por mayor:
                 </span>
-                <span id="modalProductWholesalePrice" class="text-sm font-bold text-amber-900 bg-amber-100/70 px-2 py-0.5 rounded"></span>
+                <span id="modalProductWholesalePrice" class="text-xs sm:text-sm font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded-md"></span>
               </div>
             </div>
 
             <!-- Ficha Técnica / Especificaciones de la variante actual -->
-            <div class="mt-3 grid grid-cols-2 gap-2 text-[11px] bg-white border border-stone-200 rounded-xl p-2.5">
-              <div class="flex flex-col">
-                <span class="text-stone-400 text-[10px] uppercase tracking-wider">Tamaño / Medida</span>
+            <div class="mt-2 sm:mt-3 grid grid-cols-2 gap-2 text-[11px] bg-white border border-stone-200/90 rounded-xl px-2.5 py-1.5 sm:p-2.5">
+              <div class="flex flex-col min-w-0">
+                <span class="text-stone-400 text-[9px] sm:text-[10px] uppercase tracking-wider">Tamaño / Medida</span>
                 <span id="modalSpecMedida" class="font-semibold text-brand truncate">—</span>
               </div>
-              <div class="flex flex-col">
-                <span class="text-stone-400 text-[10px] uppercase tracking-wider">Color / Tono</span>
+              <div class="flex flex-col min-w-0">
+                <span class="text-stone-400 text-[9px] sm:text-[10px] uppercase tracking-wider">Color / Tono</span>
                 <span id="modalSpecColor" class="font-semibold text-brand truncate">—</span>
               </div>
             </div>
 
             <!-- Descripción del producto (Directamente de la base de datos) -->
-            <div id="modalProductDescContainer" class="mt-3.5 hidden">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400 block mb-1">Descripción:</span>
-              <p id="modalProductDesc" class="text-xs text-stone-600 leading-relaxed max-h-28 overflow-y-auto pr-1"></p>
+            <div id="modalProductDescContainer" class="mt-2 sm:mt-3 hidden">
+              <span class="hidden sm:block text-[10px] font-bold uppercase tracking-wider text-stone-400 mb-1">Descripción:</span>
+              <p id="modalProductDesc" class="text-[11px] sm:text-xs text-stone-600 leading-snug sm:leading-relaxed max-h-11 sm:max-h-24 overflow-y-auto pr-1"></p>
             </div>
 
             <!-- Controles de Cantidad y Botones de Compra -->
-            <div class="mt-4 pt-3 border-t border-stone-200">
-              <div class="flex items-center gap-3 mb-2.5">
-                <span class="text-xs font-semibold text-stone-600">Cantidad:</span>
-                <div class="flex items-center border border-stone-300 rounded-lg overflow-hidden bg-white">
-                  <button type="button" onclick="cambiarCantidadModal(-1)" class="w-8 h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 font-bold cursor-pointer text-sm">-</button>
-                  <span id="modalQuantityDisplay" class="w-10 text-center font-bold text-xs text-brand">1</span>
-                  <button type="button" onclick="cambiarCantidadModal(1)" class="w-8 h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 font-bold cursor-pointer text-sm">+</button>
+            <div class="mt-2.5 sm:mt-4 pt-2.5 sm:pt-3 border-t border-stone-200/80">
+              <div class="flex items-center gap-2.5 sm:gap-3 mb-2 sm:mb-2.5">
+                <span class="text-[11px] sm:text-xs font-semibold text-stone-600">Cantidad:</span>
+                <div class="flex items-center border border-stone-300 rounded-xl overflow-hidden bg-white shadow-2xs">
+                  <button type="button" id="modalQtyMinusBtn" onclick="cambiarCantidadModal(-1)" class="w-8 h-7 sm:h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 font-bold cursor-pointer text-sm active:bg-stone-200">−</button>
+                  <span id="modalQuantityDisplay" class="w-9 text-center font-bold text-xs text-brand tabular-nums">1</span>
+                  <button type="button" id="modalQtyPlusBtn" onclick="cambiarCantidadModal(1)" class="w-8 h-7 sm:h-8 flex items-center justify-center text-stone-600 hover:bg-stone-100 font-bold cursor-pointer text-sm active:bg-stone-200">+</button>
                 </div>
-                <span id="modalSubtotalLive" class="text-xs text-stone-500 ml-auto font-medium"></span>
+                <span id="modalSubtotalLive" class="text-[11px] sm:text-xs text-brand font-bold ml-auto tabular-nums"></span>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="grid grid-cols-2 gap-2">
                 <!-- Botón Añadir a la Bolsa -->
                 <button
                   type="button"
                   id="modalAddBtn"
-                  class="w-full py-2.5 px-4 bg-brand hover:bg-black text-white text-[11px] font-semibold tracking-editorial uppercase transition-all duration-200 rounded-xl cursor-pointer shadow-md flex items-center justify-center gap-2 group hover:scale-[1.01] active:scale-[0.99]"
+                  class="w-full py-2.5 px-2.5 sm:px-4 bg-brand hover:bg-black disabled:opacity-45 disabled:cursor-not-allowed text-white text-[10.5px] sm:text-[11px] font-semibold tracking-wider uppercase transition-all duration-200 rounded-xl cursor-pointer shadow-md flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98]"
                 >
-                  <svg class="w-4 h-4 stroke-current stroke-[2]" viewBox="0 0 24 24" fill="none">
+                  <svg class="w-4 h-4 stroke-current stroke-[2] shrink-0" viewBox="0 0 24 24" fill="none">
                     <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
                     <line x1="3" y1="6" x2="21" y2="6"></line>
                     <path d="M16 10a4 4 0 0 1-8 0"></path>
                   </svg>
-                  <span>Añadir a la bolsa</span>
+                  <span class="sm:hidden">Añadir</span>
+                  <span class="hidden sm:inline">Añadir a la bolsa</span>
                 </button>
 
                 <!-- Botón Pedir directo por WhatsApp -->
@@ -1624,10 +1631,11 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
                   type="button"
                   id="modalWhatsappBtn"
                   onclick="comprarModalPorWhatsapp()"
-                  class="w-full py-2.5 px-4 bg-[#25D366] hover:bg-[#20bd5a] text-white text-[11px] font-bold tracking-editorial uppercase transition-all duration-200 rounded-xl cursor-pointer shadow-md flex items-center justify-center gap-2 group hover:scale-[1.01] active:scale-[0.99]"
+                  class="w-full py-2.5 px-2.5 sm:px-4 bg-[#25D366] hover:bg-[#20bd5a] disabled:opacity-45 disabled:cursor-not-allowed text-white text-[10.5px] sm:text-[11px] font-bold tracking-wider uppercase transition-all duration-200 rounded-xl cursor-pointer shadow-md flex items-center justify-center gap-1.5 sm:gap-2 active:scale-[0.98]"
                 >
-                  <i class="fa-brands fa-whatsapp text-sm"></i>
-                  <span>Pedir por WhatsApp</span>
+                  <i class="fa-brands fa-whatsapp text-sm shrink-0"></i>
+                  <span class="sm:hidden">WhatsApp</span>
+                  <span class="hidden sm:inline">Pedir por WhatsApp</span>
                 </button>
               </div>
             </div>
@@ -1848,8 +1856,26 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
     let cantidadModal = 1;
     let productoModalActual = null;
 
+    function obtenerStockModalActual() {
+      if (!productoModalActual) return 0;
+      const raw = varianteSeleccionada
+        ? varianteSeleccionada.stock_actual
+        : productoModalActual.stock_actual;
+      return Math.max(0, parseInt(raw ?? 0, 10) || 0);
+    }
+
     function cambiarCantidadModal(delta) {
-      cantidadModal = Math.max(1, cantidadModal + delta);
+      const maxDisp = obtenerStockModalActual();
+      if (maxDisp <= 0) {
+        mostrarToast('Este producto está agotado por el momento');
+        return;
+      }
+      const next = cantidadModal + delta;
+      if (delta > 0 && next > maxDisp) {
+        mostrarToast(`Solo hay ${maxDisp} ${maxDisp === 1 ? 'unidad disponible' : 'unidades disponibles'}`);
+        return;
+      }
+      cantidadModal = Math.max(1, Math.min(maxDisp, next));
       const qtyEl = document.getElementById('modalQuantityDisplay');
       if (qtyEl) qtyEl.innerText = cantidadModal;
       actualizarSubtotalModal();
@@ -1947,10 +1973,12 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       const modal = document.getElementById('quickViewModal');
       const backdrop = document.getElementById('backdropOverlay');
 
-      // Buscar si se especificó una variante directa
+      // Buscar si se especificó una variante directa (o elegir la primera variante si el producto base está en 0)
       let targetVariant = null;
       if (varianteId && p.variantes && p.variantes.length > 0) {
         targetVariant = p.variantes.find(v => parseInt(v.id, 10) === parseInt(varianteId, 10));
+      } else if (parseInt(p.stock_actual ?? 0, 10) <= 0 && p.variantes && p.variantes.length > 0) {
+        targetVariant = p.variantes[0];
       }
 
       // Elementos visuales del modal
@@ -2031,8 +2059,45 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         const curMayor = v ? parseFloat(v.precio_mayorista || 0) : parseFloat(p.precio_mayorista || 0);
         const curMedida = (v && v.medida) ? v.medida : 'Tamaño Estándar';
         const curColor = (v && v.color) ? v.color : (p.genero || 'Original');
+        const curStock = Math.max(0, parseInt((v ? v.stock_actual : p.stock_actual) ?? 0, 10) || 0);
         const tienePromo = (v ? v.tiene_promo : p.tiene_promo) && (origPrice > curPrice);
         const badgeDesc = v ? v.descuento_badge : p.descuento_badge;
+
+        // Actualizar indicador amigable de disponibilidad (sin jerga técnica)
+        const stockBadgeEl = document.getElementById('modalStockBadge');
+        const stockDotEl   = document.getElementById('modalStockDot');
+        const stockTextEl  = document.getElementById('modalStockText');
+        const addBtnEl     = document.getElementById('modalAddBtn');
+        const waBtnEl      = document.getElementById('modalWhatsappBtn');
+
+        if (stockBadgeEl && stockDotEl && stockTextEl) {
+          if (curStock <= 0) {
+            stockBadgeEl.className = 'mt-1.5 inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold border bg-stone-100 text-stone-600 border-stone-200';
+            stockDotEl.className = 'w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0';
+            stockTextEl.innerText = 'Agotado por el momento';
+          } else if (curStock === 1) {
+            stockBadgeEl.className = 'mt-1.5 inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-200';
+            stockDotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0';
+            stockTextEl.innerText = '¡Última unidad disponible!';
+          } else if (curStock <= 5) {
+            stockBadgeEl.className = 'mt-1.5 inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold border bg-amber-50 text-amber-800 border-amber-200';
+            stockDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0';
+            stockTextEl.innerText = `¡Solo quedan ${curStock} unidades disponibles!`;
+          } else {
+            stockBadgeEl.className = 'mt-1.5 inline-flex items-center gap-1.5 self-start px-2.5 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-[11px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200/80';
+            stockDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
+            stockTextEl.innerText = `${curStock} unidades disponibles`;
+          }
+        }
+
+        if (addBtnEl) addBtnEl.disabled = (curStock <= 0);
+        if (waBtnEl)  waBtnEl.disabled  = (curStock <= 0);
+
+        if (curStock > 0 && cantidadModal > curStock) {
+          cantidadModal = curStock;
+          const qEl = document.getElementById('modalQuantityDisplay');
+          if (qEl) qEl.innerText = cantidadModal;
+        }
 
         if (imgEl) imgEl.src = curImg;
         if (nameEl) nameEl.innerText = curNombre;
@@ -2103,9 +2168,9 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
         document.querySelectorAll('#modalThumbnailsRow button').forEach(tb => {
           const tbVarId = tb.getAttribute('data-var-id');
           if ((v && tbVarId == v.id) || (!v && tbVarId === 'base')) {
-            tb.className = 'w-12 h-14 rounded-xl p-1 bg-white border-2 border-brand-rose ring-2 ring-brand-rose/40 shrink-0 cursor-pointer transition-all duration-200 transform scale-105';
+            tb.className = 'w-10 h-11 md:w-12 md:h-14 rounded-xl p-1 bg-white border-2 border-brand-rose ring-2 ring-brand-rose/35 shrink-0 cursor-pointer transition-all duration-200 transform scale-105';
           } else {
-            tb.className = 'w-12 h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
+            tb.className = 'w-10 h-11 md:w-12 md:h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
           }
         });
 
@@ -2160,19 +2225,21 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       if (thumbRow) {
         thumbRow.innerHTML = '';
         if (tieneMulti) {
-          if (thumbTip) thumbTip.classList.remove('hidden');
+          thumbRow.classList.remove('hidden');
+          if (thumbTip) { thumbTip.classList.remove('hidden'); thumbTip.classList.add('hidden', 'md:block'); }
           itemsGaleria.forEach(item => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.setAttribute('data-var-id', item.id);
             btn.title = item.nombre;
-            btn.className = 'w-12 h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
+            btn.className = 'w-10 h-11 md:w-12 md:h-14 rounded-xl p-1 bg-stone-100 border border-stone-200 shrink-0 cursor-pointer opacity-70 hover:opacity-100 transition-all duration-200';
             btn.innerHTML = `<img src="${item.img}" alt="${item.nombre}" loading="lazy" decoding="async" class="w-full h-full object-contain mix-blend-multiply" onerror="this.src='<?= BASE_PATH ?>/assets/img/logo_GG_transparente.png';">`;
             btn.onclick = () => aplicarSeleccion(item.obj);
             thumbRow.appendChild(btn);
           });
         } else {
-          if (thumbTip) thumbTip.classList.add('hidden');
+          thumbRow.classList.add('hidden');
+          if (thumbTip) { thumbTip.classList.add('hidden'); thumbTip.classList.remove('md:block'); }
         }
       }
 
@@ -2183,6 +2250,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       const addBtn = document.getElementById('modalAddBtn');
       if (addBtn) {
         addBtn.onclick = () => {
+          if (obtenerStockModalActual() <= 0) return;
           agregarAlCarrito(p, varianteSeleccionada, cantidadModal);
           cerrarQuickViewModal();
         };
@@ -2191,6 +2259,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       backdrop.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
     }
 
     function cerrarQuickViewModal() {
@@ -2203,6 +2272,7 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       if (backdrop) {
         backdrop.classList.add('hidden');
       }
+      document.body.style.overflow = '';
     }
 
     // 4. CARRITO DE COMPRAS & STORAGE
