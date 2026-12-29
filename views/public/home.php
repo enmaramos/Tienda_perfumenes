@@ -1696,8 +1696,14 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
     <svg class="w-4 h-4 stroke-current stroke-[2.2]" viewBox="0 0 24 24" fill="none"><polyline points="18 15 12 9 6 15"></polyline></svg>
   </button>
 
-  <div id="toastNotification" class="fixed bottom-5 right-5 z-[80] translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-brand text-white text-xs py-2.5 px-4 rounded shadow-xl flex items-center gap-2">
-    <span id="toastMsg">Producto añadido</span>
+  <div id="toastNotification" role="status" aria-live="polite" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-5 z-[80] w-[calc(100%-1.5rem)] max-w-sm sm:w-auto sm:max-w-md -translate-y-6 opacity-0 pointer-events-none transition-all duration-300 bg-brand/95 backdrop-blur-md text-white text-[11.5px] sm:text-xs py-2.5 px-3.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2.5">
+    <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+      <svg class="w-3 h-3 stroke-current stroke-[2.6]" viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    </span>
+    <span id="toastMsg" class="flex-1 min-w-0 leading-snug line-clamp-2 font-medium">Producto añadido</span>
+    <button type="button" id="toastCartBtn" onclick="ocultarToast(); abrirCarritoDrawer();" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold uppercase tracking-wider text-white transition cursor-pointer">
+      Ver bolsa
+    </button>
   </div>
 
   <!-- ====================================================================== -->
@@ -2440,8 +2446,12 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       guardarCarrito();
       const etqTarifa = esMayorista ? ' · Por mayor' : '';
       const txtNombre = variante ? `${p.nombre} (${presentacion}${etqTarifa})` : `${p.nombre}${etqTarifa ? ` (${etqTarifa.replace(' · ', '')})` : ''}`;
-      mostrarToast(`¡${cantidad > 1 ? cantidad + 'x ' : ''}${txtNombre} añadido a la bolsa!`);
-      abrirCarritoDrawer();
+      mostrarToast(`${cantidad > 1 ? cantidad + 'x ' : ''}${txtNombre} agregado a la bolsa`, true);
+      const badge = document.getElementById('cartCountBadge');
+      if (badge) {
+        badge.classList.add('scale-125');
+        setTimeout(() => badge.classList.remove('scale-125'), 260);
+      }
     }
 
     function cambiarCantidad(uid, delta) {
@@ -2667,17 +2677,27 @@ $hay_descuentos = !empty($prods_mostrar_descuentos);
       guardarCarrito();
     }
 
-    // 8. TOAST NOTIFICACIÓN FLOTANTE
-    function mostrarToast(msg) {
+    // 8. TOAST NOTIFICACIÓN FLOTANTE (DISCRETO Y RESPONSIVE)
+    let __toastTimer = null;
+    function ocultarToast() {
+      const toast = document.getElementById('toastNotification');
+      if (!toast) return;
+      toast.classList.add('-translate-y-6', 'opacity-0', 'pointer-events-none');
+      toast.classList.remove('pointer-events-auto');
+    }
+    function mostrarToast(msg, mostrarVerBolsa = false) {
       const toast = document.getElementById('toastNotification');
       const msgEl = document.getElementById('toastMsg');
+      const btnBolsa = document.getElementById('toastCartBtn');
       if (!toast || !msgEl) return;
 
+      if (__toastTimer) clearTimeout(__toastTimer);
       msgEl.innerText = msg;
-      toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
-      setTimeout(() => {
-        toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
-      }, 2400);
+      if (btnBolsa) btnBolsa.classList.toggle('hidden', !mostrarVerBolsa);
+
+      toast.classList.remove('-translate-y-6', 'opacity-0', 'pointer-events-none');
+      toast.classList.add('pointer-events-auto');
+      __toastTimer = setTimeout(ocultarToast, mostrarVerBolsa ? 3000 : 2400);
     }
 
     function mostrarModalTexto(titulo, texto) {
